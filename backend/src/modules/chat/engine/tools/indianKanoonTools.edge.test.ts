@@ -177,7 +177,6 @@ const US_TERMS: (string | RegExp)[] = [
     /opinion cluster/i,
     // Built at runtime so this file does not itself carry the name.
     new RegExp(["Court", "Listener"].join(""), "i"),
-    /courtlistener\.com/i,
 ];
 
 const allToolSchemas: [string, unknown][] = [

@@ -694,6 +694,7 @@ export async function getIndianKanoonCaseOpinions(args: {
                 html: null,
             },
         ],
+        textTruncated: text.length > limit,
         source: "api",
     };
 }

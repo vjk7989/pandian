@@ -296,21 +296,16 @@ export function verifyQuoteAgainstSource(
       // example, the fourth dot in "....") do not form quoted segments.
       .filter((segment) => /[\p{L}\p{N}]/u.test(segment));
     if (!segments.length) return { verified: false, needs_correction: false };
-    const located = segments.map((segment) => ({
-      segment,
-      location: locateQuote(source, segment, prepared),
-    }));
-    if (located.some(({ location }) => !location)) {
-      return { verified: false, needs_correction: false };
-    }
+    // Each fragment must follow the previous one: fragments quoted out of
+    // order are not a faithful quote of the source.
+    const locations = locateSegmentsInOrder(prepared, segments, Infinity);
+    if (!locations) return { verified: false, needs_correction: false };
     return {
       verified: true,
-      needs_correction: located.some(
-        ({ segment, location }) => location!.excerpt !== segment,
+      needs_correction: locations.some(
+        (location, index) => location.excerpt !== segments[index],
       ),
-      source_excerpt: located
-        .map(({ location }) => location!.excerpt)
-        .join(" ... "),
+      source_excerpt: locations.map((location) => location.excerpt).join(" ... "),
     };
   }
 

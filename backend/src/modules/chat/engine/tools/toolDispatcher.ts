@@ -1,6 +1,10 @@
 import type { ConnectorApprovalItem, DocumentSearchEvent } from "@pandian/contracts";
 import { textCardEvent } from "./textCard";
 import {
+  comparePassage,
+  verifyDocumentCitations,
+} from "./indianKanoonDocumentTools";
+import {
   COMPUTE_LIMITATION_TOOL_NAME,
   MAP_STATUTE_SECTION_TOOL_NAME,
   runComputeLimitation,
@@ -34,7 +38,9 @@ import {
 } from "../../../../lib/indiankanoon";
 import { normalizeCaseDocument } from "../../../../lib/sourceDocuments";
 import {
+  INDIANKANOON_DOCUMENT_TOOL_NAMES,
   INDIANKANOON_TOOL_NAMES,
+  type CaseCitationEvent,
   type IndianKanoonToolEvent,
 } from "./indianKanoonTools";
 import {
@@ -362,6 +368,70 @@ function workflowVerdictForTurn(
     verdicts.set(workflowId, verdict);
   }
   return verdict;
+}
+
+type IndianKanoonCitationLink = {
+  clusterId?: number | null;
+  caseName?: string | null;
+  citation?: string | null;
+  dateFiled?: string | null;
+  dateFiledIso?: string | null;
+  court?: string | null;
+  pdfUrl?: string | null;
+  url?: string | null;
+  markdown?: string;
+  [key: string]: unknown;
+};
+
+/**
+ * Make verified matches citable: keep them in the turn's case records, announce
+ * each case once (never twice in a turn), and point the markdown at the case.
+ */
+function registerIndianKanoonCitationLinks(
+  links: IndianKanoonCitationLink[],
+  courtState: IndianKanoonTurnState,
+  caseCitationEvents: CaseCitationEvent[],
+  write: (s: string) => void,
+): IndianKanoonCitationLink[] {
+  const caseRecords = upsertIndianKanoonCases(
+    courtState,
+    links.map((link) => ({
+      clusterId: link.clusterId,
+      caseName: link.caseName,
+      citation: link.citation,
+      url: link.url,
+      pdfUrl: link.pdfUrl,
+      // The ISO date is for the case record and events, not the model.
+      dateFiled: link.dateFiledIso ?? link.dateFiled,
+      court: link.court,
+    })),
+  );
+  const recordsByClusterId = new Map(
+    caseRecords.map((record) => [record.clusterId, record]),
+  );
+  return links.map((rawLink) => {
+    const { dateFiledIso: _iso, ...link } = rawLink;
+    if (!link.url) return link;
+    const href =
+      typeof link.clusterId === "number"
+        ? `us-case-${link.clusterId}`
+        : link.url;
+    const label = [link.caseName, link.citation].filter(Boolean).join(", ");
+    const record =
+      typeof link.clusterId === "number"
+        ? recordsByClusterId.get(link.clusterId)
+        : undefined;
+    const announced = (courtState.announcedCaseIds ??= new Set());
+    if (record && !announced.has(record.clusterId)) {
+      announced.add(record.clusterId);
+      const event = caseCitationEventFromRecord(record);
+      if (event) {
+        caseCitationEvents.push(event);
+        write(`data: ${JSON.stringify(event)}\n\n`);
+      }
+    }
+    return { ...link, markdown: `[${label || link.url}](${href})` };
+  });
 }
 
 /** Only our own typed errors carry text fit for the model; anything else stays out of it. */
@@ -1793,50 +1863,12 @@ export async function runToolCalls(
           [key: string]: unknown;
         };
         if (Array.isArray(result.citationLinks)) {
-          const caseRecords = upsertIndianKanoonCases(
+          result.citationLinks = registerIndianKanoonCitationLinks(
+            result.citationLinks,
             courtState,
-            result.citationLinks.map((link) => ({
-              clusterId: link.clusterId,
-              caseName: link.caseName,
-              citation: link.citation,
-              url: link.url,
-              pdfUrl: link.pdfUrl,
-              dateFiled: link.dateFiledIso ?? link.dateFiled,
-              court: link.court,
-            })),
+            caseCitationEvents,
+            write,
           );
-          const recordsByClusterId = new Map(
-            caseRecords.map((record) => [record.clusterId, record]),
-          );
-          const announced = new Set<number>();
-          result.citationLinks = result.citationLinks.map((rawLink) => {
-            // The ISO date is for the case record and events, not the model.
-            const { dateFiledIso: _iso, ...link } = rawLink;
-            if (!link.url) return link;
-            const href =
-              typeof link.clusterId === "number"
-                ? `us-case-${link.clusterId}`
-                : link.url;
-            const label = [link.caseName, link.citation]
-              .filter(Boolean)
-              .join(", ");
-            const record =
-              typeof link.clusterId === "number"
-                ? recordsByClusterId.get(link.clusterId)
-                : undefined;
-            if (record && !announced.has(record.clusterId)) {
-              announced.add(record.clusterId);
-              const event = caseCitationEventFromRecord(record);
-              if (event) {
-                caseCitationEvents.push(event);
-                write(`data: ${JSON.stringify(event)}\n\n`);
-              }
-            }
-            return {
-              ...link,
-              markdown: `[${label || link.url}](${href})`,
-            };
-          });
         }
         const rows =
           result &&
@@ -1894,6 +1926,117 @@ export async function runToolCalls(
             error:
               indianKanoonFailure(err),
           }),
+        });
+      }
+    } else if (
+      tc.function.name === INDIANKANOON_DOCUMENT_TOOL_NAMES.verifyDocumentCitations
+    ) {
+      const rawId = typeof args.document_id === "string" ? args.document_id : "";
+      const docLabel = resolveDocLabel(rawId, docStore, docIndex);
+      const startEvent = (type: string, count = 0) =>
+        write(`data: ${JSON.stringify({ type, citation_count: count })}\n\n`);
+      // Same access path as read_document: only documents already in this
+      // turn's authorised store can be read.
+      if (!docLabel) {
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify({ error: "Document not found." }),
+        });
+        continue;
+      }
+      startEvent("indiankanoon_verify_citations_start");
+      try {
+        const text = await readDocumentContent(
+          docLabel,
+          docStore,
+          () => undefined,
+          docIndex,
+          db,
+          { emitEvents: false },
+        );
+        if (text === "Document not found." || text === "Document could not be read.") {
+          toolResults.push({
+            role: "tool",
+            tool_call_id: tc.id,
+            content: JSON.stringify({ error: text }),
+          });
+          continue;
+        }
+        const { report, citationLinks, checked, matched } =
+          await verifyDocumentCitations({
+            text,
+            apiToken: apiKeys?.indiankanoon,
+            firecrawlKey: apiKeys?.firecrawl,
+          });
+        const links = registerIndianKanoonCitationLinks(
+          citationLinks,
+          courtState,
+          caseCitationEvents,
+          write,
+        );
+        const markdownById = new Map(
+          links.map((link) => [link.clusterId, link.markdown]),
+        );
+        const citations = (report.citations as { match?: { case_id: number; markdown?: string } }[]) ?? [];
+        for (const citation of citations) {
+          const markdown = citation.match && markdownById.get(citation.match.case_id);
+          if (citation.match && markdown) citation.match.markdown = markdown;
+        }
+        const event: IndianKanoonToolEvent = {
+          type: "indiankanoon_verify_citations",
+          citation_count: checked,
+          match_count: matched,
+        };
+        write(`data: ${JSON.stringify(event)}\n\n`);
+        indianKanoonEvents.push(event);
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify(report),
+        });
+      } catch (err) {
+        const message = indianKanoonFailure(err);
+        const event: IndianKanoonToolEvent = {
+          type: "indiankanoon_verify_citations",
+          citation_count: 0,
+          match_count: 0,
+          error: message,
+        };
+        write(`data: ${JSON.stringify(event)}\n\n`);
+        indianKanoonEvents.push(event);
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify({ error: message }),
+        });
+      }
+    } else if (tc.function.name === INDIANKANOON_DOCUMENT_TOOL_NAMES.comparePassage) {
+      try {
+        const { result, fetchedCase } = await comparePassage({
+          citation: typeof args.citation === "string" ? args.citation : undefined,
+          caseId: typeof args.case_id === "number" ? args.case_id : undefined,
+          passage: typeof args.passage === "string" ? args.passage : "",
+          apiToken: apiKeys?.indiankanoon,
+          firecrawlKey: apiKeys?.firecrawl,
+        });
+        if (fetchedCase) {
+          // The judgment text was supplied this turn, so it can be cited.
+          const tid = (result.case as { case_id: number }).case_id;
+          upsertIndianKanoonCases(courtState, [
+            indianKanoonCaseInputFromFetchedCase(tid, fetchedCase),
+          ]);
+        }
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify(result),
+        });
+      } catch (err) {
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify({ error: indianKanoonFailure(err) }),
         });
       }
     } else if (tc.function.name === "edit_document" && docIndex) {

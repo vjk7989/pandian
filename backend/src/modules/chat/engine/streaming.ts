@@ -27,7 +27,10 @@ import type { Db } from "../../../lib/supabase";
 import type { StreamRunWriteOptions } from "../../../lib/streamRuns";
 import { buildUserMcpTools } from "../../../lib/mcpConnectors";
 import { buildGoogleDriveTools } from "../../../lib/integrations/googleDrive";
-import { INDIANKANOON_TOOLS } from "./tools/indianKanoonTools";
+import {
+  INDIANKANOON_DOCUMENT_TOOLS,
+  INDIANKANOON_TOOLS,
+} from "./tools/indianKanoonTools";
 import { createProviderWebSearchTracker } from "./tools/providerWebSearch";
 import {
   PANDIAN_WEB_SEARCH_SYSTEM_PROMPT,
@@ -464,7 +467,9 @@ export async function runLLMStream(params: {
       ? unsafeWrite(sanitizeAssistantSseChunk(chunk), opts)
       : unsafeWrite(sanitizeAssistantSseChunk(chunk));
   const isSubagent = subagentRun !== undefined;
-  const researchTools = includeResearchTools ? INDIANKANOON_TOOLS : [];
+  const researchTools = includeResearchTools
+    ? [...INDIANKANOON_TOOLS, ...INDIANKANOON_DOCUMENT_TOOLS]
+    : [];
   // The person's own connections for the workspace this conversation is in.
   const connectorTools =
     subagentRun?.connectorTools ??

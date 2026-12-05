@@ -11,7 +11,7 @@ const toolByName = (name: string) =>
     INDIANKANOON_TOOLS.find((t) => t.function.name === name);
 
 describe("Indian Kanoon tool schemas", () => {
-    it("advertises all five tools, search included", () => {
+    it("advertises the five tools, search included", () => {
         expect(INDIANKANOON_TOOLS.map((t) => t.function.name).sort()).toEqual(
             Object.values(INDIANKANOON_TOOL_NAMES).sort(),
         );

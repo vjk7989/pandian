@@ -14,6 +14,11 @@ export const INDIANKANOON_TOOL_NAMES = {
     verifyCitations: "indiankanoon_verify_citations",
 } as const;
 
+export const INDIANKANOON_DOCUMENT_TOOL_NAMES = {
+    verifyDocumentCitations: "verify_document_citations",
+    comparePassage: "compare_passage",
+} as const;
+
 export const INDIANKANOON_SYSTEM_PROMPT = `CASE LAW RESEARCH:
 Use Indian Kanoon for Indian case law. Prefer Supreme Court judgments and those of the High Court with jurisdiction; note the bench strength, since a larger bench outweighs a smaller one.
 
@@ -23,6 +28,8 @@ Workflow:
 3. Fetch matched judgments with indiankanoon_get_cases, using the clusterId (the Indian Kanoon document id).
 4. Get cite-worthy text from the fetched cases with indiankanoon_find_in_case. Use short 1-3 word searches, maximum 3 searches per assistant turn.
 5. If snippets are not enough, read the judgment with indiankanoon_read_case. Read the judgment before relying on it.
+
+Two more tools: when the user has shared case files or a draft, call verify_document_citations on the document to check its citations and flag repealed IPC, CrPC or Evidence Act sections; to check that a quoted passage is really in a judgment, call compare_passage.
 
 Verification statuses:
 - ok: the citation matched one judgment.
@@ -40,6 +47,59 @@ Citation rules:
 
 Limits:
 - If any Indian Kanoon call returns a rate-limit/throttling/429 error, stop all Indian Kanoon calls for that turn and answer using only information already available.`;
+
+/** The document-checking tools: offered with the research tools, listed apart from the five that talk to Indian Kanoon directly. */
+export const INDIANKANOON_DOCUMENT_TOOLS = [
+    {
+        type: "function",
+        function: {
+            name: INDIANKANOON_DOCUMENT_TOOL_NAMES.verifyDocumentCitations,
+            description:
+                "Check the Indian case citations in an available document (for example an uploaded case file or pleading) against Indian Kanoon, and flag references to repealed IPC, CrPC or Evidence Act sections with their BNS, BNSS or BSA equivalents. Returns each citation's status, matched judgment and a short context snippet. Use it when the user shares case files or a draft and wants its citations checked.",
+            parameters: {
+                type: "object",
+                properties: {
+                    document_id: {
+                        type: "string",
+                        description:
+                            "Chat-local ID of the document to check (a doc-N label from AVAILABLE DOCUMENTS).",
+                    },
+                },
+                required: ["document_id"],
+                additionalProperties: false,
+            },
+        },
+    },
+    {
+        type: "function",
+        function: {
+            name: INDIANKANOON_DOCUMENT_TOOL_NAMES.comparePassage,
+            description:
+                "Check whether a passage a document or the user attributes to a judgment actually appears in that judgment on Indian Kanoon. Give either an Indian citation (it must verify to exactly one judgment) or a case_id (the Indian Kanoon clusterId). Returns exact, close or not_found, with the matching excerpt from the judgment.",
+            parameters: {
+                type: "object",
+                properties: {
+                    citation: {
+                        type: "string",
+                        description:
+                            "One clean Indian citation, e.g. (2017) 10 SCC 1. Used when case_id is not given.",
+                    },
+                    case_id: {
+                        type: "integer",
+                        description:
+                            "Indian Kanoon clusterId of the judgment, from a search or verification result.",
+                    },
+                    passage: {
+                        type: "string",
+                        description: "The passage to look for, as quoted.",
+                    },
+                },
+                required: ["passage"],
+                additionalProperties: false,
+            },
+        },
+    },
+];
 
 export const INDIANKANOON_TOOLS = [
     {

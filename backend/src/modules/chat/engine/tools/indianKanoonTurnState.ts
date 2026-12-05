@@ -29,6 +29,8 @@ export type IndianKanoonCaseInput = {
 
 export type IndianKanoonTurnState = {
   casesByClusterId: Map<number, IndianKanoonCaseRecord>;
+  /** Cases already announced to the client this turn, across steps and tools. */
+  announcedCaseIds?: Set<number>;
 };
 
 export type CachedCaseOpinionText = {
