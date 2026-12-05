@@ -42,7 +42,6 @@ import {
   completeOnboardingIfRequired,
   dismissFirstRunOverlay,
   packagedAppBinary,
-  signUpThroughUi,
 } from "./helpers.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -64,8 +63,6 @@ const CDP_PORT = 9224;
 const LOCAL_PG_PORT = 42810;
 const EXTRACTION_TIMEOUT_MS = 120_000;
 const RUN_ID = Date.now().toString(36);
-const EMAIL = `local-e2e-${RUN_ID}@example.com`;
-const PASSWORD = `E2e!${RUN_ID}aA1`;
 const PROJECT_NAME = `Local E2E ${RUN_ID}`;
 const DOC_BASE = `local-doc-${RUN_ID}`;
 const DOC_NAME = `${DOC_BASE}.pdf`;
@@ -221,7 +218,7 @@ try {
   //    behind it. It proposes PANDIAN_DOWNLOAD_DIR as the folder for saved
   //    files; Continue records it and goes on to the local-boot progress page
   //    while the supervisor initdbs and starts six services, then lands on
-  //    the LOCAL frontend's /login. Generous timeout — this is a cold initdb.
+  //    the LOCAL frontend (single-user mode: no login). Generous timeout — this is a cold initdb.
   await page.getByRole("heading", { name: FILE_ACCESS_HEADING }).waitFor({ timeout: 60_000 });
   await shot(page, "local-00-file-access");
   assert(await page.getByRole("checkbox", { name: OPEN_AT_LOGIN }).isChecked(), "open at login starts on");
@@ -230,24 +227,18 @@ try {
   await page.waitForURL((url) => url.href.startsWith(FRONTEND_URL), {
     timeout: 180_000,
   });
-  await page.waitForURL(/\/login/, { timeout: 30_000 });
   const { saveFolder, openAtLogin } = JSON.parse(readFileSync(path.join(USER_DATA_DIR, "settings.json"), "utf8"));
   assert(saveFolder?.path === DOWNLOAD_DIR, `expected the save folder ${DOWNLOAD_DIR}, got ${JSON.stringify(saveFolder)}`);
   assert(openAtLogin?.choice === true, `expected open at login confirmed, got ${JSON.stringify(openAtLogin)}`);
   const loginItem = JSON.parse(readFileSync(LOGIN_ITEM, "utf8"));
   assert(loginItem.openAtLogin === true && loginItem.changes.length === 1, `expected one login item change to on, got ${JSON.stringify(loginItem)}`);
-  console.log("✓ local stack booted from scratch behind the set-up screen; app routed to /login");
-  await shot(page, "local-01-login");
+  console.log("✓ local stack booted from scratch behind the set-up screen; app opened without a login");
+  await shot(page, "local-01-first-run");
 
-  // 2. Sign up — GoTrue autoconfirms, entirely offline. Because it
-  //    autoconfirms, signUp returns a session and the page pushes to
-  //    /onboarding/profile rather than /signup/check-email, so the wizard is
-  //    part of the offline path too (the profile writes go to local postgres
-  //    through the local backend — still no network).
-  await signUpThroughUi(page, { email: EMAIL, password: PASSWORD });
-  await page.waitForURL((url) => !/\/(login|signup)/.test(url.href), {
-    timeout: 30_000,
-  });
+  // 2. Single-user mode: there is no sign-up or login. The backend resolves
+  //    every request to one local user created automatically, so the app opens
+  //    straight into the onboarding wizard (new profile), which is part of the
+  //    offline path too (profile writes go to local postgres, no network).
   await completeOnboardingIfRequired(page, {
     name: "Local E2E",
     organisation: "Pandian Local CI",
@@ -256,8 +247,8 @@ try {
     .getByRole("button", { name: "Assistant", exact: true })
     .first()
     .waitFor({ timeout: 20_000 });
-  console.log(`✓ signed up + onboarded + auto-signed-in as ${EMAIL} (no network)`);
-  await shot(page, "local-02-signed-in");
+  console.log(`✓ onboarded as the local user (no network, no login)`);
+  await shot(page, "local-02-onboarded");
 
   // 2b. Dismiss any first-run overlay (welcome / API-key modal).
   await dismissFirstRunOverlay(page);
@@ -379,69 +370,13 @@ try {
     `extracted text does not contain the fixture's heading: ${JSON.stringify(extracted.text_head)}`);
   console.log(`✓ background extraction produced text in the parser child (document ${extracted.document_id}, ${extracted.page_count} page[s], 0 textless)`);
 
-  // 6. Guest mode: from a signed-out /login, "Continue as guest" must land
-  //    in the product with zero typing. Run it twice — the first click hits
-  //    the signUp fallback (the guest account doesn't exist yet), the second
-  //    proves signInWithPassword against the account the first one created.
-  //
-  //    Both clicks push to /onboarding/profile (the guest handler in
-  //    frontend/src/app/login/page.tsx sends every guest to the same place a
-  //    password login goes), and OnboardingGate then decides: round one is a
-  //    brand-new account, so it stays on the wizard and we walk it; round two
-  //    is the SAME account coming back with onboarding already complete, so
-  //    the gate bounces it straight to /assistant and the helper is a no-op.
-  //    That asymmetry is the interesting half of the guest story, which is why
-  //    the same helper runs in both rounds instead of only the first.
-  for (const round of ["first click (creates the guest account)", "second click (signs into it)"]) {
-    // Auth now lives in httpOnly cookies; clearing localStorage does not log out.
-    await page.evaluate(async () => {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scope: "local" }),
-      });
-      if (!response.ok) throw new Error("Local logout failed");
-    });
-    await page.goto(`${FRONTEND_URL}/login`);
-    const guestBtn = page.getByRole("button", { name: "Continue on this Mac" });
-    await guestBtn.waitFor({ timeout: 15_000 });
-    await guestBtn.click();
-    await page.waitForURL((url) => !/\/(login|signup)/.test(url.href), {
-      timeout: 30_000,
-    });
-    await completeOnboardingIfRequired(page, {
-      name: "Local Guest",
-      organisation: "Pandian Local CI",
-    });
-    await page
-      .getByRole("button", { name: "Assistant", exact: true })
-      .first()
-      .waitFor({ timeout: 20_000 });
-    console.log(`✓ guest mode, ${round}: /login → signed-in product`);
-  }
-  await shot(page, "local-05-guest");
-
-  // 7. Returning user: quit for real, relaunch on the SAME userData. This is
+  // 6. Returning user: quit for real, relaunch on the SAME userData. This is
   //    the path every launch after the first takes, and the one a fresh-only
   //    run can never see: the supervisor finds an initialised cluster and a
-  //    complete ledger (must replay nothing), the guest's httpOnly session
-  //    cookie is still in the profile (must land in the product, not on
-  //    /login), and what was written before the quit is still there
-  //    (postgres + fs storage survived a clean stop). The session that
-  //    survives is the GUEST's — the signup account's project and document
-  //    are rightly invisible to it — so the guest leaves its own project
-  //    behind first, and the signup account's upload is checked on disk.
-  const GUEST_PROJECT = `${PROJECT_NAME} (guest)`;
-  await page.goto(`${FRONTEND_URL}/projects`);
-  await page.getByRole("button", { name: "New project", exact: true }).click({ timeout: 15_000 });
-  await page.getByPlaceholder("Add project name").fill(GUEST_PROJECT);
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("dialog", { name: "Add Documents", exact: true })
-    .getByRole("button", { name: "Create project", exact: true })
-    .click({ timeout: 15_000 });
-  await page.getByText(GUEST_PROJECT, { exact: false }).first().waitFor({ timeout: 20_000 });
+  //    complete ledger (must replay nothing), the single local user is
+  //    resolved again with no login (must land in the product), and what was
+  //    written before the quit is still there (postgres + fs storage survived
+  //    a clean stop): the project from step 3 and the upload on disk.
   await browser.close();
   await quitApp(app);
   const pgLog = readFileSync(path.join(USER_DATA_DIR, "local", "logs", "postgres.log"), "utf8");
@@ -455,22 +390,22 @@ try {
     .getByRole("button", { name: "Assistant", exact: true })
     .first()
     .waitFor({ timeout: 30_000 });
-  assert(!/\/(login|signup|onboarding)/.test(page.url()),
+  assert(!/\/onboarding/.test(page.url()),
     `returning user must land in the product, got ${page.url()}`);
   await page.goto(`${FRONTEND_URL}/projects`);
-  await page.getByText(GUEST_PROJECT, { exact: false }).first().waitFor({ timeout: 20_000 });
+  await page.getByText(PROJECT_NAME, { exact: false }).first().waitFor({ timeout: 20_000 });
   assert(walk(storageRoot).some((file) => !file.startsWith(path.join(storageRoot, "pandian-workflows") + path.sep)),
     "the first run's upload must still be on disk after quit + relaunch");
   const relaunchLog = readFileSync(path.join(USER_DATA_DIR, "local", "logs", "postgres.log"), "utf8").slice(pgLog.length);
   assert(!/(FATAL|PANIC|database system was not properly shut down)/.test(relaunchLog),
     "warm boot must not pay crash recovery or fail");
-  console.log(`✓ returning user: relaunch on the same workspace → product in ${(warmBootMs / 1000).toFixed(1)}s, guest project + first run's upload still there`);
-  await shot(page, "local-06-returning");
+  console.log(`✓ returning user: relaunch on the same workspace → product in ${(warmBootMs / 1000).toFixed(1)}s, project + upload still there`);
+  await shot(page, "local-05-returning");
 
   writeFileSync(
     path.join(ARTIFACTS, "local-summary.json"),
     JSON.stringify(
-      { ok: process.exitCode !== 1, EMAIL, PROJECT_NAME, download: entry, warmBootMs },
+      { ok: process.exitCode !== 1, PROJECT_NAME, download: entry, warmBootMs },
       null,
       2,
     ),

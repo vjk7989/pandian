@@ -66,43 +66,8 @@ export async function continueSetup(page) {
   await page.getByRole("button", { name: FILE_ACCESS_CONTINUE, exact: true }).click();
 }
 
-// frontend/src/app/components/auth/passwordPolicy.ts. Signup rejects anything
-// shorter client-side, so a suite carrying a too-short password would sit on
-// the form staring at an error banner instead of failing usefully.
-export const MIN_PASSWORD_LENGTH = 10;
-
 /**
- * Sign up through the real product UI, starting from /login.
- *
- * Mirrors frontend/src/app/signup/page.tsx: three labelled fields (Email,
- * Password, Confirm Password — none of them carry a placeholder to select on
- * any more, so these go by label) and a "Sign up" submit button. Selecting the
- * submit by its accessible name rather than `button[type=submit]` also keeps us
- * off the Google button, which shares the same form.
- *
- * On a local/autoconfirming stack signUp returns a session, the page shows its
- * "Account created!" card for two seconds and then pushes to
- * /onboarding/profile. Without autoconfirm it lands on /signup/check-email
- * instead — which is why the caller must follow this with
- * completeOnboardingIfRequired(), whose URL wait names the expected
- * destinations explicitly rather than accepting "anything but /login".
- */
-export async function signUpThroughUi(page, { email, password }) {
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(
-      `e2e password is ${password.length} chars; signup requires ${MIN_PASSWORD_LENGTH}`,
-    );
-  }
-  await page.getByRole("link", { name: "Sign up" }).click();
-  await page.waitForURL(/\/signup/, { timeout: 15_000 });
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByLabel("Confirm Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign up", exact: true }).click();
-}
-
-/**
- * Walk a freshly authenticated account through the onboarding wizard, and do
+ * Walk the local user through the onboarding wizard, and do
  * nothing for an account that has already finished it.
  *
  * Port of the web suite's e2e/onboarding.ts to plain ESM (these desktop suites
