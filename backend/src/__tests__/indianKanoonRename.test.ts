@@ -230,6 +230,10 @@ describe("Indian Kanoon rename: wire consistency", () => {
         ? [...toolNamesBlock[1].matchAll(/:\s*"([^"]+)"/g)].map((m) => m[1])
         : [];
 
+    // compare_passage is a document tool, but its result is shown as its own
+    // indiankanoon_* activity, so the activity types are the five tools plus it.
+    const eventTypes = [...toolNames, "indiankanoon_compare_passage"];
+
     it("backend declares the five indiankanoon_* tool names", () => {
         expect(toolNames.sort()).toEqual(
             [
@@ -249,7 +253,7 @@ describe("Indian Kanoon rename: wire consistency", () => {
         const end = contracts.indexOf("\nexport ", start + 1);
         const block = contracts.slice(start, end < 0 ? undefined : end);
         const types = [...block.matchAll(/type:\s*"([^"]+)"/g)].map((m) => m[1]);
-        expect([...new Set(types)].sort()).toEqual([...toolNames].sort());
+        expect([...new Set(types)].sort()).toEqual([...eventTypes].sort());
     });
 
     it.each([
@@ -258,7 +262,7 @@ describe("Indian Kanoon rename: wire consistency", () => {
         "frontend/src/app/lib/assistantTurnStream.ts",
     ])("%s handles every backend tool name", (file) => {
         const src = read(file);
-        const missing = toolNames.filter((n) => !src.includes(`"${n}"`));
+        const missing = eventTypes.filter((n) => !src.includes(`"${n}"`));
         expect(missing).toEqual([]);
     });
 
@@ -273,7 +277,7 @@ describe("Indian Kanoon rename: wire consistency", () => {
         const stream = read("frontend/src/app/lib/assistantTurnStream.ts");
         expect(emitted.filter((t) => !stream.includes(`"${t}"`))).toEqual([]);
         // Each start event belongs to a declared tool.
-        expect(emitted.filter((t) => !toolNames.includes(t.replace(/_start$/, "")))).toEqual([]);
+        expect(emitted.filter((t) => !eventTypes.includes(t.replace(/_start$/, "")))).toEqual([]);
     });
 
     it("the frontend settings routes exist on the backend user router", () => {

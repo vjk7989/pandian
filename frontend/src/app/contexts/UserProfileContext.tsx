@@ -83,7 +83,6 @@ interface UserProfile extends RouterProfileLists {
      * The deployment answers Indian Kanoon lookups from its bulk index, so
      * the connector is installed for everyone without a token.
      */
-    indianKanoonBulkData: boolean;
     quickActionsVisible: boolean;
     /** Whether responses and subagents show the model, effort and tokens they used. */
     responseDetailsVisible: boolean;
@@ -213,7 +212,6 @@ function toProfile(data: ApiUserProfile): UserProfile {
         lastSelectedChatModel: profile.lastSelectedChatModel ?? null,
         lastSelectedReasoningLevel:
             profile.lastSelectedReasoningLevel ?? "high",
-        indianKanoonBulkData: profile.indianKanoonBulkData === true,
         responseDetailsVisible: profile.responseDetailsVisible === true,
         projectMemoryDefault: profile.projectMemoryDefault !== false,
         ...routerProfileLists(profile),
@@ -340,7 +338,6 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
                 subagentReasoning: null,
                 lastSelectedChatModel: null,
                 lastSelectedReasoningLevel: "high",
-                indianKanoonBulkData: false,
                 quickActionsVisible: true,
                 responseDetailsVisible: false,
                 ...routerProfileLists({}),

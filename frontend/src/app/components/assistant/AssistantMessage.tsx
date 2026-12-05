@@ -29,8 +29,12 @@ import {
 } from "./message/SubagentGroup";
 import { responseDetailsText, subagentUsage } from "./message/responseDetails";
 import {
+    caseDetailLine,
+    citationStatusLabel,
     connectorToolLabel,
     eventErrorMessage,
+    formatCaseDate,
+    passageMatchLabel,
     isRenderableEvent,
     toolCallLabel,
     withDelegationEvents,
@@ -730,6 +734,25 @@ function AssistantMessageImpl({
                     hasError={!!event.error}
                     interrupted={!!event.interrupted}
                     showConnector={showConnector}
+                    items={
+                        event.results?.length
+                            ? event.results.map((result) => ({
+                                  caseName: result.case_name,
+                                  citation: null,
+                                  url: result.url,
+                                  lines: [
+                                    caseDetailLine({
+                                        court: result.court,
+                                        date: result.date,
+                                        citationCount: result.citation_count,
+                                    }),
+                                    event.source === "web_search"
+                                        ? "Web search result, less authoritative"
+                                        : null,
+                                  ].filter((line): line is string => !!line),
+                              }))
+                            : undefined
+                    }
                 />
             );
         }
@@ -740,16 +763,23 @@ function AssistantMessageImpl({
             }`;
             const detail = event.error ? event.error : undefined;
             const items: IndianKanoonBlockItem[] =
-                event.cases?.map((caseItem) => ({
-                    caseName: caseItem.case_name,
-                    citation: caseItem.citation,
-                    url: caseItem.url ?? null,
-                })) ??
+                event.cases?.map((caseItem) => {
+                    const line = caseDetailLine({
+                        court: caseItem.court,
+                        date: formatCaseDate(caseItem.dateFiled),
+                    });
+                    return {
+                        caseName: caseItem.case_name,
+                        citation: caseItem.citation,
+                        url: caseItem.url ?? null,
+                        ...(line ? { lines: [line] } : {}),
+                    };
+                }) ??
                 event.cluster_ids.map((clusterId) => {
-                    const citation = caseCitations.get(`us-case-${clusterId}`);
+                    const citation = caseCitations.get(internalCaseHref(clusterId) ?? "");
                     return {
                         caseName: citation?.case_name ?? null,
-                        citation: citation?.citation ?? `Cluster ${clusterId}`,
+                        citation: citation?.citation ?? `Case ${clusterId}`,
                         url: citation?.url ?? null,
                     };
                 });
@@ -805,7 +835,7 @@ function AssistantMessageImpl({
                         citation:
                             search.citation ??
                             (search.cluster_id
-                                ? `Cluster ${search.cluster_id}`
+                                ? `Case ${search.cluster_id}`
                                 : null),
                         url: null,
                         query: search.query,
@@ -840,7 +870,7 @@ function AssistantMessageImpl({
             const matches = event.total_matches ?? 0;
             const caseLabel =
                 [event.case_name, event.citation].filter(Boolean).join(", ") ||
-                (event.cluster_id ? `cluster ${event.cluster_id}` : "case");
+                (event.cluster_id ? `case ${event.cluster_id}` : "case");
             const detail = event.isStreaming || event.interrupted
                 ? event.query
                     ? `for "${event.query}" in ${caseLabel}`
@@ -869,7 +899,6 @@ function AssistantMessageImpl({
             );
         }
         if (event.type === "indiankanoon_read_case") {
-            const count = event.opinion_count ?? 0;
             const caseLabel =
                 [event.case_name, event.citation].filter(Boolean).join(", ") ||
                 "case";
@@ -877,9 +906,7 @@ function AssistantMessageImpl({
                 ? undefined
                 : event.error
                   ? event.error
-                  : count > 0
-                    ? `(${count} ${count === 1 ? "opinion" : "opinions"})`
-                    : undefined;
+                  : undefined;
             return (
                 <IndianKanoonBlock
                     key={globalIdx}
@@ -913,13 +940,49 @@ function AssistantMessageImpl({
             // and final verify_citations events (one per matched citation) —
             // collect them so the user can expand to see resolved cases.
             const items: IndianKanoonBlockItem[] = [];
-            for (let j = globalIdx + 1; j < timeline.length; j++) {
-                const e = timeline[j];
-                if (e.type !== "case_citation") break;
+            if (event.results?.length) {
+                for (const result of event.results) {
+                    items.push({
+                        caseName: null,
+                        citation: result.citation,
+                        // Only a verified (or flagged web) match is linkable.
+                        url:
+                            result.status === "ok" || result.status === "web_match"
+                                ? (result.url ?? null)
+                                : null,
+                        lines: [
+                            citationStatusLabel(result.status),
+                            [
+                                result.case_name,
+                                caseDetailLine({ court: result.court, date: result.date }),
+                            ]
+                                .filter(Boolean)
+                                .join(", "),
+                        ].filter(Boolean),
+                    });
+                }
+            } else {
+                // Saved before results were recorded: the matched cases
+                // were emitted as adjacent `case_citation` events.
+                for (let j = globalIdx + 1; j < timeline.length; j++) {
+                    const e = timeline[j];
+                    if (e.type !== "case_citation") break;
+                    items.push({
+                        caseName: e.case_name,
+                        citation: e.citation,
+                        url: e.url || null,
+                    });
+                }
+            }
+            for (const section of event.repealed_sections ?? []) {
                 items.push({
-                    caseName: e.case_name,
-                    citation: e.citation,
-                    url: e.url || null,
+                    caseName: null,
+                    citation: section.text,
+                    lines: [
+                        section.new_act && section.new_section
+                            ? `Repealed: now Section ${section.new_section} ${section.new_act}`
+                            : `Repealed ${section.act} section; no mapping found`,
+                    ],
                 });
             }
             return (
@@ -932,9 +995,63 @@ function AssistantMessageImpl({
                               ? "Citation verification failed"
                               : event.interrupted
                                 ? `Verification of ${citationLabel} stopped`
-                                : `Verified ${citationLabel}`
+                                : event.document_name
+                                  ? `Checked ${citationLabel} in ${event.document_name}`
+                                  : `Verified ${citationLabel}`
                     }
                     detail={detail}
+                    isStreaming={!!event.isStreaming}
+                    hasError={!!event.error}
+                    interrupted={!!event.interrupted}
+                    showConnector={showConnector}
+                    items={items.length > 0 ? items : undefined}
+                />
+            );
+        }
+        if (event.type === "indiankanoon_compare_passage") {
+            const notCompared = !event.error && !event.isStreaming && !event.found;
+            const items: IndianKanoonBlockItem[] =
+                event.error || event.isStreaming
+                    ? []
+                    : notCompared
+                      ? [
+                            {
+                                caseName: null,
+                                citation: event.message ?? "No judgment was compared.",
+                            },
+                        ]
+                      : [
+                          {
+                              caseName: event.case_name ?? null,
+                              citation: null,
+                              lines: [
+                                  caseDetailLine({ court: event.court, date: event.date }),
+                                  event.excerpt ? `\u201C${event.excerpt}\u201D` : null,
+                                  event.message ?? null,
+                              ].filter((line): line is string => !!line),
+                          },
+                      ];
+            return (
+                <IndianKanoonBlock
+                    key={globalIdx}
+                    label={
+                        event.isStreaming
+                            ? "Comparing passage"
+                            : event.error
+                              ? "Passage comparison failed"
+                              : event.interrupted
+                                ? "Passage comparison stopped"
+                                : "Compared passage"
+                    }
+                    detail={
+                        event.isStreaming || event.interrupted
+                            ? undefined
+                            : event.error
+                              ? event.error
+                              : event.found
+                                ? passageMatchLabel(event.found)
+                                : "Not compared"
+                    }
                     isStreaming={!!event.isStreaming}
                     hasError={!!event.error}
                     interrupted={!!event.interrupted}

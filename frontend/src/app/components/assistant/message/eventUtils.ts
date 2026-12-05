@@ -70,9 +70,66 @@ export function toolCallLabel(name: string): string {
     if (name === "indiankanoon_read_case") return "Reading case...";
     if (name === "indiankanoon_verify_citations")
         return "Verifying citations...";
+    if (name === "verify_document_citations") return "Checking citations...";
+    if (name === "compare_passage" || name === "indiankanoon_compare_passage")
+        return "Comparing passage...";
+    if (name === "map_statute_section") return "Mapping statute section...";
+    if (name === "compute_limitation") return "Computing limitation...";
     if (name === "web_search") return "Searching the web...";
     if (name === "read_webpage") return "Reading web page...";
     if (name === "delegate") return "Starting a subagent...";
     if (name.startsWith("mcp_")) return "Using connector...";
     return name ? `Running ${name}...` : "Working...";
+}
+
+/** How a citation check ended, as plain text. */
+export function citationStatusLabel(
+    status: "ok" | "ambiguous" | "not_found" | "invalid" | "web_match",
+): string {
+    switch (status) {
+        case "ok":
+            return "Verified";
+        case "ambiguous":
+            return "Ambiguous: several judgments may match";
+        case "not_found":
+            return "Not found";
+        case "invalid":
+            return "Not an Indian citation";
+        case "web_match":
+            return "Web match, less authoritative";
+    }
+}
+
+/** How a passage compared with the judgment, as plain text. */
+export function passageMatchLabel(found: "exact" | "close" | "not_found"): string {
+    return found === "exact"
+        ? "Exact match"
+        : found === "close"
+          ? "Close match"
+          : "Not found in the judgment";
+}
+
+/** Court, date (DD/MM/YYYY) and, when known, how often a judgment is cited. */
+export function caseDetailLine(parts: {
+    court?: string | null;
+    date?: string | null;
+    citationCount?: number | null;
+}): string | null {
+    const line = [
+        parts.court,
+        parts.date,
+        typeof parts.citationCount === "number"
+            ? `Cited ${parts.citationCount} ${parts.citationCount === 1 ? "time" : "times"}`
+            : null,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+    return line || null;
+}
+
+/** An ISO date (2017-08-24) as DD/MM/YYYY; other text is returned as it is. */
+export function formatCaseDate(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
 }

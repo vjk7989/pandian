@@ -202,6 +202,71 @@ function delegationWithId(id: unknown) {
   return (e: AssistantEvent) => e.type === "delegation" && e.delegation_id === id;
 }
 
+function parseIndianKanoonCaseSummaries(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const row = item as Record<string, unknown>;
+    if (typeof row.cluster_id !== "number" || typeof row.url !== "string") return [];
+    return [
+      {
+        cluster_id: row.cluster_id,
+        case_name: typeof row.case_name === "string" ? row.case_name : null,
+        court: typeof row.court === "string" ? row.court : null,
+        date: typeof row.date === "string" ? row.date : null,
+        citation_count:
+          typeof row.citation_count === "number" ? row.citation_count : null,
+        url: row.url,
+      },
+    ];
+  });
+}
+
+const CITATION_STATUSES = ["ok", "ambiguous", "not_found", "invalid", "web_match"] as const;
+
+function parseIndianKanoonCitationResults(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const row = item as Record<string, unknown>;
+    const status = CITATION_STATUSES.find((s) => s === row.status);
+    if (typeof row.citation !== "string" || !status) return [];
+    return [
+      {
+        citation: row.citation,
+        status,
+        case_name: typeof row.case_name === "string" ? row.case_name : null,
+        court: typeof row.court === "string" ? row.court : null,
+        date: typeof row.date === "string" ? row.date : null,
+        url: typeof row.url === "string" ? row.url : null,
+      },
+    ];
+  });
+}
+
+function parseIndianKanoonRepealedSections(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const row = item as Record<string, unknown>;
+    if (
+      typeof row.text !== "string" ||
+      typeof row.act !== "string" ||
+      typeof row.section !== "string"
+    )
+      return [];
+    return [
+      {
+        text: row.text,
+        act: row.act,
+        section: row.section,
+        new_act: typeof row.new_act === "string" ? row.new_act : null,
+        new_section: typeof row.new_section === "string" ? row.new_section : null,
+      },
+    ];
+  });
+}
+
 function parseIndianKanoonEventCases(value: unknown) {
   if (!Array.isArray(value)) return undefined;
   return value
@@ -214,6 +279,7 @@ function parseIndianKanoonEventCases(value: unknown) {
         cluster_id: typeof row.cluster_id === "number" ? row.cluster_id : 0,
         case_name: typeof row.case_name === "string" ? row.case_name : null,
         citation: typeof row.citation === "string" ? row.citation : null,
+        court: typeof row.court === "string" ? row.court : null,
         dateFiled: typeof row.dateFiled === "string" ? row.dateFiled : null,
         url: typeof row.url === "string" ? row.url : null,
       };
@@ -769,6 +835,10 @@ export async function consumeAssistantTurnStream(
                 typeof data.result_count === "number"
                   ? (data.result_count as number)
                   : 0,
+              results: parseIndianKanoonCaseSummaries(data.results),
+              ...(data.source === "web_search"
+                ? { source: "web_search" as const }
+                : {}),
               error:
                 typeof data.error === "string"
                   ? (data.error as string)
@@ -808,10 +878,6 @@ export async function consumeAssistantTurnStream(
               case_count:
                 typeof data.case_count === "number"
                   ? (data.case_count as number)
-                  : 0,
-              opinion_count:
-                typeof data.opinion_count === "number"
-                  ? (data.opinion_count as number)
                   : 0,
               cases: parseIndianKanoonEventCases(data.cases),
               error:
@@ -920,10 +986,6 @@ export async function consumeAssistantTurnStream(
                 typeof data.citation === "string"
                   ? (data.citation as string)
                   : null,
-              opinion_count:
-                typeof data.opinion_count === "number"
-                  ? (data.opinion_count as number)
-                  : 0,
               error:
                 typeof data.error === "string"
                   ? (data.error as string)
@@ -962,10 +1024,56 @@ export async function consumeAssistantTurnStream(
                 typeof data.match_count === "number"
                   ? (data.match_count as number)
                   : 0,
+              results: parseIndianKanoonCitationResults(data.results),
+              ...(data.source === "web_search"
+                ? { source: "web_search" as const }
+                : {}),
+              ...(typeof data.document_name === "string"
+                ? { document_name: data.document_name }
+                : {}),
+              repealed_sections: parseIndianKanoonRepealedSections(
+                data.repealed_sections,
+              ),
               error:
                 typeof data.error === "string"
                   ? (data.error as string)
                   : undefined,
+              isStreaming: false,
+            }),
+          );
+          pushThinkingPlaceholder();
+          continue;
+        }
+
+        if (data.type === "indiankanoon_compare_passage_start") {
+          pushEvent({
+            type: "indiankanoon_compare_passage",
+            isStreaming: true,
+          });
+          continue;
+        }
+
+        if (data.type === "indiankanoon_compare_passage") {
+          updateMatchingEvent(
+            (e) =>
+              e.type === "indiankanoon_compare_passage" && !!e.isStreaming,
+            () => ({
+              type: "indiankanoon_compare_passage",
+              found:
+                data.found === "exact" ||
+                data.found === "close" ||
+                data.found === "not_found"
+                  ? data.found
+                  : undefined,
+              case_name:
+                typeof data.case_name === "string" ? data.case_name : null,
+              court: typeof data.court === "string" ? data.court : null,
+              date: typeof data.date === "string" ? data.date : null,
+              excerpt:
+                typeof data.excerpt === "string" ? data.excerpt : undefined,
+              message:
+                typeof data.message === "string" ? data.message : undefined,
+              error: typeof data.error === "string" ? data.error : undefined,
               isStreaming: false,
             }),
           );

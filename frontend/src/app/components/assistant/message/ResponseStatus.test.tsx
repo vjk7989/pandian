@@ -7,17 +7,14 @@ vi.mock("@pandian/ui", async (importOriginal) => ({
     PandianIcon: ({
         spin,
         done,
-        pandian,
     }: {
         spin?: boolean;
         done?: boolean;
-        pandian?: boolean;
     }) => (
         <span
             data-testid="icon"
             data-spin={String(!!spin)}
             data-done={String(!!done)}
-            data-pandian={String(!!pandian)}
         />
     ),
 }));
@@ -54,7 +51,6 @@ describe("ResponseStatus", () => {
 
         expect(icon()).toHaveAttribute("data-spin", "false");
         expect(icon()).toHaveAttribute("data-done", "false");
-        expect(icon()).toHaveAttribute("data-pandian", "true");
     });
 
     it("does not show done on the paused message once the user answers", async () => {

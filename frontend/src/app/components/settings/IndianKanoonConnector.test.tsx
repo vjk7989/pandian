@@ -83,7 +83,6 @@ function status(
         installed: false,
         ownToken: false,
         tokenSource: null,
-        bulkData: false,
         ...overrides,
     };
 }
@@ -245,23 +244,34 @@ describe("IndianKanoonTokenModal", () => {
         expect(screen.queryByText(/provides an Indian Kanoon token/)).toBeNull();
     });
 
-    it("notes the deployment's bulk data only when it is in use", async () => {
+    it("says the API is paid per request and links to where a token comes from", async () => {
         await renderModal({ onClose: vi.fn() });
-        expect(screen.queryByText("Bulk data installed and in use")).toBeNull();
+        expect(screen.getByText(/paid per request/)).toBeTruthy();
+        const link = screen.getByRole("link", { name: "api.indiankanoon.org" });
+        expect(link.getAttribute("href")).toBe("https://api.indiankanoon.org/");
+        expect(link.getAttribute("rel")).toContain("noreferrer");
     });
 
-    it("notes the deployment's bulk data when it is in use", async () => {
-        api.get.mockResolvedValue(status({ installed: true, bulkData: true }));
+    it("explains the Firecrawl fallback and links to web search settings", async () => {
         await renderModal({ onClose: vi.fn() });
-        expect(screen.getByText("Bulk data installed and in use")).toBeTruthy();
+        expect(screen.getByText(/through Firecrawl web search/)).toBeTruthy();
+        expect(screen.getByRole("link", { name: "web search settings" }).getAttribute("href")).toBe(
+            "/settings/features",
+        );
     });
 
-    it("does not call the bulk data in use while Indian Kanoon is off", async () => {
+    it("never shows a saved token, only that one is saved", async () => {
         api.get.mockResolvedValue(
-            status({ installed: true, bulkData: true, enabled: false, ownToken: true }),
+            status({ installed: true, ownToken: true, tokenSource: "user" }),
         );
         await renderModal({ onClose: vi.fn() });
-        expect(screen.queryByText("Bulk data installed and in use")).toBeNull();
+        expect(screen.getByTestId("indiankanoon-key-state")).toHaveTextContent("own");
+        expect(document.body.textContent).not.toContain("new-token");
+    });
+
+    it("has no bulk-data copy", async () => {
+        await renderModal({ onClose: vi.fn() });
+        expect(document.body.textContent).not.toMatch(/bulk data/i);
     });
 
     it("renders nothing while closed", async () => {

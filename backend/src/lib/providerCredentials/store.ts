@@ -1,4 +1,5 @@
 import type { ApiKeyProvider, ApiKeyOwner, SettingsApiKeyProvider, ApiKeyStatus } from "./types";
+import { firecrawlSelfHosted } from "../webSearch/firecrawl";
 export type {
     ApiKeyProvider,
     ApiKeySource,
@@ -271,7 +272,7 @@ export async function getApiKeyStatusFor(
             status,
             await readIndianKanoonConnection(personalConnectorOwner(owner.id), db),
         );
-    return status;
+    return withSelfHostedFirecrawl(status);
 }
 
 /**
@@ -297,6 +298,12 @@ export async function getEffectiveApiKeyStatus(
         await loadStatusRows(orgKeyOwner(orgId), db),
         "org",
     );
+    return withSelfHostedFirecrawl(status);
+}
+
+/** A self-hosted Firecrawl runs without a key; say so only while no key exists. */
+function withSelfHostedFirecrawl(status: ApiKeyStatus): ApiKeyStatus {
+    if (!status.firecrawl && firecrawlSelfHosted()) status.selfHostedFirecrawl = true;
     return status;
 }
 

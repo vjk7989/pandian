@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Modal } from "@/app/components/modals/Modal";
 import {
   type IndianKanoonConnectorStatus,
@@ -32,9 +33,8 @@ export function IndianKanoonIcon() {
  * Indian Kanoon as a connector in one workspace ("personal" or an
  * organization id; undefined is read as Personal). It is listed under
  * Installed while it is switched on and has a token (the user's own for this
- * workspace, or the organization's) or the deployment's bulk index, or while
- * the user has saved a token of their own here; otherwise it is offered in
- * Discover. The on/off switch and the user's own token are kept per
+ * workspace, or the organization's), or while the user has saved a token of
+ * their own here; otherwise it is offered in Discover. The on/off switch and the user's own token are kept per
  * workspace; the token is managed in IndianKanoonTokenModal.
  *
  * Every action throws on failure, so the caller can route errors as it does
@@ -112,8 +112,8 @@ export type IndianKanoonConnector = ReturnType<
 /**
  * Add (no token yet) or Manage (token saved) dialog: the token field, Save,
  * and Delete for a token the user saved themselves in this workspace. When
- * the organization supplies a token, or the deployment's bulk index is in
- * use (it is installed and Indian Kanoon is on), the dialog says so.
+ * the organization supplies a token, the dialog says so. A saved token is
+ * only ever shown as a mask.
  */
 export function IndianKanoonTokenModal({
   open,
@@ -174,11 +174,27 @@ export function IndianKanoonTokenModal({
                 Indian Kanoon token, so your own token is optional.
               </p>
             )}
-            {status?.bulkData && connector.enabled && (
-              <p className="text-sm text-gray-500">
-                Bulk data installed and in use
-              </p>
-            )}
+            <p className="text-sm break-words text-gray-500">
+              The Indian Kanoon API is paid per request. Get a token at{" "}
+              <a
+                href="https://api.indiankanoon.org/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-blue-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                api.indiankanoon.org
+              </a>
+              .
+            </p>
+            <p className="text-sm break-words text-gray-500">
+              Without a token, the assistant can still search indiankanoon.org
+              through Firecrawl web search if a Firecrawl key or a self-hosted
+              Firecrawl is set up in{" "}
+              <Link href="/settings/features" className="font-medium text-blue-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                web search settings
+              </Link>
+              . Those results are less authoritative.
+            </p>
             {fields}
           </div>
         </Modal>

@@ -7,5 +7,5 @@ export function SettingsLabel({ children }: { children: ReactNode }) {
 }
 
 export function SettingsDescription({ children }: { children: ReactNode }) {
-    return <p className="text-sm text-gray-500">{children}</p>;
+    return <p className="text-sm break-words text-gray-500">{children}</p>;
 }

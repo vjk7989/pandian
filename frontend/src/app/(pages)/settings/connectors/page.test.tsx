@@ -91,7 +91,7 @@ const indianKanoon = vi.hoisted(() => ({
     installed: false,
     enabled: true,
     setEnabled: vi.fn(),
-    status: null as null | { tokenSource: "user" | "org" | null; bulkData: boolean },
+    status: null as null | { tokenSource: "user" | "org" | null },
     workspaces: [] as (string | undefined)[],
 }));
 vi.mock("@/app/components/settings/IndianKanoonConnector", () => ({
@@ -1641,8 +1641,7 @@ describe("ConnectorsPage Indian Kanoon", () => {
     const discover = () => within(screen.getByRole("region", { name: "Discover" }));
 
     it.each([
-        ["the deployment's bulk data", { tokenSource: null, bulkData: true }],
-        ["the organization's token", { tokenSource: "org", bulkData: false }],
+        ["the organization's token", { tokenSource: "org" }],
     ] as const)("switches Indian Kanoon back on from Discover when %s needs no token", async (_case, status) => {
         indianKanoon.status = status;
         indianKanoon.setEnabled.mockResolvedValue(undefined);

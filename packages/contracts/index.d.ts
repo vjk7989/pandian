@@ -345,22 +345,54 @@ export type DocEditReplay = {
   steps: DocEditReplayStep[];
 };
 
+/** One judgment in a search: court is Indian Kanoon's docsource, date is DD/MM/YYYY. */
+export type IndianKanoonCaseSummary = {
+  cluster_id: number;
+  case_name: string | null;
+  court: string | null;
+  date: string | null;
+  citation_count: number | null;
+  url: string;
+};
+
+/** Verification outcome for one citation. */
+export type IndianKanoonCitationResult = {
+  citation: string;
+  status: "ok" | "ambiguous" | "not_found" | "invalid" | "web_match";
+  case_name?: string | null;
+  court?: string | null;
+  date?: string | null;
+  url?: string | null;
+};
+
+/** A reference to a repealed section and its replacement. */
+export type IndianKanoonRepealedSection = {
+  text: string;
+  act: string;
+  section: string;
+  new_act?: string | null;
+  new_section?: string | null;
+};
+
 export type IndianKanoonToolEvent =
   | {
       type: "indiankanoon_search_case_law";
       query: string;
       result_count: number;
+      results?: IndianKanoonCaseSummary[];
+      /** Found by web search, not the Indian Kanoon API: less authoritative. */
+      source?: "web_search";
       error?: string;
     }
   | {
       type: "indiankanoon_get_cases";
       cluster_ids: number[];
       case_count: number;
-      opinion_count: number;
       cases?: {
         cluster_id: number;
         case_name: string | null;
         citation: string | null;
+        court?: string | null;
         dateFiled?: string | null;
         url?: string | null;
       }[];
@@ -388,13 +420,29 @@ export type IndianKanoonToolEvent =
       cluster_id: number | null;
       case_name?: string | null;
       citation?: string | null;
-      opinion_count: number;
       error?: string;
     }
   | {
       type: "indiankanoon_verify_citations";
       citation_count: number;
       match_count: number;
+      results?: IndianKanoonCitationResult[];
+      source?: "web_search";
+      /** Set when the citations came from a document the user shared. */
+      document_name?: string;
+      repealed_sections?: IndianKanoonRepealedSection[];
+      error?: string;
+    }
+  | {
+      type: "indiankanoon_compare_passage";
+      /** Whether the passage is in the judgment; absent when it was not compared. */
+      found?: "exact" | "close" | "not_found";
+      case_name?: string | null;
+      court?: string | null;
+      date?: string | null;
+      /** The judgment's own words for the passage, when found. */
+      excerpt?: string;
+      message?: string;
       error?: string;
     };
 
@@ -788,20 +836,18 @@ export interface GoogleWorkspaceStatus {
 }
 /** The Indian Kanoon connector in one workspace (GET /user/integrations/indiankanoon). */
 export interface IndianKanoonConnectorStatus {
-    /** The workspace's on/off switch for US case law research. */
+    /** The workspace's on/off switch for Indian case-law research. */
     enabled: boolean;
     /**
      * Listed under Installed: switched on with a usable token here (the
-     * user's or the organization's) or the deployment's bulk index, or the
-     * user has saved their own token here. Otherwise it is offered in Discover.
+     * user's or the organization's), or the user has saved their own token
+     * here. Otherwise it is offered in Discover.
      */
     installed: boolean;
     /** The user saved their own token for this workspace. */
     ownToken: boolean;
     /** Whose token lookups run on: the user's own or their organization's. */
     tokenSource: "user" | "org" | null;
-    /** The deployment answers lookups from its bulk index. */
-    bulkData: boolean;
 }
 /** A built-in connector tool and whether the user has switched it on. */
 export interface NativeConnectorTool {

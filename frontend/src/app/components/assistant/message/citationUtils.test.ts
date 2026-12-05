@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { preprocessCitations } from "./citationUtils";
+import {
+    INTERNAL_CASE_HREF_PATTERN,
+    internalCaseHref,
+    preprocessCitations,
+} from "./citationUtils";
 
 const cited = (...refs: number[]) => refs.map((ref) => ({ ref }));
 
@@ -26,5 +30,24 @@ describe("preprocessCitations", () => {
             "See [45]`§0§`​[46].",
         );
         expect(targets.map((target) => target.ref)).toEqual([1]);
+    });
+});
+
+describe("internalCaseHref", () => {
+    it("emits only the ik-case scheme", () => {
+        expect(internalCaseHref(1234)).toBe("ik-case-1234");
+        expect(internalCaseHref("ik-case-1234")).toBe("ik-case-1234");
+    });
+
+    it("reads an older saved chat's us-case link as the same case", () => {
+        expect(internalCaseHref("us-case-1234")).toBe("ik-case-1234");
+        expect(INTERNAL_CASE_HREF_PATTERN.test("us-case-1234")).toBe(true);
+        expect(INTERNAL_CASE_HREF_PATTERN.test("ik-case-1234")).toBe(true);
+    });
+
+    it("refuses anything else", () => {
+        for (const value of ["case-1", "ik-case-", "ik-case-1x", "https://indiankanoon.org/doc/1/", "", null, undefined]) {
+            expect(internalCaseHref(value)).toBeNull();
+        }
     });
 });

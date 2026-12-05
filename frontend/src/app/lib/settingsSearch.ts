@@ -239,7 +239,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         tab: "Connectors",
         title: "Discover connectors",
         description: "Connect Google Drive, Gmail, Calendar, Indian Kanoon, or a custom MCP server.",
-        keywords: ["google drive", "gmail", "google calendar", "calendar", "drive", "indiankanoon", "court listener", "case law", "add connector", "custom connector", "mcp", "oauth", "connect google", "link account", "integration"],
+        keywords: ["google drive", "gmail", "google calendar", "calendar", "drive", "indiankanoon", "kanoon", "case law", "judgments", "add connector", "custom connector", "mcp", "oauth", "connect google", "link account", "integration"],
         href: "/settings/connectors#discover-connectors-heading",
     },
 

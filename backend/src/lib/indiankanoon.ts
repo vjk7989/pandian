@@ -93,6 +93,13 @@ function asNumber(value: unknown): number | null {
     return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+/** An Indian Kanoon document id: a positive safe integer, or nothing. */
+function asTid(value: unknown): number | null {
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+        ? value
+        : null;
+}
+
 function truncate(value: string | null, maxChars: number): string | null {
     if (!value) return null;
     if (value.length <= maxChars) return value;
@@ -336,7 +343,7 @@ function searchDocs(data: JsonRecord): SearchDoc[] {
     return docs.flatMap((raw): SearchDoc[] => {
         if (!raw || typeof raw !== "object") return [];
         const doc = raw as JsonRecord;
-        const tid = asNumber(doc.tid);
+        const tid = asTid(doc.tid);
         if (!tid) return [];
         return [
             {

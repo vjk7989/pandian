@@ -830,7 +830,6 @@ export interface UserProfile extends RouterProfileLists {
      * The deployment answers Indian Kanoon lookups from its bulk index, so
      * the connector is installed for everyone without a token.
      */
-    indianKanoonBulkData?: boolean;
     quickActionsVisible: boolean;
     /** Whether responses and subagents show the model, effort and tokens they used. */
     responseDetailsVisible?: boolean;
@@ -1172,6 +1171,8 @@ export type ApiKeyState = Record<
         configured: boolean;
         source: ApiKeySource;
         enabled?: boolean;
+        /** Firecrawl only: a self-hosted one is configured and needs no key. */
+        selfHosted?: boolean;
     }
 >;
 
@@ -1185,6 +1186,8 @@ export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
      * every one.
      */
     providers?: ApiKeyProvider[];
+    /** A self-hosted Firecrawl is configured and no Firecrawl key exists. */
+    selfHostedFirecrawl?: boolean;
 };
 
 export interface OllamaModelOption {

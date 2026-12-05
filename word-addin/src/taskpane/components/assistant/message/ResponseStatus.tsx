@@ -53,7 +53,6 @@ export function ResponseStatus({
         spin={isActive}
         done={showDone && doneVisible}
         error={isError}
-        pandian={!isError && !(showDone && doneVisible)}
         size={22}
       />
     </div>

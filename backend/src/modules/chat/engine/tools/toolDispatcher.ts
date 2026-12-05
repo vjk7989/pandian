@@ -1,4 +1,8 @@
-import type { ConnectorApprovalItem, DocumentSearchEvent } from "@pandian/contracts";
+import type {
+  ConnectorApprovalItem,
+  DocumentSearchEvent,
+  IndianKanoonCitationResult,
+} from "@pandian/contracts";
 import { textCardEvent } from "./textCard";
 import {
   comparePassage,
@@ -32,6 +36,7 @@ import { documentSearchFailure } from "./documentSearchErrors";
 import { findDocumentText, createDocumentVersions } from "../../../documents/documents.service";
 import {
   IndianKanoonError,
+  displayDate,
   getIndianKanoonCases,
   searchIndianKanoonCaseLaw,
   verifyIndianKanoonCitations,
@@ -414,7 +419,7 @@ function registerIndianKanoonCitationLinks(
     if (!link.url) return link;
     const href =
       typeof link.clusterId === "number"
-        ? `us-case-${link.clusterId}`
+        ? `ik-case-${link.clusterId}`
         : link.url;
     const label = [link.caseName, link.citation].filter(Boolean).join(", ");
     const record =
@@ -431,6 +436,37 @@ function registerIndianKanoonCitationLinks(
       }
     }
     return { ...link, markdown: `[${label || link.url}](${href})` };
+  });
+}
+
+type VerifyStatus = "ok" | "ambiguous" | "not_found" | "invalid" | "web_match";
+const VERIFY_STATUSES: readonly string[] = ["ok", "ambiguous", "not_found", "invalid", "web_match"];
+
+/** The per-citation outcomes the client shows, from the verify client's rows. */
+function citationResultsFromRows(rows: unknown[]): IndianKanoonCitationResult[] {
+  return rows.flatMap((raw) => {
+    const row = raw as {
+      citation?: string | null;
+      status?: string;
+      clusters?: { id: number; caseName?: string | null; court?: string | null; dateFiled?: string | null }[];
+    };
+    if (!row?.citation || !row.status || !VERIFY_STATUSES.includes(row.status)) return [];
+    const matched = row.status === "ok" || row.status === "web_match";
+    const cluster = matched && row.clusters?.length === 1 ? row.clusters[0] : null;
+    return [
+      {
+        citation: row.citation,
+        status: row.status as VerifyStatus,
+        ...(cluster
+          ? {
+              case_name: cluster.caseName ?? null,
+              court: cluster.court ?? null,
+              date: displayDate(cluster.dateFiled ?? null),
+              url: `https://indiankanoon.org/doc/${cluster.id}/`,
+            }
+          : {}),
+      },
+    ];
   });
 }
 
@@ -1422,10 +1458,40 @@ export async function runToolCalls(
           typeof (result as { error?: unknown }).error === "string"
             ? (result as { error: string }).error
             : undefined;
+        const searched = result as {
+          source?: string;
+          results?: {
+            clusterId?: number;
+            caseName?: string | null;
+            court?: string | null;
+            dateFiled?: string | null;
+            citationCount?: number | null;
+            url?: string;
+          }[];
+        };
         const event: IndianKanoonToolEvent = {
           type: "indiankanoon_search_case_law",
           query,
           result_count: resultCount,
+          ...(Array.isArray(searched.results)
+            ? {
+                results: searched.results.flatMap((row) =>
+                  typeof row.clusterId === "number" && row.url
+                    ? [
+                        {
+                          cluster_id: row.clusterId,
+                          case_name: row.caseName ?? null,
+                          court: row.court ?? null,
+                          date: row.dateFiled ?? null,
+                          citation_count: row.citationCount ?? null,
+                          url: row.url,
+                        },
+                      ]
+                    : [],
+                ),
+              }
+            : {}),
+          ...(searched.source === "web_search" ? { source: "web_search" as const } : {}),
           ...(error ? { error } : {}),
         };
         write(`data: ${JSON.stringify(event)}\n\n`);
@@ -1503,6 +1569,7 @@ export async function runToolCalls(
                     url: input.url,
                     pdfUrl: input.pdfUrl,
                     dateFiled: input.dateFiled,
+                    court: input.court,
                     opinions: input.opinions,
                   }),
                 ),
@@ -1548,19 +1615,15 @@ export async function runToolCalls(
           typeof (result as { error?: unknown }).error === "string"
             ? (result as { error: string }).error
             : undefined;
-        const hasMultipleOpinionCase = caseRecords.some(
-          (record) =>
-            (caseOpinionCountByClusterId.get(record.clusterId) ?? 0) > 1,
-        );
         const event: IndianKanoonToolEvent = {
           type: "indiankanoon_get_cases",
           cluster_ids: clusterIds,
           case_count: fetchedCases.length,
-          opinion_count: opinionCount,
           cases: caseRecords.map((record) => ({
             cluster_id: record.clusterId,
             case_name: record.caseName,
             citation: record.citations[0] ?? null,
+            court: record.court,
             dateFiled: record.dateFiled,
             url: record.url,
           })),
@@ -1587,9 +1650,8 @@ export async function runToolCalls(
             ...(resultError || errors.length
               ? { error: resultError ?? errors.join("; ") }
               : {}),
-            next_required_action: hasMultipleOpinionCase
-              ? "Opinion text is cached server-side only. Use indiankanoon_find_in_case with short 1-3 word keyword probes for relevant passages. At least one fetched case has multiple opinions; if snippets are insufficient, choose the needed opinion_id(s) from the text-free opinion metadata and call indiankanoon_read_case with only those IDs. Do not read all opinions unless the question requires it."
-              : "Opinion text is cached server-side only. Use indiankanoon_find_in_case with short 1-3 word keyword probes for relevant passages, or indiankanoon_read_case if snippets are insufficient.",
+            next_required_action:
+              "The judgment text is cached server-side only. Use indiankanoon_find_in_case with short 1-3 word keyword probes for relevant passages, or indiankanoon_read_case if snippets are insufficient.",
           }),
         });
       } catch (err) {
@@ -1597,7 +1659,6 @@ export async function runToolCalls(
           type: "indiankanoon_get_cases",
           cluster_ids: clusterIds,
           case_count: 0,
-          opinion_count: 0,
           error:
             indianKanoonFailure(err),
         };
@@ -1744,7 +1805,6 @@ export async function runToolCalls(
         const event: IndianKanoonToolEvent = {
           type: "indiankanoon_read_case",
           cluster_id: clusterId,
-          opinion_count: 0,
           error: payload.error,
         };
         write(`data: ${JSON.stringify(event)}\n\n`);
@@ -1793,7 +1853,6 @@ export async function runToolCalls(
           cluster_id: record.clusterId,
           case_name: record.caseName,
           citation: record.citations[0] ?? null,
-          opinion_count: 0,
           error: payload.error,
         };
         write(`data: ${JSON.stringify(event)}\n\n`);
@@ -1811,7 +1870,6 @@ export async function runToolCalls(
         cluster_id: record.clusterId,
         case_name: record.caseName,
         citation: record.citations[0] ?? null,
-        opinion_count: selectedOpinions.length,
       };
       write(`data: ${JSON.stringify(event)}\n\n`);
       indianKanoonEvents.push(event);
@@ -1900,6 +1958,8 @@ export async function runToolCalls(
           type: "indiankanoon_verify_citations",
           citation_count: citationCount,
           match_count: matchCount,
+          results: citationResultsFromRows(rows),
+          ...(result.source === "web_search" ? { source: "web_search" as const } : {}),
           ...(error ? { error } : {}),
         };
         write(`data: ${JSON.stringify(event)}\n\n`);
@@ -1987,6 +2047,40 @@ export async function runToolCalls(
           type: "indiankanoon_verify_citations",
           citation_count: checked,
           match_count: matched,
+          document_name: docStore.get(docLabel)?.filename,
+          results: (
+            report.citations as {
+              citation: string;
+              status: VerifyStatus;
+              match?: { case_id: number; title: string | null; court: string | null; date: string | null };
+            }[]
+          ).map((citation) => ({
+            citation: citation.citation,
+            status: citation.status,
+            ...(citation.match
+              ? {
+                  case_name: citation.match.title,
+                  court: citation.match.court,
+                  date: citation.match.date,
+                  url: `https://indiankanoon.org/doc/${citation.match.case_id}/`,
+                }
+              : {}),
+          })),
+          ...(report.source === "web_search" ? { source: "web_search" as const } : {}),
+          repealed_sections: (
+            report.repealed_sections as {
+              text: string;
+              act: string;
+              section: string;
+              replacement: { act: string; section: string } | null;
+            }[]
+          ).map((ref) => ({
+            text: ref.text,
+            act: ref.act,
+            section: ref.section,
+            new_act: ref.replacement?.act ?? null,
+            new_section: ref.replacement?.section ?? null,
+          })),
         };
         write(`data: ${JSON.stringify(event)}\n\n`);
         indianKanoonEvents.push(event);
@@ -2012,6 +2106,7 @@ export async function runToolCalls(
         });
       }
     } else if (tc.function.name === INDIANKANOON_DOCUMENT_TOOL_NAMES.comparePassage) {
+      write(`data: ${JSON.stringify({ type: "indiankanoon_compare_passage_start" })}\n\n`);
       try {
         const { result, fetchedCase } = await comparePassage({
           citation: typeof args.citation === "string" ? args.citation : undefined,
@@ -2027,16 +2122,55 @@ export async function runToolCalls(
             indianKanoonCaseInputFromFetchedCase(tid, fetchedCase),
           ]);
         }
+        const compared = result as {
+          found?: "exact" | "close" | "not_found";
+          comparison?: string;
+          case?: { title: string | null; court: string | null; date: string | null };
+          excerpt?: string;
+          note?: string;
+          message?: string;
+          error?: string;
+        };
+        const event: IndianKanoonToolEvent = {
+          type: "indiankanoon_compare_passage",
+          ...(compared.error
+            ? { error: compared.error }
+            : {
+                ...(compared.comparison === "not_performed" ? {} : { found: compared.found }),
+                case_name: compared.case?.title ?? null,
+                court: compared.case?.court ?? null,
+                date: compared.case?.date ?? null,
+                ...(compared.excerpt ? { excerpt: compared.excerpt } : {}),
+                // Words for the person reading the chat; the model gets
+                // the fuller note in the tool result.
+                ...(compared.comparison === "not_performed"
+                  ? { message: "The citation did not match a single judgment, so nothing was compared." }
+                  : compared.found === "close"
+                    ? { message: "The judgment words the passage slightly differently." }
+                    : compared.found === "not_found"
+                      ? { message: "The passage was not found in the judgment." }
+                      : {}),
+              }),
+        };
+        write(`data: ${JSON.stringify(event)}\n\n`);
+        indianKanoonEvents.push(event);
         toolResults.push({
           role: "tool",
           tool_call_id: tc.id,
           content: JSON.stringify(result),
         });
       } catch (err) {
+        const message = indianKanoonFailure(err);
+        const event: IndianKanoonToolEvent = {
+          type: "indiankanoon_compare_passage",
+          error: message,
+        };
+        write(`data: ${JSON.stringify(event)}\n\n`);
+        indianKanoonEvents.push(event);
         toolResults.push({
           role: "tool",
           tool_call_id: tc.id,
-          content: JSON.stringify({ error: indianKanoonFailure(err) }),
+          content: JSON.stringify({ error: message }),
         });
       }
     } else if (tc.function.name === "edit_document" && docIndex) {

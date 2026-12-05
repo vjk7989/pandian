@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ApiKeyField } from "@/app/components/settings/ApiKeyField";
 import { GlassCardUI, PillButtonUI, ToggleSwitchUI } from "@pandian/ui";
 import { SettingsHeading } from "@/app/components/settings/SettingsHeading";
@@ -54,7 +54,8 @@ const SEARCH_SERVICES: Record<
   },
   firecrawl: {
     label: "Firecrawl",
-    description: "Firecrawl searches and reads pages. Works with any model.",
+    description:
+      "Web search and page reading via Firecrawl — firecrawl.dev, or your own self-hosted Firecrawl.",
     keyLabel: "Firecrawl API Key",
   },
 };
@@ -360,16 +361,45 @@ function WebSearchCard({ store }: { store: WebSearchStore }) {
                   }
                 />
               ))}
-            {chosenServices.map((service) => (
-              <ApiKeyField
-                key={service}
-                label={SEARCH_SERVICES[service].keyLabel}
-                owner={store.owner}
-                hasSavedKey={store.hasSavedKey(service)}
-                onSave={(value) => store.saveKey(service, value.trim() || null)}
-                onRemove={() => store.saveKey(service, null)}
-              />
-            ))}
+            {chosenServices.map((service) =>
+              service === "firecrawl" &&
+              apiKeys?.firecrawl?.selfHosted &&
+              !store.hasSavedKey(service) ? (
+                <SettingsRow key={service}>
+                  <SettingsDescription>
+                    Self-hosted Firecrawl configured — no key needed.
+                  </SettingsDescription>
+                </SettingsRow>
+              ) : (
+                <Fragment key={service}>
+                  <ApiKeyField
+                    label={SEARCH_SERVICES[service].keyLabel}
+                    owner={store.owner}
+                    hasSavedKey={store.hasSavedKey(service)}
+                    onSave={(value) =>
+                      store.saveKey(service, value.trim() || null)
+                    }
+                    onRemove={() => store.saveKey(service, null)}
+                  />
+                  {service === "firecrawl" && (
+                    <SettingsRow>
+                      <SettingsDescription>
+                        Get a Firecrawl key at{" "}
+                        <a
+                          href="https://firecrawl.dev"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-blue-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                        >
+                          firecrawl.dev
+                        </a>
+                        .
+                      </SettingsDescription>
+                    </SettingsRow>
+                  )}
+                </Fragment>
+              ),
+            )}
           </>
         )}
       </GlassCardUI>

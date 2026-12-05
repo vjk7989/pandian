@@ -42,4 +42,9 @@ export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
      * offers every one.
      */
     providers?: ApiKeyProvider[];
+    /**
+     * A self-hosted Firecrawl (FIRECRAWL_BASE_URL) is configured and no
+     * Firecrawl key exists, so it needs none. Absent otherwise.
+     */
+    selfHostedFirecrawl?: boolean;
 };

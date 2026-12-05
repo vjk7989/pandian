@@ -61,8 +61,6 @@ export function serializeProfile(
             normalizeReasoningLevel(row.last_selected_reasoning_level) ??
             "high",
         mfaOnLogin: row.mfa_on_login === true,
-        // Retired wire field: the web UI still reads it until it drops it.
-        indianKanoonBulkData: false,
         quickActionsVisible: row.quick_actions_visible !== false,
         responseDetailsVisible: row.response_details_visible === true,
         darkMode: row.dark_mode === true,
