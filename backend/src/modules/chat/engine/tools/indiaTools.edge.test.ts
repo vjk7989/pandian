@@ -518,7 +518,7 @@ describe("INDIA_TOOLS schemas", () => {
 
   it("lists every supported article in the compute_limitation description", () => {
     const desc = (
-      INDIA_TOOLS[1].function.parameters.properties as Record<string, { description: string }>
+      INDIA_TOOLS[1].function.parameters.properties as unknown as Record<string, { description: string }>
     ).article.description;
     for (const a of LIMITATION_ARTICLES) expect(desc).toContain(a.article);
   });

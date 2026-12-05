@@ -237,7 +237,7 @@ try {
   page = await app.firstWindow();
   const input = page.getByPlaceholder("How can I help?");
   const heading = page.getByRole("heading", { name: FILE_ACCESS_HEADING });
-  await input.or(page.getByRole("button", { name: "Continue on this Mac" })).or(heading).first().waitFor({ timeout: 120_000 });
+  await input.or(heading).first().waitFor({ timeout: 120_000 });
   assert.equal(await heading.isVisible(), false, "the screen is not shown again after an answer");
   page = await openAssistant(app);
   assert.ok(await menuOffersScreen(app), `the Pandian menu offers ${MENU_ITEM}`);
