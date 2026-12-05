@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -761,7 +762,7 @@ export function PlaybookTable({
                 <TableCell role="cell" className={UPDATED_COLUMN}>
                   <time dateTime={playbook.updatedAt}>
                     {new Date(playbook.updatedAt).toLocaleDateString(
-                      undefined,
+                      APP_LOCALE,
                       { month: "short", day: "numeric", year: "numeric" },
                     )}
                   </time>

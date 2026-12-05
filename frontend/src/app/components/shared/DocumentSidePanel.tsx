@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -878,7 +879,7 @@ export function DocumentSidePanel({
                                                         {version.created_at
                                                             ? new Date(
                                                                   version.created_at,
-                                                              ).toLocaleString()
+                                                              ).toLocaleString(APP_LOCALE, { day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" })
                                                             : "—"}
                                                     </div>
                                                         <div
@@ -1214,7 +1215,7 @@ function hasExtensionChange(previous: string, next: string) {
 }
 
 function formatDateTime(iso: string) {
-    return new Date(iso).toLocaleString(undefined, {
+    return new Date(iso).toLocaleString(APP_LOCALE, {
         day: "numeric",
         month: "short",
         year: "numeric",

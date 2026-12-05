@@ -126,7 +126,7 @@ describe("case document", () => {
         expect(title).toHaveClass("text-xs", "font-normal");
         expect(title).not.toHaveClass("font-serif");
 
-        const metadata = screen.getByText("Date: January 2, 2024");
+        const metadata = screen.getByText("Date: 2 January 2024");
         expect(metadata.parentElement).toHaveClass("w-full");
         expect(metadata.parentElement).not.toBe(title.parentElement);
 

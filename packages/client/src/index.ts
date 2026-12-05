@@ -16,6 +16,9 @@ export * from "./reportedUpstream";
 // Model catalog shared by both pickers
 export * from "./modelCatalog";
 
+// Locale for user-visible dates
+export * from "./dateLocale";
+
 // Uploads
 export * from "./uploadSessionClient";
 export * from "./settleWithConcurrency";

@@ -1,3 +1,4 @@
+import { APP_LOCALE } from "@pandian/client";
 import type { AuditEvent, OrgPrivateContentKind } from "@/app/lib/pandianApi";
 import { PERSONAL_WORKSPACE_LABEL } from "@/app/contexts/WorkspaceContext";
 
@@ -219,7 +220,7 @@ export function auditSubjectEmail(event: AuditEvent): string | null {
 export function auditTimestamp(value: string, exact = false): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Date unavailable";
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(APP_LOCALE, {
     day: "numeric",
     month: "short",
     year: "numeric",

@@ -3,6 +3,7 @@
 // Compiler would cache those reads per editor instance and go stale.
 "use no memo";
 
+import { APP_LOCALE } from "@pandian/client";
 import { useRef, useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type {
@@ -171,7 +172,7 @@ function CommentTime({ date }: { date?: string }) {
     if (!time || Number.isNaN(time.getTime())) return null;
     return (
         <time dateTime={date} className="block text-[11px] text-muted-foreground">
-            {time.toLocaleString(undefined, {
+            {time.toLocaleString(APP_LOCALE, {
                 day: "numeric",
                 month: "short",
                 year: "numeric",

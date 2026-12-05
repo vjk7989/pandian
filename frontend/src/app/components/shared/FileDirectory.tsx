@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import { indexFolderDirectory } from "./folderDirectoryIndex";
 import {
   type ReactNode,
@@ -76,7 +77,7 @@ function mergeDirectoryRows<T extends { id: string }>(current: T[], next: T[]) {
 
 function formatDate(iso: string | null) {
     if (!iso) return null;
-    return new Date(iso).toLocaleDateString(undefined, {
+    return new Date(iso).toLocaleDateString(APP_LOCALE, {
         day: "numeric",
         month: "short",
         year: "numeric",
