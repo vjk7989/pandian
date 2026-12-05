@@ -55,3 +55,15 @@ regexes = [
     '''^az-key-123456$''',
     '''^af-key-123456$''',
 ]
+
+[[allowlists]]
+description = "RFC 6455 section 1.3 sample Sec-WebSocket-Key nonce (base64 of 'the sample nonce'), used as a fake handshake header in backend/src/__tests__/integration/hostGuardEdges.routes.test.ts"
+regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']
+
+[[allowlists]]
+description = "Web search settings test fixture: fake Firecrawl key typed into the form to prove it is masked/never echoed (frontend/src/app/components/settings/WebSearchSection.firecrawl.edges.test.tsx)"
+regexes = ['''^fc-live-SECRET-0123456789$''']
+
+[[allowlists]]
+description = "Indian Kanoon connector test fixture: fake API token typed into the form to prove it is masked/never echoed (frontend/src/app/components/settings/IndianKanoonConnector.edge.test.tsx)"
+regexes = ['''^ik-live-9f8e7d6c5b4a-SECRET$''']

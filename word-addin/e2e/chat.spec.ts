@@ -1092,7 +1092,7 @@ test("the composer swaps Send for a Stop control while streaming, then restores"
     .locator("[data-assistant-message-id]")
     .last()
     .getByTestId("assistant-response-status");
-  const pandianLoader = responseStatus.locator('svg[viewBox="100 100 300 300"]');
+  const pandianLoader = responseStatus.locator('svg[viewBox="0 0 512 512"]');
 
   // While streaming: the textarea remains available for composing the next
   // turn, while Send is replaced by a reachable Stop control.
