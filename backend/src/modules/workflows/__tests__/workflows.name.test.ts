@@ -23,7 +23,7 @@ describe("workflowNameFromSkillMd", () => {
       workflowNameFromSkillMd(`---
 name: contract-intake
 metadata:
-  pandian-display-name: "Contract Intake"
+  mike-display-name: "Contract Intake"
 ---
 # Contract Intake`),
     ).toBe("contract-intake");
@@ -34,7 +34,7 @@ metadata:
       workflowNameFromSkillMd(`---
 metadata:
   name: contract-intake
-  pandian-display-name: "Contract Intake"
+  mike-display-name: "Contract Intake"
 ---`),
     ).toBeNull();
   });

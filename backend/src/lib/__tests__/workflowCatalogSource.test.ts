@@ -24,9 +24,9 @@ metadata:
   version: "1.0.0"
   author: "Open Legal Products"
   language: "English"
-  pandian-display-name: "${options.title}"
-  pandian-type: "${options.type}"
-  pandian-availability: "system"
+  mike-display-name: "${options.title}"
+  mike-type: "${options.type}"
+  mike-availability: "system"
   practice: "General Transactions"
   jurisdictions: "General"
 ---

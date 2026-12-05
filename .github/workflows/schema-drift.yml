@@ -53,15 +53,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
-  # The upgrade-path baseline: a commit where schema.sql and the migrations
-  # were in agreement. 9a1277b (2026-06-15, "refactor: add table primitive
-  # and migrations by date; feat: add mcp connectors") is the commit that
-  # introduced the dated-migration convention itself. A deployment created
-  # from this commit's schema.sql, upgraded by the book ever since, is the
-  # "existing deployment" this check impersonates. Advance the pin
+  # The upgrade-path baseline: the first published Pandian commit (8b1ee42),
+  # where schema.sql and the migrations were in agreement. A deployment
+  # created from this commit's schema.sql, upgraded by the book ever since,
+  # is the "existing deployment" this check impersonates. Advance the pin
   # deliberately (to another known-good sync point) — never to silence a
   # failure, because a failure means the two shapes genuinely differ.
-  BASELINE_REF: 9a1277ba99cbd7dfae77e5b882e5cef8521fca2f
+  BASELINE_REF: 8b1ee42df2a05d42346ec410ed96e4c1f7ea2d61
 
 jobs:
   drift:

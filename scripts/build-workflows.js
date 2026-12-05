@@ -38,6 +38,11 @@ function fail(message) {
   throw new Error(message);
 }
 
+// External format of Open-Legal-Products/mike-workflows — do not rename.
+const KEY_DISPLAY_NAME = "mike-display-name";
+const KEY_TYPE = "mike-type";
+const KEY_AVAILABILITY = "mike-availability";
+
 // The commit of the pandian-workflows checkout the generated files were built
 // from. Stamped into both outputs so a reviewer (and the CI drift check) can
 // re-run the generator against the exact same source tree.
@@ -467,23 +472,23 @@ function readWorkflow(category, workflowDir, pack) {
   assertString(metadata.language, `${label}.language`);
   assertString(metadata.version, `${label}.version`);
   assertString(
-    metadata["pandian-display-name"],
-    `${label}.metadata.pandian-display-name`,
+    metadata[KEY_DISPLAY_NAME],
+    `${label}.metadata.${KEY_DISPLAY_NAME}`,
   );
-  if (metadata["pandian-type"] !== category) {
-    fail(`${label}.metadata.pandian-type must be "${category}"`);
+  if (metadata[KEY_TYPE] !== category) {
+    fail(`${label}.metadata.${KEY_TYPE} must be "${category}"`);
   }
   // metadata.pandian-availability is deprecated: backend ingestion derives the
   // default/add-on split from its deployment policy, so the flag is accepted
   // for backwards compatibility but never emitted. Warn (don't fail) on
   // unexpected values so existing content keeps building.
-  const availability = metadata["pandian-availability"];
+  const availability = metadata[KEY_AVAILABILITY];
   if (
     availability !== undefined &&
     !["system", "add-on"].includes(availability)
   ) {
     console.warn(
-      `Warning: ${label}.metadata.pandian-availability has unexpected value ${JSON.stringify(availability)}; the key is deprecated and ignored`,
+      `Warning: ${label}.metadata.${KEY_AVAILABILITY} has unexpected value ${JSON.stringify(availability)}; the key is deprecated and ignored`,
     );
   }
   assertString(metadata.practice, `${label}.metadata.practice`);
@@ -491,9 +496,9 @@ function readWorkflow(category, workflowDir, pack) {
 
   const normalizedMetadata = {
     name: frontmatter.name,
-    title: metadata["pandian-display-name"],
+    title: metadata[KEY_DISPLAY_NAME],
     description: frontmatter.description,
-    type: metadata["pandian-type"],
+    type: metadata[KEY_TYPE],
     contributors: [
       {
         name: metadata.author.trim(),

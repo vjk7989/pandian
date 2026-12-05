@@ -28,9 +28,9 @@ const { Client } = require("pg");
 const schema = require("./schema");
 const { TRANSACTION_BLOCK_ERROR } = require("./sql");
 
-// Same pin as schema-drift.yml, for the same reason: a commit where
-// schema.sql and the migrations were in agreement. Advance both together.
-const BASELINE_REF = "9a1277ba99cbd7dfae77e5b882e5cef8521fca2f";
+// Same pin as schema-drift.yml, for the same reason: the first published Pandian
+// commit, where schema.sql and the migrations were in agreement. Advance both together.
+const BASELINE_REF = "8b1ee42df2a05d42346ec410ed96e4c1f7ea2d61";
 
 const REPO = path.resolve(__dirname, "..", "..", "..");
 const BACKEND = path.join(REPO, "backend");

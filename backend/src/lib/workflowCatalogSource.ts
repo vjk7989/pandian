@@ -5,6 +5,11 @@ import path from "path";
 import JSZip, { type JSZipObject } from "jszip";
 import { parse as parseYaml } from "yaml";
 
+// External format of Open-Legal-Products/mike-workflows — do not rename.
+const KEY_DISPLAY_NAME = "mike-display-name";
+const KEY_TYPE = "mike-type";
+const KEY_AVAILABILITY = "mike-availability";
+
 const DEFAULT_REPOSITORY = "Open-Legal-Products/mike-workflows";
 const DEFAULT_REF = "main";
 const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
@@ -485,27 +490,27 @@ async function parseArchive(
     requiredString(frontmatter.license, `${skillPath}.license`);
     const metadata = asRecord(frontmatter.metadata, `${skillPath}.metadata`);
     const metadataType = requiredString(
-      metadata["pandian-type"],
-      `${skillPath}.metadata.pandian-type`,
+      metadata[KEY_TYPE],
+      `${skillPath}.metadata.${KEY_TYPE}`,
     );
     if (metadataType !== type) {
-      throw new Error(`${skillPath}.metadata.pandian-type must be '${type}'`);
+      throw new Error(`${skillPath}.metadata.${KEY_TYPE} must be '${type}'`);
     }
     const availability = optionalString(
-      metadata["pandian-availability"],
-      `${skillPath}.metadata.pandian-availability`,
+      metadata[KEY_AVAILABILITY],
+      `${skillPath}.metadata.${KEY_AVAILABILITY}`,
     );
     if (
       availability &&
       availability !== "system" &&
       availability !== "add-on"
     ) {
-      throw new Error(`${skillPath}.metadata.pandian-availability is invalid`);
+      throw new Error(`${skillPath}.metadata.${KEY_AVAILABILITY} is invalid`);
     }
 
     const title = requiredString(
-      metadata["pandian-display-name"],
-      `${skillPath}.metadata.pandian-display-name`,
+      metadata[KEY_DISPLAY_NAME],
+      `${skillPath}.metadata.${KEY_DISPLAY_NAME}`,
     );
     let prompt = body.trimStart();
     if (!prompt) throw new Error(`${skillPath} has no workflow instructions`);

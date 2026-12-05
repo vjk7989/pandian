@@ -21,7 +21,7 @@ test("each saved state from an earlier version opens the workspace the table pro
     [{ mode: "pi", serverUrl: hosted }, "local", "connect"],
     [{ mode: "remote", serverUrl: hosted }, "local", "connect"],
     [{ mode: "remote", serverUrl: `${hosted}/` }, "local", "connect"],
-    [{ mode: "remote", serverUrl: "https://Pandian.com." }, "local", "connect"],
+    [{ mode: "remote", serverUrl: "https://Pandian.example." }, "local", "connect"],
     [{ mode: "remote" }, "local", "connect"],
     [{ mode: "remote", serverUrl: firm }, "remote", "remote"],
     [{ mode: "remote", serverUrl: "http://localhost:3000" }, "remote", "remote"],
