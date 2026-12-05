@@ -67,9 +67,11 @@ Keys come from the same places as model API keys, chosen the same way:
 1. The user's own, saved under **Settings > Features > Web Search** while web
    search is on.
 2. Their organization's, saved through the organization API keys endpoint
-   with provider `brave`, `tavily` or `deepseek`.
-3. The deployment's `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY` or
-   `DEEPSEEK_SEARCH_API_KEY`, used for everyone without their own key.
+   with provider `brave`, `tavily`, `deepseek` or `firecrawl`.
+3. The deployment's `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`,
+   `DEEPSEEK_SEARCH_API_KEY` or `FIRECRAWL_API_KEY`, used for everyone without
+   their own key. Setting `FIRECRAWL_BASE_URL` (a self-hosted Firecrawl) lets
+   Firecrawl run without any key.
 
 Each search asks for up to ten results and is billed by the service to
 whichever key is used, as are the pages Tavily and DeepSeek read. Brave

@@ -1979,6 +1979,23 @@ describe("user.routes", () => {
         // SOLE-ADMIN REFUSAL. Deleting this account would either hand the
         // organization to an arbitrary successor or strand it with no members
         // at all, so the product refuses and names the organizations.
+        it("DELETE /user/account is refused in single-user local mode", async () => {
+            vi.stubEnv("PANDIAN_SINGLE_USER", "1");
+            try {
+                const res = await request(app)
+                    .delete("/user/account")
+                    .set(...AUTH);
+
+                expect(res.status).toBe(409);
+                expect(res.body.code).toBe("single_user_mode");
+                expect(supabaseState.inserts.db_jobs ?? []).toHaveLength(0);
+                expect(adminSignOut).not.toHaveBeenCalled();
+                expect(deleteUserAccountData).not.toHaveBeenCalled();
+            } finally {
+                vi.unstubAllEnvs();
+            }
+        });
+
         it("DELETE /user/account returns 409 for the sole owner of a live org", async () => {
             listOrgsBlockingAccountDeletion.mockResolvedValue([
                 { org_id: "o1", name: "Org A", reason: "members" },

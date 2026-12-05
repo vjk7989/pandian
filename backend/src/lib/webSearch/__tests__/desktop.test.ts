@@ -135,7 +135,7 @@ describe("web search on a web deployment", () => {
         );
         expect(parseWebSearchUpdate({ other: "duckduckgo" })).toEqual({
             ok: false,
-            detail: "other must be one of: brave, tavily, deepseek, off",
+            detail: "other must be one of: brave, tavily, deepseek, firecrawl, off",
         });
         const forced: WebSearchSettings = {
             enabled: true,

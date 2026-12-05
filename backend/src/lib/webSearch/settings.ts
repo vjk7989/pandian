@@ -1,7 +1,7 @@
 import { isDesktopBackend } from "../desktop";
 
 /** Search services that run on an API key. */
-export const WEB_SEARCH_BACKENDS = ["brave", "tavily", "deepseek"] as const;
+export const WEB_SEARCH_BACKENDS = ["brave", "tavily", "deepseek", "firecrawl"] as const;
 
 export type WebSearchBackend = (typeof WEB_SEARCH_BACKENDS)[number];
 
