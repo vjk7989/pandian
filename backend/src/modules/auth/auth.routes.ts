@@ -23,6 +23,7 @@ import { AppError } from "../../lib/appError";
 import { reportError, setOperation } from "../../lib/observability/sentry";
 import { requestOriginIsWordAddin } from "../../lib/origins";
 import { createServerSupabase } from "../../lib/supabase";
+import { ensureLocalUser, isSingleUser } from "../../lib/localUser";
 import { requireAuth } from "../../middleware/auth";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { requireTrustedOrigin } from "../../middleware/trustedOrigin";
@@ -424,6 +425,10 @@ authRouter.post("/password-reset", asyncRoute(async (req, res) => {
 
 authRouter.get("/session", requireAuth, asyncRoute(async (_req, res) => {
   setOperation("auth.session");
+  if (isSingleUser()) {
+    res.json({ user: publicAuthUser(await ensureLocalUser(createServerSupabase())) });
+    return;
+  }
   const client = cookieClient(_req, res);
   if (!client) return;
   const { user, error } = await currentUser(client);

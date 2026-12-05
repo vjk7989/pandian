@@ -29,7 +29,6 @@ import {
   completeOnboardingIfRequired,
   dismissFirstRunOverlay,
   packagedAppBinary,
-  signUpThroughUi,
 } from "./helpers.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -48,11 +47,6 @@ const CAPTURE_FILE = path.join(ARTIFACTS, "external-urls.txt");
 const USER_DATA_DIR = path.join(ARTIFACTS, "userdata");
 const CDP_PORT = 9223;
 const RUN_ID = Date.now().toString(36);
-const EMAIL = `desktop-e2e-${RUN_ID}@example.com`;
-// Must clear the product's minimum (MIN_PASSWORD_LENGTH = 10, see
-// frontend/src/app/components/auth/passwordPolicy.ts). RUN_ID is a base-36
-// timestamp (~8 chars), so this lands at 15+.
-const PASSWORD = `E2e!${RUN_ID}aA1`;
 const PROJECT_NAME = `Desktop E2E ${RUN_ID}`;
 
 mkdirSync(ARTIFACTS, { recursive: true });
@@ -109,32 +103,15 @@ try {
   if (!page) throw new Error("no app page found over CDP");
 
   // 1. The shell must have connected to the real server (not the offline
-  //    screen). The shell persists sessions across launches (that's a
-  //    feature), so a prior run's login may still be live — reset to an
-  //    anonymous state before asserting the /login redirect.
+  //    screen). The server runs in single-user mode: no login or sign-up, so
+  //    the app opens straight into onboarding (new profile) or the assistant.
   await page.waitForURL((url) => url.href.startsWith(SERVER_URL), {
     timeout: 15_000,
   });
-  if (!/\/login/.test(page.url())) {
-    await context.clearCookies();
-    await page.evaluate(() => {
-      localStorage.clear();
-      sessionStorage.clear();
-    });
-    await page.goto(`${SERVER_URL}/`);
-  }
-  await page.waitForURL(/\/login/, { timeout: 15_000 });
-  console.log("✓ shell connected; anonymous user routed to /login");
-  await shot(page, "01-login");
+  console.log("✓ shell connected; no login required");
+  await shot(page, "01-first-run");
 
-  // 2. Sign up a fresh user through the product UI (local stack autoconfirms),
-  //    then walk the four-step onboarding wizard signup now hands off to.
-  await signUpThroughUi(page, { email: EMAIL, password: PASSWORD });
-  // URL change alone can lie (a failed signup can still bounce through "/") —
-  // signup succeeded is when we're off the auth pages entirely...
-  await page.waitForURL((url) => !/\/(login|signup)/.test(url.href), {
-    timeout: 30_000,
-  });
+  // 2. Walk the four-step onboarding wizard.
   await completeOnboardingIfRequired(page, {
     name: "Desktop E2E",
     organisation: "Pandian Desktop CI",
@@ -146,8 +123,8 @@ try {
     .getByRole("button", { name: "Assistant", exact: true })
     .first()
     .waitFor({ timeout: 20_000 });
-  console.log(`✓ signed up + onboarded + auto-signed-in as ${EMAIL}`);
-  await shot(page, "02-signed-in");
+  console.log(`✓ onboarded as the local user`);
+  await shot(page, "02-onboarded");
 
   // 2b. Dismiss any first-run overlay (welcome / API-key modal).
   await dismissFirstRunOverlay(page);
@@ -192,7 +169,7 @@ try {
 
   writeFileSync(
     path.join(ARTIFACTS, "summary.json"),
-    JSON.stringify({ ok: process.exitCode !== 1, EMAIL, PROJECT_NAME }, null, 2),
+    JSON.stringify({ ok: process.exitCode !== 1, PROJECT_NAME }, null, 2),
   );
   await browser.close();
   console.log(process.exitCode === 1 ? "E2E FAILED" : "E2E PASSED");

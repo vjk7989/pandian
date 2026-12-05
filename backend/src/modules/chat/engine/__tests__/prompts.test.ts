@@ -4,10 +4,19 @@ import { CITE_SOURCES_TOOL_NAME } from "../citeSources";
 import { INDIANKANOON_SYSTEM_PROMPT } from "../tools/indianKanoonTools";
 
 describe("buildSystemPrompt", () => {
+    it("carries Indian jurisdiction context and no US citation style", () => {
+        for (const prompt of [buildSystemPrompt(true), buildSystemPrompt(false)]) {
+            expect(prompt).toContain("Indian law");
+            expect(prompt).toContain("BNS");
+            expect(prompt).toContain("DD/MM/YYYY");
+            expect(prompt).not.toContain("Bluebook");
+        }
+    });
+
     it("always contains the core identity and rules", () => {
         for (const prompt of [buildSystemPrompt(true), buildSystemPrompt(false)]) {
             expect(prompt).toContain(
-                "You are Pandian, an AI legal assistant for lawyers and legal professionals.",
+                "You are Pandian, an AI legal assistant for advocates and legal professionals.",
             );
             expect(prompt).toContain("Do not fabricate document content.");
             expect(prompt).toContain(
@@ -115,7 +124,7 @@ describe("buildSystemPrompt", () => {
     it("splices the Indian Kanoon instructions between the two base sections when research is on", () => {
         const prompt = buildSystemPrompt(true);
         expect(prompt).toContain(INDIANKANOON_SYSTEM_PROMPT);
-        const researchIdx = prompt.indexOf("US CASE LAW RESEARCH:");
+        const researchIdx = prompt.indexOf("CASE LAW RESEARCH:");
         const editingIdx = prompt.indexOf("DOCUMENT EDITING:");
         const afterIdx = prompt.indexOf("DOCUMENT NAMES IN PROSE:");
         expect(editingIdx).toBeLessThan(researchIdx);
@@ -124,7 +133,7 @@ describe("buildSystemPrompt", () => {
 
     it("omits the Indian Kanoon instructions entirely when research is off", () => {
         const prompt = buildSystemPrompt(false);
-        expect(prompt).not.toContain("US CASE LAW RESEARCH");
+        expect(prompt).not.toContain("CASE LAW RESEARCH");
         expect(prompt).not.toContain("indiankanoon");
         // Both base sections are still present and in order.
         const editingIdx = prompt.indexOf("DOCUMENT EDITING:");

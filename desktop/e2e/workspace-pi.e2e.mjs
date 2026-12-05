@@ -96,7 +96,8 @@ try {
   await page.screenshot({ scale: "css", animations: "disabled", caret: "hide", path: path.join(artifactDirectory, "workspace-setup.png") });
   console.log("First launch opened the set-up screen of the Mac workspace.");
   await continueSetup(page);
-  await page.getByRole("button", { name: "Continue on this Mac" }).click(deadline);
+  // Single-user mode: no login; the local stack boots, then onboarding or the assistant opens.
+  await page.waitForURL(/\/(assistant|onboarding\/profile)/, { timeout: 120_000 });
   await completeOnboardingIfRequired(page);
   await dismissFirstRunOverlay(page);
   const input = page.getByPlaceholder("How can I help?");

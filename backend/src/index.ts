@@ -31,9 +31,15 @@ import {
   listenOrFail,
 } from "./lib/processLifecycle";
 import { log, tpl } from "./lib/log";
+import { resolveBind } from "./lib/localUser";
 
 const PORT = process.env.PORT ?? 3001;
-const HOST = process.env.HOST?.trim() || undefined;
+const bind = resolveBind(process.env.HOST?.trim() || undefined);
+if (!bind.ok) {
+  console.error(bind.message);
+  process.exit(1);
+}
+const HOST = bind.host;
 
 // Surface a malformed MANIFEST_SIGNING_KEY at boot rather than when someone's
 // first export fails. Unset is a valid choice and means manifests go out

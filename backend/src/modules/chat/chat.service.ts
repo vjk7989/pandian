@@ -75,6 +75,7 @@ export {
   reserveAssistantMessage,
   submitClientToolResult,
   ACTIVE_WORD_DOCUMENT_ID,
+  INDIAN_LEGAL_CONTEXT,
   buildDocContext,
   buildWordChatSystemPrompt,
   withoutEmptyAssistantReservations,

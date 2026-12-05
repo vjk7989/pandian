@@ -28,7 +28,13 @@ export default defineConfig({
     // extraction subprocess. lib/extraction's own tests turn it back on.
     // Counts are logged on a timer; lib/toolActivity's own tests and the
     // suites that assert on counts give it a sink instead.
-    env: { EXTRACTION_ISOLATION: "off", TOOL_ACTIVITY_COUNTS: "off" },
+    // PANDIAN_SINGLE_USER=0 keeps the existing auth/ownership tests on the
+    // multi-user path; single-user tests opt in with vi.stubEnv.
+    env: {
+      EXTRACTION_ISOLATION: "off",
+      TOOL_ACTIVITY_COUNTS: "off",
+      PANDIAN_SINGLE_USER: "0",
+    },
     exclude: ["dist/**", "node_modules/**"],
     // Generous timeouts so cold-start module transform/import latency
     // can't cause spurious timeout failures on a cold CI runner. Warm

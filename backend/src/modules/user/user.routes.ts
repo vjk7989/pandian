@@ -31,6 +31,7 @@ import { requireAuth, requireMfaIfEnrolled } from "../../middleware/auth";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { createServerSupabase, type Db } from "../../lib/supabase";
 import { sendInternalError } from "../../lib/httpError";
+import { isSingleUser } from "../../lib/localUser";
 import { sendServiceFailure } from "../../lib/serviceResult";
 import { dbJobsEnabled } from "../../lib/dbq/runner";
 import { buildContentDisposition } from "../../lib/storage";
@@ -1524,6 +1525,13 @@ userRouter.delete(
     requireMfaIfEnrolled,
     asyncRoute(async (_req, res) => {
         setOperation("account.delete");
+        // The one local account is the whole installation; deleting it would
+        // leave the process serving an id that no longer exists.
+        if (isSingleUser())
+            return void res.status(409).json({
+                code: "single_user_mode",
+                detail: "Account deletion is not available in single-user local mode.",
+            });
         const userId = res.locals.userId as string;
         const userEmail = res.locals.userEmail as string | undefined;
         const token = res.locals.token as string | undefined;

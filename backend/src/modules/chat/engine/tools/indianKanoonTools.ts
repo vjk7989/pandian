@@ -11,11 +11,11 @@ export const INDIANKANOON_TOOL_NAMES = {
     verifyCitations: "indiankanoon_verify_citations",
 } as const;
 
-export const INDIANKANOON_SYSTEM_PROMPT = `US CASE LAW RESEARCH:
-Use Indian Kanoon when answering US-law questions that require case law.
+export const INDIANKANOON_SYSTEM_PROMPT = `CASE LAW RESEARCH:
+Use Indian Kanoon when answering questions that require case law.
 
 Workflow:
-1. If you have reporter citations, verify them with indiankanoon_verify_citations using only clean citations: {"citations":["467 U.S. 837","323 U.S. 134"]}. Never pass case names to this tool.
+1. If you have reporter citations, verify them with indiankanoon_verify_citations using only clean citations: {"citations":["(2017) 10 SCC 1","AIR 1973 SC 1461"]}. Never pass case names to this tool.
 2. Fetch matched clusters with indiankanoon_get_cases.
 3. Get cite-worthy text from the fetched cases with indiankanoon_find_in_case. Use short 1-3 word searches, maximum 3 searches per assistant turn.
 4. If snippets are not enough, read only the necessary opinion(s) with indiankanoon_read_case. For multi-opinion cases, choose the specific opinion_id/opinionIds needed; do not read all opinions by default.
@@ -121,7 +121,7 @@ export const INDIANKANOON_TOOLS = [
         function: {
             name: INDIANKANOON_TOOL_NAMES.verifyCitations,
             description:
-                'Verify legal case citations using Indian Kanoon\'s citation lookup. Accepts only an array of clean reporter citations, not case names. Example: {"citations":["467 U.S. 837","323 U.S. 134"]}. This returns citation metadata and clickable case refs; call indiankanoon_get_cases only for matched cases that need full opinion text.',
+                'Verify legal case citations using Indian Kanoon\'s citation lookup. Accepts only an array of clean reporter citations, not case names. Example: {"citations":["(2017) 10 SCC 1","AIR 1973 SC 1461"]}. This returns citation metadata and clickable case refs; call indiankanoon_get_cases only for matched cases that need full opinion text.',
             parameters: {
                 type: "object",
                 properties: {
@@ -129,7 +129,7 @@ export const INDIANKANOON_TOOLS = [
                         type: "array",
                         items: { type: "string" },
                         description:
-                            'Required list of clean reporter citations only. Put each reporter citation in its own array item, e.g. ["467 U.S. 837", "323 U.S. 134"]. Do not include case names. Up to 250 items.',
+                            'Required list of clean reporter citations only. Put each reporter citation in its own array item, e.g. ["(2017) 10 SCC 1", "AIR 1973 SC 1461"]. Do not include case names. Up to 250 items.',
                     },
                 },
                 required: ["citations"],
