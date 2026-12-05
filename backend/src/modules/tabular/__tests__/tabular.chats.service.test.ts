@@ -57,6 +57,7 @@ vi.mock("../tabular.rows", async (importOriginal) => ({
 }));
 
 import {
+    buildTabularMessages,
     deleteTabularReviewChat,
     listTabularReviewChatMessages,
     listTabularReviewChats,
@@ -684,5 +685,16 @@ describe("titleTabularChat", () => {
         const fake = makeFakeDb();
         expect(await titleTabularChat(fake.db, args)).toBeNull();
         expect(fake.calls).toEqual([]);
+    });
+});
+
+describe("buildTabularMessages", () => {
+    it("opens with the Indian legal context", () => {
+        const store = { documents: [], columns: [] } as never;
+        const [system] = buildTabularMessages([], store, "Review") as {
+            content: string;
+        }[];
+        expect(system.content).toContain("INDIAN LEGAL CONTEXT:");
+        expect(system.content).toContain("Constitution of India");
     });
 });
