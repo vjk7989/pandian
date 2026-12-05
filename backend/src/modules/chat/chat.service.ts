@@ -87,3 +87,7 @@ export {
   WORD_EDIT_FORMATS,
   type WordEditApplyMode,
 } from "./engine/wordDocumentEdits";
+
+// The Indian legal tools, for the MCP server module.
+export { comparePassage } from "./engine/tools/indianKanoonDocumentTools";
+export { runComputeLimitation, runMapStatuteSection } from "./engine/tools/indiaTools";

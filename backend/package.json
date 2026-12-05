@@ -14,6 +14,7 @@
     "prestart": "node scripts/check-node-version.cjs",
     "start": "node --enable-source-maps dist/index.js",
     "sync:workflows": "node dist/jobs/syncWorkflows.js",
+    "mcp:stdio": "node --enable-source-maps dist/mcpStdio.js",
     "test": "vitest run",
     "test:stack": "bash scripts/test-stack.sh",
     "test:coverage": "vitest run --coverage",
