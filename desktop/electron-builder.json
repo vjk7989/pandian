@@ -1,0 +1,24 @@
+{
+  "appId": "com.vjk7989.pandian",
+  "productName": "Pandian",
+  "directories": {
+    "output": "dist"
+  },
+  "files": [
+    "src/**/*",
+    "!src/**/*.test.*",
+    "package.json"
+  ],
+  "win": {
+    "target": "nsis",
+    "icon": "assets/icon-1024.png"
+  },
+  "mac": {
+    "category": "public.app-category.productivity",
+    "target": [
+      "dir"
+    ],
+    "identity": "-",
+    "icon": "assets/icon-1024.png"
+  }
+}

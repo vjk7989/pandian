@@ -1,0 +1,25 @@
+{
+  "appId": "com.vjk7989.pandian",
+  "productName": "Pandian",
+  "directories": {
+    "output": "dist"
+  },
+  "files": [
+    "src/**/*",
+    "!src/**/*.test.*",
+    "package.json"
+  ],
+  "mac": {
+    "category": "public.app-category.productivity",
+    "target": [
+      "dmg",
+      "zip"
+    ],
+    "icon": "assets/icon-1024.png",
+    "hardenedRuntime": true,
+    "gatekeeperAssess": false,
+    "entitlements": "assets/entitlements.mac.plist",
+    "entitlementsInherit": "assets/entitlements.mac.plist",
+    "notarize": true
+  }
+}

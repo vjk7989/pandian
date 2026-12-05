@@ -1,0 +1,243 @@
+# Local development
+
+The recommended local setup uses Docker Compose to run the application and its
+infrastructure together. No managed Supabase project or object-storage account
+is required.
+
+The stack includes:
+
+- the Pandian frontend and backend;
+- Supabase Postgres, Auth, data API, and gateway;
+- RustFS for S3-compatible object storage; and
+- Mailpit for local authentication email.
+
+The database schema loads automatically on first boot.
+
+## Start the Docker stack
+
+Copy the local environment templates:
+
+```bash
+cp .env.example .env
+cp backend/.env.example backend/.env
+```
+
+Edit `backend/.env`:
+
+- Set `DOWNLOAD_SIGNING_SECRET` and `USER_API_KEYS_ENCRYPTION_SECRET` to
+  separate values generated with `openssl rand -hex 32`.
+- Add an Anthropic, Gemini, or OpenAI API key, unless you plan to use Ollama
+  exclusively.
+
+Docker Compose supplies the local Supabase and object-storage settings, so
+leave those values unchanged. Then start the stack:
+
+```bash
+docker compose up --build
+```
+
+Open [http://localhost:3000](http://localhost:3000) and sign up.
+
+`npm run stack:up -- --build` does the same thing but first sweeps stacks left
+behind by earlier checkouts, worktrees, and reviews (see "Stop and clean up").
+
+## Stop and clean up
+
+Ctrl-C, `docker compose stop`, and `docker stop` leave containers in `Exited`
+state, pinning their images and volumes. Manually stopped containers using
+`restart: unless-stopped` stay stopped across Docker restarts, but their disk
+resources remain allocated. Every checkout directory (or `-p` project name)
+creates its own set. Use the lifecycle script to remove containers when done:
+
+```bash
+npm run stack:down              # remove containers + network, keep data volumes
+npm run stack:down -- --purge   # also delete the data volumes and local images
+npm run stack:status            # what this repo has running or left behind
+npm run stack:gc                # sweep leftovers (runs automatically before
+                                # stack:up and the e2e setup script)
+```
+
+The sweep removes containers and networks from fully stopped Compose projects
+identified by this repository's Compose marker (or a missing checkout with a
+`pandian` project prefix), and Supabase CLI stacks for this checkout's `project_id`
+plus ids in `PANDIAN_GC_SUPABASE_PROJECTS`. Only `created`, `exited`, and `dead`
+containers qualify. Running, paused, restarting, and other active states are
+protected; removal is never forced if a container starts during the sweep.
+
+Data volumes require verified ownership and at least `PANDIAN_GC_VOLUME_AGE_DAYS`
+(default 7) of recorded idle time. A shared cleanup record preserves ownership
+and observed activity after containers are removed, so repeated sweeps keep
+recently used data. Volume creation age is never treated as last use. Known
+foreign projects and volumes still referenced by other containers are kept.
+Unknown named volumes are kept even if their project name starts with `pandian`;
+remove these explicitly after inspecting them. Allowed Supabase and anonymous
+orphans without history start a fresh grace period when first observed.
+
+Records live under `${XDG_STATE_HOME:-$HOME/.local/state}/pandian/stack-gc`, shared
+across checkouts but isolated by Docker daemon and volume creation timestamp.
+`PANDIAN_GC_STATE_DIR` overrides that directory. Keep the same directory across
+runs. Missing history causes conservative retention; malformed records or a
+write failure stop cleanup before containers are removed. A lock prevents
+concurrent sweeps; after an interrupted process, remove its reported `.lock`
+directory only once no sweep is running. Activity is observed during sweeps;
+reuse followed by removal entirely between sweeps cannot be detected. Use
+`PANDIAN_GC=0` to disable automatic cleanup when managing volumes outside this
+workflow.
+
+`npm run stack:gc -- --dry-run` previews the same container and volume plan as
+execution, including volumes that become unreferenced after teardown, without
+changing cleanup records. Docker still refuses removal if a new container
+references a volume after planning. Dangling images and old build cache are
+also pruned; `-- --deep` removes all unused images and build cache. Set
+`PANDIAN_GC=0` to skip the automatic sweep in `stack:up` and the e2e setup script.
+
+For the Supabase CLI stack used by `npm run test:e2e:local` and
+`npm run test:stack`, `supabase stop` removes the containers and keeps the
+data; `supabase stop --no-backup` removes both.
+
+## Supabase CLI stack
+
+`supabase start`, run from `backend/`, starts only the services Pandian uses:
+Postgres, Auth, the data API, the gateway, and the local mail catcher. The
+others are disabled in `backend/supabase/config.toml`. To browse tables in
+Supabase Studio, set `enabled = true` under `[studio]` there and restart the
+stack; Studio is then at `http://localhost:54323`.
+
+## Local service endpoints
+
+| Service | Address | Notes |
+| --- | --- | --- |
+| Pandian | `http://localhost:3000` | Main application |
+| Supabase API | `http://localhost:54321` | Auth and data API gateway |
+| Postgres | `localhost:54322` | Host access for database tools |
+| RustFS console | `http://localhost:9001` | `rustfsadmin` / `rustfsadmin` |
+| Mailpit | `http://localhost:8025` | Captured local auth email |
+
+The Supabase JWT secret and anon/`service_role` keys in `docker-compose.yml`
+and `.env.example` are well-known local demo values. They are convenient for
+localhost but must be regenerated before exposing an instance anywhere.
+
+## Local registration and email
+
+A new email-and-password registration must confirm its address before it can
+sign in. Supabase Auth sends authentication email; the Pandian backend does not
+send it directly. Open [Mailpit](http://localhost:8025) to read the
+confirmation message. Mailpit also captures local email-change and
+password-reset messages, and no email leaves your machine. These links pass
+through `/auth/callback` and return to the relevant app screen.
+
+Confirmation is on by default because project, chat, review, and workflow
+shares and organization invitations are addressed by email: with autoconfirm
+on, anyone who registers an address first inherits whatever was shared with
+it. The backend also ignores an unconfirmed address when it matches grants and
+invitations. For a throwaway single-user stack you may set
+`GOTRUE_MAILER_AUTOCONFIRM=true` in the root `.env`, then recreate Auth:
+
+```bash
+docker compose up -d --force-recreate auth
+```
+
+Never enable autoconfirm on an instance other people can reach.
+
+## Local Google authentication
+
+Google OAuth works with either local Supabase option. Create a Google **Web
+application** OAuth client and keep its secret out of Git.
+
+For Docker Compose, register this Google authorized redirect URI:
+
+```text
+http://localhost:54321/auth/v1/callback
+```
+
+Google OAuth is enabled by default. Set the client values in the root `.env`,
+or set `GOTRUE_EXTERNAL_GOOGLE_ENABLED=false` to opt out. Then recreate Auth:
+
+```env
+GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID=<client-id>
+GOTRUE_EXTERNAL_GOOGLE_SECRET=<client-secret>
+```
+
+```bash
+docker compose up -d --force-recreate auth
+```
+
+For the Supabase CLI stack, register
+`http://127.0.0.1:54321/auth/v1/callback`, then set
+`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and
+`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET` in `backend/.env`. Google OAuth
+is enabled by default; set `[auth.external.google].enabled` to `false` in
+`backend/supabase/config.toml` to opt out locally. Restart the stack after a
+configuration change:
+
+```bash
+cd backend
+supabase stop
+supabase start
+```
+
+The checked-in configuration already allows the web callback and the local
+Word dialog callback at `https://localhost:3200/oauth-dialog.html`. Add your
+Google account as an OAuth test user while the Google app remains in testing.
+
+## Local models with Ollama
+
+[Ollama](https://ollama.com) models are discovered dynamically. Anything shown
+by `ollama list` appears in Pandian's model pickers under **Local**, without an API
+key.
+
+The Dockerized backend reaches Ollama on the host at
+`http://host.docker.internal:11434/v1`. Override `OLLAMA_BASE_URL` if Ollama is
+available elsewhere.
+
+Choose a model that fits the host's available memory, pull it, then refresh
+Pandian. Replace `MODEL_TAG` with a tag from the Ollama library:
+
+```bash
+ollama pull MODEL_TAG
+```
+
+Models with tool-calling support can drive the full assistant. If a local model
+rejects tools, Pandian retries without them so plain chat can continue. Model size
+has a significant effect on speed and memory use, especially during tabular
+review where the model may run across many cells.
+
+## First run
+
+1. Sign up in the app.
+2. If no provider key is configured in `backend/.env`, open
+   **Settings > API Keys** and add one.
+3. To use live US case-law tools, add Indian Kanoon with your token under
+   **Settings > Connectors**.
+4. Create or open a project and start chatting with documents.
+
+Use synthetic or public documents until you have reviewed the deployment and
+data flows. See [Safe local testing](safe-local-testing.md) for guidance.
+
+## Error tracking locally
+
+Error reporting is enabled by default using Pandian's community Sentry project.
+Set `SENTRY_DISABLED=true` to opt out on the backend, and use
+`NEXT_PUBLIC_SENTRY_DISABLED=true` or `REACT_APP_SENTRY_DISABLED=true` for the
+web app or Word add-in. To watch events locally instead, run
+`node scripts/sentry-sink.mjs` and point each runtime's DSN at it; see
+[observability.md](observability.md).
+
+## Running application code without Docker
+
+To run the frontend and backend processes directly while using separately
+configured infrastructure, follow [Manual and production deployment](deployment.md)
+through environment setup and dependency installation. Then start each package
+in a separate terminal:
+
+```bash
+npm run dev --prefix backend
+```
+
+```bash
+npm run dev --prefix frontend
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+For common setup problems, see [Troubleshooting](troubleshooting.md).

@@ -1,0 +1,18 @@
+<svg viewBox="1.5 1.5 21 21" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A9B0BA" stop-opacity="0.96"/>
+      <stop offset="0.5" stop-color="#B8BEC7" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#7C8592" stop-opacity="0.97"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#1F2937" stop-opacity="0.45"/>
+    </linearGradient>
+    <!-- Lucide's astroid outline -->
+    <path id="astroid" d="M12.983 21.186a1 1 0 0 1-1.966 0 10 10 0 0 0-8.203-8.203 1 1 0 0 1 0-1.966 10 10 0 0 0 8.203-8.203 1 1 0 0 1 1.966 0 10 10 0 0 0 8.203 8.203 1 1 0 0 1 0 1.966 10 10 0 0 0-8.203 8.203Z"/>
+  </defs>
+
+  <use href="#astroid" fill="url(#body)" stroke="url(#rim)" stroke-width="0.5"/>
+</svg>

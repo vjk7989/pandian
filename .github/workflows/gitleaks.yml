@@ -1,0 +1,57 @@
+# Secret scan: gitleaks over the full git history.
+#
+# Deliberately NOT gitleaks/gitleaks-action — that action requires a paid
+# GITLEAKS_LICENSE for organization-owned repos. The scanner itself is a
+# single MIT-licensed Go binary, so this downloads a pinned release and
+# verifies its sha256 (from the upstream release checksums file) before
+# running it. fetch-depth: 0 so every commit is scanned, not just the PR
+# head — a secret that was committed and later deleted is still leaked.
+# Known fake secrets (test fixtures, docs placeholders) are allowlisted
+# in .gitleaks.toml at the repo root; anything new fails the run.
+name: Secret scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # ready_for_review: a draft's checks are skipped until it is marked ready.
+    # closed: runs no job; the run only takes this workflow's concurrency
+    # group, which cancels the closed or merged PR's unfinished runs.
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+    # Validate stacked PRs targeting feature branches as well as main.
+
+permissions:
+  contents: read
+
+# A new push to a PR, or closing it, cancels that PR's unfinished scan. Pushes
+# to main each get their own group and are never cancelled.
+concurrency:
+  group: gitleaks-${{ github.event_name == 'push' && github.sha || github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gitleaks:
+    # Runs here and in forks; skipped in copies such as the Vercel Deploy button makes (docs/vercel.md).
+    if: (github.repository == 'vjk7989/pandian' || github.event.repository.fork) && github.event.action != 'closed' && !github.event.pull_request.draft
+    name: gitleaks (full history)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # sha256 of gitleaks_8.30.1_linux_x64.tar.gz, from
+      # gitleaks_8.30.1_checksums.txt on the upstream release.
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history — gitleaks scans commits, not the working tree.
+          fetch-depth: 0
+
+      - name: Download and verify gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Scan full history
+        run: ./gitleaks detect --no-banner --redact
