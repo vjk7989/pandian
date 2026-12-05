@@ -19,7 +19,9 @@ export type Provider =
     | "vertex"
     | "xai"
     | "custom"
-    | "ollama";
+    | "ollama"
+    // The user's own local CLI login (lib/llm/cli); no API key, text only.
+    | "cli";
 
 export const REASONING_LEVELS = [
     "none",
