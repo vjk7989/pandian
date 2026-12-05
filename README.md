@@ -18,7 +18,7 @@ Website: [pandian.example](https://pandian.example)
 - Review documents and apply suggested edits
 - Run reusable assistant and tabular-review workflows
 - Organize projects, folders, and a document library
-- Verify citations and research US case law with CourtListener
+- Verify citations and research US case law with Indian Kanoon
 - Work from Microsoft Word with the task-pane add-in
 - Run supported language models locally through Ollama
 
@@ -110,7 +110,7 @@ variables, and the [Sentry data audit](docs/sentry-data-audit.md).
 - [Troubleshooting](docs/troubleshooting.md)
 - [MCP connectors](docs/connectors.md)
 - [Google Workspace: Drive, Gmail, and Calendar](docs/google-workspace.md)
-- [CourtListener integration](docs/courtlistener.md)
+- [Indian Kanoon integration](docs/indiankanoon.md)
 - [Microsoft Word add-in](word-addin/README.md)
 - [Tamper-evident exports](docs/tamper-evident-exports.md)
 - [Safe local testing](docs/safe-local-testing.md)
