@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import {
   useCallback,
   useEffect,
@@ -109,7 +110,7 @@ const count = (n: number, one: string, many = `${one}s`) =>
 function formatDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString(APP_LOCALE, {
     day: "numeric",
     month: "short",
     year: "numeric",

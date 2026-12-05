@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import { useRef, useState } from "react";
 import {
     Brain,
@@ -47,7 +48,7 @@ export function formatBytes(bytes: number): string {
 }
 
 export function formatDate(iso: string) {
-    return new Date(iso).toLocaleDateString(undefined, {
+    return new Date(iso).toLocaleDateString(APP_LOCALE, {
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -229,7 +230,7 @@ export function DocVersionHistory({
                 const dt = new Date(v.created_at);
                 const dateLabel = Number.isNaN(dt.valueOf())
                     ? ""
-                    : dt.toLocaleString(undefined, {
+                    : dt.toLocaleString(APP_LOCALE, {
                           month: "short",
                           day: "numeric",
                           year: "numeric",

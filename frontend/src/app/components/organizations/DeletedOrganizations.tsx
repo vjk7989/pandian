@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import { useCallback, useEffect, useState } from "react";
 import {
   listDeletedOrganizations,
@@ -95,7 +96,7 @@ export function DeletedOrganizations({
               <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                 <SettingsLabel>{org.name}</SettingsLabel>
                 <SettingsDescription>
-                  Recover before {new Date(org.purge_after).toLocaleString()}.
+                  Recover before {new Date(org.purge_after).toLocaleString(APP_LOCALE, { day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" })}.
                 </SettingsDescription>
               </div>
               <PillButtonUI

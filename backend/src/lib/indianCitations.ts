@@ -25,20 +25,32 @@ type Build = (m: RegExpExecArray) => Omit<IndianCitation, "raw" | "index">;
 
 const PATTERNS: Array<{ re: RegExp; build: Build }> = [
   {
-    re: new RegExp(String.raw`${START}\((\d{4})\)\s*(\d+)\s+SCC\s+(\d+)${END}`, "gi"),
-    build: (m) => ({ reporter: "SCC", year: +m[1], volume: m[2], page: m[3] }),
+    // "(2017) 10 SCC 1", "2017 (10) SCC 1", "[2017] 10 SCC 1"; "S.C.C." also.
+    re: new RegExp(
+      String.raw`${START}(?:\((\d{4})\)\s*(\d+)|(\d{4})\s*\((\d+)\)|\[(\d{4})\]\s*(\d+))\s+S\.?\s?C\.?\s?C\.?\s+(\d+)${END}`,
+      "gi",
+    ),
+    build: (m) => ({
+      reporter: "SCC",
+      year: +(m[1] ?? m[3] ?? m[5]),
+      volume: m[2] ?? m[4] ?? m[6],
+      page: m[7],
+    }),
   },
   {
     re: new RegExp(String.raw`${START}(\d{4})\s+SCC\s+OnLine\s+([A-Za-z]{2,6})\s+(\d+)${END}`, "gi"),
     build: (m) => ({ reporter: "SCC OnLine", year: +m[1], court: m[2], number: m[3] }),
   },
   {
-    re: new RegExp(String.raw`${START}AIR\s+(\d{4})\s+([A-Z][A-Za-z]{1,5})\s+(\d+)${END}`, "gi"),
-    build: (m) => ({ reporter: "AIR", year: +m[1], court: m[2], page: m[3] }),
+    re: new RegExp(
+      String.raw`${START}A\.?\s?I\.?\s?R\.?\s+(\d{4})\s+([A-Z](?:\.?[A-Za-z]){1,5}\.?)\s+(\d+)${END}`,
+      "gi",
+    ),
+    build: (m) => ({ reporter: "AIR", year: +m[1], court: m[2].replace(/\./g, ""), page: m[3] }),
   },
   {
     re: new RegExp(
-      String.raw`${START}[(\[](\d{4})[)\]]\s*(?:(Supp\.?(?:\s*\d+)?|\d+)\s+)?SCR\s+(\d+)${END}`,
+      String.raw`${START}[(\[](\d{4})[)\]]\s*(?:(Supp\.?(?:\s*\d+)?|\d+)\s+)?S\.?\s?C\.?\s?R\.?\s+(\d+)${END}`,
       "gi",
     ),
     build: (m) => ({
@@ -49,7 +61,7 @@ const PATTERNS: Array<{ re: RegExp; build: Build }> = [
     }),
   },
   {
-    re: new RegExp(String.raw`${START}(\d{4})\s+Cri\s?LJ\s+(\d+)${END}`, "gi"),
+    re: new RegExp(String.raw`${START}(\d{4})\s+Cri\.?\s?L\.?\s?J\.?\s+(\d+)${END}`, "gi"),
     build: (m) => ({ reporter: "Cri LJ", year: +m[1], page: m[2] }),
   },
   {

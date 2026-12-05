@@ -184,10 +184,11 @@ describe("createCitation for an external source", () => {
     const event = caseCitationEventFromRecord({
       clusterId: 77,
       caseName: "A v B",
-      citations: ["1 U.S. 1"],
-      url: "https://www.courtlistener.com/opinion/77/a-v-b/",
+      citations: ["(2017) 10 SCC 1"],
+      url: "https://indiankanoon.org/doc/77/",
       pdfUrl: null,
       dateFiled: null,
+      court: null,
       opinions: [],
     });
     expect(event?.document).toMatchObject({ document_id: "case:77", provider: "indiankanoon", quote_verification: "fuzzy" });

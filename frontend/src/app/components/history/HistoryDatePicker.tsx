@@ -10,6 +10,7 @@ import {
   type DropdownProps,
   type Matcher,
 } from "@daypicker/react";
+import { enIN } from "@daypicker/react/locale";
 import calendarStyles from "@daypicker/react/style.module.css";
 import {
   CalendarDays,
@@ -114,6 +115,7 @@ export function HistoryDatePicker({
         >
           <DropdownSurface>
             <DayPicker
+              locale={enIN}
               mode="single"
               required
               autoFocus

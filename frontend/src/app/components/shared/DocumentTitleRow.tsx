@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import { useEffect, useState } from "react";
 import { Download, ExternalLink, SquarePen } from "lucide-react";
 import { downloadDocumentFile } from "@/app/lib/downloadDocument";
@@ -204,7 +205,7 @@ function formatMetadataValue(item: PanelDocument["metadata"][number]): string {
         ? new Date(`${value}T00:00:00Z`)
         : new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    return new Intl.DateTimeFormat("en-US", {
+    return new Intl.DateTimeFormat(APP_LOCALE, {
         month: "long",
         day: "numeric",
         year: "numeric",

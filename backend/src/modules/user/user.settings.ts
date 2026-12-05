@@ -1,11 +1,11 @@
 import { createServerSupabase, type Db } from "../../lib/supabase";
 import { type UserApiKeys } from "../../lib/llm";
 import { type ReasoningLevel } from "../../lib/llm";
+import { firecrawlSelfHosted } from "../../lib/webSearch/firecrawl";
 import {
     getEffectiveApiKeys,
     loadIndianKanoonConnection,
 } from "../../lib/providerCredentials/index";
-import { indianKanoonBulkDataEnabled } from "../../lib/indiankanoon";
 import { loadCustomInstructions } from "./user.customInstructions";
 import {
     DEFAULT_RESPONSE_STYLE,
@@ -42,8 +42,8 @@ export type UserModelSettings = {
     last_selected_reasoning_level: ReasoningLevel | null;
     /**
      * Whether the assistant gets the Indian Kanoon tools: the user's switch is
-     * on and the connector is usable, through a saved token or the
-     * deployment's bulk index.
+     * on and the connector is usable, through a saved Indian Kanoon
+     * token or a Firecrawl account for the web-search fallback.
      */
     legal_research_us: boolean;
     web_search: WebSearchSettings;
@@ -267,7 +267,9 @@ export async function getUserModelSettings(
         ),
         legal_research_us:
             indianKanoon.enabled &&
-            (!!api_keys.indiankanoon || indianKanoonBulkDataEnabled()),
+            (!!api_keys.indiankanoon ||
+                !!api_keys.firecrawl ||
+                firecrawlSelfHosted()),
         web_search: governing.web_search,
         personalisation: {
             displayName:

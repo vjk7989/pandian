@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import { SelectionActionsMenu } from "@/app/components/shared/SelectionActionsMenu";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -86,7 +87,7 @@ import { useIdSet } from "@/app/hooks/useIdSet";
 import { indexById } from "@/app/lib/idCollections";
 
 function formatDate(iso: string) {
-    return new Date(iso).toLocaleDateString(undefined, {
+    return new Date(iso).toLocaleDateString(APP_LOCALE, {
         day: "numeric",
         month: "short",
         year: "numeric",
