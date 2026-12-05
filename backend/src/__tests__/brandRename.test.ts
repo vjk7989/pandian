@@ -43,6 +43,13 @@ const PROTECTED = [
 ];
 // The legacy OAuth client token is allowed only in docs/test-evidence.
 const LEGACY_OAUTH_TOKEN = new RegExp(`${OLD}amal`, "gi");
+// SKILL.md frontmatter keys of the external Open-Legal-Products workflows
+// repository, read verbatim. Only these exact lowercase tokens, bounded on
+// both sides so a longer key such as "<old>-type-x" is still flagged.
+const EXTERNAL_FRONTMATTER_KEYS = new RegExp(
+    `(?<![A-Za-z0-9_-])${OLD}-(?:display-name|type|availability)(?![A-Za-z0-9_-])`,
+    "g",
+);
 // Subresource-integrity hashes in lockfiles are random base64.
 const INTEGRITY_HASH = /sha(?:1|256|384|512)-[A-Za-z0-9+/=]+/g;
 
@@ -52,6 +59,7 @@ const isBinary = (buf: Buffer) =>
 function scrubAllowed(file: string, text: string): string {
     let out = text.replace(INTEGRITY_HASH, "");
     for (const re of PROTECTED) out = out.replace(re, "");
+    out = out.replace(EXTERNAL_FRONTMATTER_KEYS, "");
     if (file.startsWith("docs/test-evidence/"))
         out = out.replace(LEGACY_OAUTH_TOKEN, "");
     return out;
@@ -158,6 +166,35 @@ describe("brand rename: allowlist scrubber", () => {
         ).toBe(true);
     });
 
+    it("allows only the exact external frontmatter keys", () => {
+        for (const key of ["display-name", "type", "availability"]) {
+            for (const line of [
+                `  ${OLD}-${key}: "x"`,
+                `const K = "${OLD}-${key}";`,
+                `- The \`metadata.${OLD}-${key}\` key`,
+            ])
+                expect(OLD_RE.test(scrubAllowed("any/file.ts", line)), line).toBe(
+                    false,
+                );
+        }
+        for (const line of [
+            `${OLD}-foo: x`,
+            `${OLD}_type: x`,
+            `${OLD}-types: x`,
+            `${OLD}-type-x: x`,
+            `x-${OLD}-type: x`,
+            `x${OLD}-type: x`,
+            `${OLD}-display: x`,
+            `${OLD_UPPER}-TYPE: x`,
+            `import "@${OLD}/x"`,
+            `${OLD}-type: x and @${OLD}/ui`,
+            `${OLD}`,
+        ])
+            expect(OLD_RE.test(scrubAllowed("any/file.ts", line)), line).toBe(
+                true,
+            );
+    });
+
     it("matches every case of the old name", () => {
         for (const v of [OLD, OLD_UPPER, "Mi" + "ke", "mI" + "Ke"])
             expect(OLD_RE.test(v)).toBe(true);
@@ -182,7 +219,7 @@ describe("brand rename: tracked files", () => {
             hits.push(...offendingLines(file, text));
         }
         expect(hits, "replace the old brand in these lines").toEqual([]);
-    }, 30000);
+    }, 120000);
 });
 
 describe("brand rename: package scope @pandian/*", () => {

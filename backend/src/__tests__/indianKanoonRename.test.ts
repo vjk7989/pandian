@@ -121,7 +121,7 @@ describe("Indian Kanoon rename: allowlist mechanics", () => {
 
         const rejected = [
             OLD,
-            "CourtListener",
+            ["Court", "Listener"].join(""),
             `${OLD_UPPER}_API_KEY`,
             `user_${OLD}_connections`,
             `/user/integrations/${OLD}`,
