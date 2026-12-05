@@ -1074,7 +1074,7 @@ export async function updateResponseStyle(
 }
 
 /** Mirrors backend/src/lib/webSearch/settings.ts. */
-export const WEB_SEARCH_BACKENDS = ["brave", "tavily", "deepseek"] as const;
+export const WEB_SEARCH_BACKENDS = ["brave", "tavily", "deepseek", "firecrawl"] as const;
 
 export type WebSearchBackend = (typeof WEB_SEARCH_BACKENDS)[number];
 

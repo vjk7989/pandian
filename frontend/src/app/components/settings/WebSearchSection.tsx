@@ -52,6 +52,11 @@ const SEARCH_SERVICES: Record<
     description: "DeepSeek searches and reads pages. Works with any model.",
     keyLabel: "DeepSeek API Key",
   },
+  firecrawl: {
+    label: "Firecrawl",
+    description: "Firecrawl searches and reads pages. Works with any model.",
+    keyLabel: "Firecrawl API Key",
+  },
 };
 
 const SEARCH_SERVICE_OPTIONS: SettingsSelectOption[] = WEB_SEARCH_BACKENDS.map(

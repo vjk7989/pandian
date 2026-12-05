@@ -11,6 +11,7 @@ export function webResults<T extends { url?: unknown }>(
     toResult: (result: T) => Omit<WebSearchResult, "url">,
 ): WebSearchResult[] {
     return ((Array.isArray(results) ? results : []) as T[])
+        .filter((result) => result !== null && typeof result === "object")
         .filter((result) => /^https?:\/\//.test(text(result.url)))
         .map((result) => ({ url: text(result.url), ...toResult(result) }));
 }
