@@ -14,6 +14,7 @@ import type {
     StreamChatResult,
 } from "../types";
 import { cliEnv } from "./cliEnv";
+import { resolveExecutable } from "./spawnUtil";
 import { CliModelError, type CliFailure } from "./cliErrors";
 
 export type ClaudeCliFailure = CliFailure;
@@ -87,6 +88,16 @@ async function loadSdk() {
     }
 }
 
+// ADR-16: prefer the user's own installed, logged-in `claude`. On Windows only
+// a real .exe: the SDK starts the file itself, without a shell, so a .cmd shim
+// cannot run. Without one, the SDK's bundled binary (web and Docker installs)
+// is used.
+function userClaudePath(env: Record<string, string>): string | null {
+    return resolveExecutable("claude", env, (candidate) =>
+        process.platform !== "win32" || candidate.toLowerCase().endsWith(".exe"),
+    );
+}
+
 async function run(params: RunParams): Promise<string> {
     const abort = new AbortController();
     const forward = () => abort.abort(params.abortSignal?.reason);
@@ -101,6 +112,8 @@ async function run(params: RunParams): Promise<string> {
     let failureCause: unknown;
     let q: { close(): void } | undefined;
     try {
+        const env = cliEnv("claude");
+        const userClaude = userClaudePath(env);
         const started = (await loadSdk()).query({
             prompt: params.prompt,
             options: {
@@ -116,7 +129,8 @@ async function run(params: RunParams): Promise<string> {
                 strictMcpConfig: true,
                 persistSession: false,
                 cwd: tmpdir(),
-                env: cliEnv("claude"),
+                env,
+                ...(userClaude ? { pathToClaudeCodeExecutable: userClaude } : {}),
                 includePartialMessages: true,
                 abortController: abort,
             },

@@ -16,12 +16,14 @@ const MiB = 1024 * 1024;
 const resources = path.join(app, "Contents", "Resources");
 // Budgets sit a little above the sizes measured when they were set (total
 // 743, backend 85, frontend 152, shell 1). Raise one deliberately, with the
-// reason, when the app has to grow.
+// reason, when the app has to grow. Backend 115 (measured 110): Phase 2 adds
+// the Claude Agent SDK runtime package (JS only, ADR-16), the MCP server and
+// the India tools.
 const PARTS = [
   { name: "Electron framework", dir: path.join(app, "Contents", "Frameworks") },
   { name: "Shell (app.asar)", dir: path.join(resources, "app.asar"), budget: 10 },
   { name: "Services (Postgres, PostgREST, GoTrue)", dir: path.join(resources, "local-stack", "bin") },
-  { name: "Backend", dir: path.join(resources, "local-stack", "app", "backend"), budget: 100 },
+  { name: "Backend", dir: path.join(resources, "local-stack", "app", "backend"), budget: 115 },
   { name: "Frontend", dir: path.join(resources, "local-stack", "app", "frontend"), budget: 165 },
 ];
 const TOTAL_BUDGET = 780;
