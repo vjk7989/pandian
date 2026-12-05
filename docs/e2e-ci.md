@@ -27,7 +27,7 @@ matrix:
 6. serves the production build (`next build` / `next start`) in one job and
    the development renderer (`next dev`) in another. The development job warms
    static and dynamic page routes, then probes `/api/auth/session` through Next
-   and requires an anonymous 401 response to warm the catch-all API gateway and
+   and requires a 200 response (the local user) to warm the catch-all API gateway and
    confirm the backend roundtrip. It sets `REACT_STRESS=1` for 4x Chromium CPU
    pressure and fails on React/observer loop diagnostics. Development overlays remain observable;
    they are not suppressed to make selectors pass. Both jobs use the backend
@@ -37,29 +37,18 @@ matrix:
    (`playwright-report-production` / `playwright-report-development`) on pass,
    fail, or timeout.
 
-### Test users and parallel workers
+### The local user and parallel workers
 
-Each Playwright worker signs in as its **own** user, following Playwright's
-[one account per parallel worker](https://playwright.dev/docs/auth#moderate-one-account-per-parallel-worker)
-pattern. Worker 0 is the historical `e2e@pandian.local` (or `E2E_EMAIL` /
-`E2E_PASSWORD`); worker *n* is `e2e-wn@pandian.local` with the same password
-(`workerAccount()` in `e2e/users.ts`). The worker-scoped fixture in
-`e2e/fixtures.ts` creates the account through the local Supabase admin API,
-signs in once, finishes onboarding and reuses the session for every test in
-that worker. Separate users have separate project, chat and workflow lists and
-separate sessions, so workers can't race on each other's data. Tests inside a
-file still run in order. `e2e/auth.setup.ts` only creates the dedicated logout
-user, whose global sign-out must never revoke a shared session. No login secret
-is needed.
-
-`E2E_WORKERS` sets the worker count (CI sets 3 for production and 2 for
-development; the default is 1, because `next dev` compiles routes on demand).
-The development job shares its four CPUs with Next, the API and Postgres.
-Three browsers at 4x CPU throttle caused unrelated page commits to miss their
-assertion deadlines even after successful API and route responses. Two workers
-keep the deliberate per-browser throttle, zero retries, and unchanged assertions
-while reducing runner contention. A spec that needs a specific user's details
-takes the `e2eAccount` fixture instead of hardcoding an email.
+The backend runs in single-user local mode (the default; no `PANDIAN_SINGLE_USER`
+setting is needed), so there are no accounts, passwords or sign-in pages. The
+`setup` project (`e2e/auth.setup.ts`) opens the app once and finishes
+onboarding for the one local user; that is stored server-side, so every later
+page and context lands on the app directly. Because every worker is the same
+user, workers share project, chat and workflow lists. `E2E_WORKERS` sets the
+worker count (CI uses 1; the default is 1, because `next dev` compiles routes
+on demand). Tests inside a file still run in order. The browser and the API
+gateway reach the backend as `localhost` / `127.0.0.1`, which the backend's
+Host guard accepts; any other Host name gets a 421.
 
 ### Synthetic specs
 
@@ -106,8 +95,7 @@ required status checks: a required check that never reports blocks the merge.
 ## Accessibility scans
 
 `e2e/accessibility.spec.ts` runs an [axe-core](https://github.com/dequelabs/axe-core)
-scan (via `@axe-core/playwright`) over the core pages: `/login` (pre-auth),
-`/assistant`, `/projects`, and `/tabular-reviews`. The policy is two-tier:
+scan (via `@axe-core/playwright`) over the core pages: `/assistant`, `/projects`, and `/tabular-reviews`. The policy is two-tier:
 **`critical`-impact violations fail the build**; `serious`-impact violations are
 printed to the test output but do not fail — enforce at critical first, then
 ratchet `serious` into the failing tier (`BLOCKING_IMPACTS` in the spec) once

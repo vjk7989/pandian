@@ -5,8 +5,7 @@
  *   3. Review detail page — table structure and toolbar controls render
  *   4. Add a document — upload via AddDocumentsModal, row appears in table
  *
- * Auth: runs signed in as this worker's account (the storageState fixture in
- * e2e/fixtures.ts; e2e@pandian.local on worker 0).
+ * Auth: none. Single-user local mode has no sign-in (see e2e/auth.setup.ts).
  */
 import { test, expect } from "./fixtures";
 import { PDF_FIXTURE } from "./helpers";
@@ -273,5 +272,11 @@ test("adds a document to a tabular review and the row appears in the table", asy
     // Confirm → onSelect() → handleAddDocuments() → updateTabularReview()
     // PATCH → setDocuments() → TRTable renders the new row with doc.filename.
     await confirmBtn.click();
+    // The modal lists every document the shared local user already has, and
+    // earlier specs upload test.pdf too: wait for it to close so the row
+    // lookup can only match the review table, not a file in the picker.
+    await expect(
+        page.getByRole("dialog", { name: "Add Documents" }),
+    ).toBeHidden({ timeout: 15_000 });
     await expect(row).toBeVisible({ timeout: 15_000 });
 });

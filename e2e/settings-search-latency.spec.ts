@@ -12,20 +12,20 @@ test("settings search focuses a heading after delayed navigation", async ({ page
     // Install before mounting: a production prefetch must use the same gate.
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    const requested = page.waitForRequest(request => new URL(request.url()).pathname === "/settings/security");
-    await page.route(url => url.pathname === "/settings/security", async route => { await gate; await route.continue(); });
+    const requested = page.waitForRequest(request => new URL(request.url()).pathname === "/settings/account");
+    await page.route(url => url.pathname === "/settings/account", async route => { await gate; await route.continue(); });
     await page.goto("/settings");
     const search = page.getByRole("searchbox", { name: "Search settings" });
     await expect(search).toBeVisible();
     await page.clock.install();
-    await search.fill("password");
+    await search.fill("email");
     await search.press("Enter");
     await requested;
     // Reproduce the CI navigation that outlived the former three-second poll.
     // Virtual time keeps this deterministic without a wall-clock sleep.
     await page.clock.runFor(5_000);
     release();
-    const heading = page.getByRole("heading", { name: "Password", exact: true });
+    const heading = page.getByRole("heading", { name: "Email", exact: true });
     await expect(heading).toBeFocused();
     await expect(heading).toBeInViewport();
 });

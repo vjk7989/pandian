@@ -1,7 +1,7 @@
 /**
  * E2E tests for the settings search box (MIK-65).
  *
- * Test user: this worker's account (e2eAccount; e2e@pandian.local on worker 0)
+ * Test user: the single local account (local@pandian.local)
  *
  * Key source facts used by these selectors:
  *  - SettingsShell.tsx: the search is a field under the overview's heading;
@@ -117,20 +117,24 @@ test.describe("Settings search", () => {
         page,
     }) => {
         const search = await openSettings(page);
-        await search.fill("password");
-        await expect(
-            results(page).getByRole("button", { name: /^Password, Security$/ }),
-        ).toBeVisible();
+        await search.fill("email");
+        const email = results(page).getByRole("button", {
+            name: /^Email, Account$/,
+        });
+        await expect(email).toBeVisible();
+        await expect(results(page).getByRole("button").first()).toHaveAccessibleName(
+            "Email, Account",
+        );
         await search.press("Enter");
 
-        await expect(page).toHaveURL(/\/settings\/security#password$/, {
+        await expect(page).toHaveURL(/\/settings\/account#email$/, {
             timeout: 10_000,
         });
         // The page draws its sections after loading; the search keeps looking
         // for the heading and then scrolls to it and focuses it.
         // REGRESSION: fails if a section id is renamed without the index, or
         // if the deferred scroll-and-focus stops working.
-        const heading = page.getByRole("heading", { name: "Password" });
+        const heading = page.getByRole("heading", { name: "Email", exact: true });
         await expect(heading).toBeFocused({ timeout: 10_000 });
         await expect(heading).toBeInViewport();
     });
@@ -139,13 +143,11 @@ test.describe("Settings search", () => {
         page,
     }) => {
         const search = await openSettings(page);
-        await search.fill("delete");
-        const first = results(page).getByRole("button", {
-            name: /^Delete data, Privacy & Data$/,
-        });
-        const second = results(page).getByRole("button", {
-            name: /^Delete account, Account$/,
-        });
+        // "memory" has several matches; walk the first two in list order.
+        await search.fill("memory");
+        const buttons = results(page).getByRole("button");
+        const first = buttons.nth(0);
+        const second = buttons.nth(1);
         await expect(first).toBeVisible();
         await expect(second).toBeVisible();
 
@@ -186,24 +188,28 @@ test.describe("Settings search on a phone", () => {
         const search = await openSettings(page);
         await expect(search).toBeInViewport();
 
-        await search.fill("2fa");
+        // Far down a long page at phone width, so arriving there must scroll.
+        await search.fill("delete");
         const list = results(page);
-        const mfa = list.getByRole("button", {
-            name: /^Multi-Factor Authentication, Security$/,
+        const deleteData = list.getByRole("button", {
+            name: /^Delete data, Privacy & Data$/,
         });
-        await expect(mfa).toBeVisible();
+        await expect(deleteData).toBeVisible();
         const box = (await list.boundingBox())!;
         // REGRESSION: fails if the result list overflows a phone-width screen.
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(390);
 
-        await mfa.click();
-        await expect(page).toHaveURL(
-            /\/settings\/security#multi-factor-authentication$/,
-            { timeout: 10_000 },
-        );
-        await expect(
-            page.getByRole("heading", { name: "Multi-Factor Authentication" }),
-        ).toBeFocused({ timeout: 10_000 });
+        // Navigation only: the section's buttons are not pressed.
+        await deleteData.click();
+        await expect(page).toHaveURL(/\/settings\/privacy-data#delete-data$/, {
+            timeout: 10_000,
+        });
+        const heading = page.getByRole("heading", {
+            name: "Delete data",
+            exact: true,
+        });
+        await expect(heading).toBeFocused({ timeout: 10_000 });
+        await expect(heading).toBeInViewport();
     });
 });

@@ -10,7 +10,7 @@ for (const provider of ["google-drive", "gmail", "google-calendar"]) {
   }) => {
     const callback = `/api/user/integrations/${provider}/oauth/callback?state=invalid-state&code=invalid-code`;
     const response = await page.goto(callback);
-    // Authenticated browser reaches state validation, not an auth failure.
+    // The local user reaches state validation, not an auth failure.
     expect(response?.status()).toBe(400);
     await expect(page).toHaveURL(
       new RegExp(`/api/user/integrations/${provider}/oauth/finish\\?`),
@@ -21,17 +21,20 @@ for (const provider of ["google-drive", "gmail", "google-calendar"]) {
     expect(await page.locator("body").innerText()).not.toContain(
       "invalid-code",
     );
-    const anonymous = await playwright.request.newContext({
+    // Single-user local mode: a request without cookies is still the local
+    // user, so there is no anonymous 401 any more. It must reach the same
+    // state validation and keep the no-store/no-referrer headers.
+    const cookieless = await playwright.request.newContext({
       baseURL,
       storageState: { cookies: [], origins: [] },
     });
     try {
-      const denied = await anonymous.get(callback);
-      expect(denied.status()).toBe(401);
-      expect(denied.headers()["cache-control"]).toBe("no-store");
-      expect(denied.headers()["referrer-policy"]).toBe("no-referrer");
+      const rejected = await cookieless.get(callback);
+      expect(rejected.status()).toBe(400);
+      expect(rejected.headers()["cache-control"]).toBe("no-store");
+      expect(rejected.headers()["referrer-policy"]).toBe("no-referrer");
     } finally {
-      await anonymous.dispose();
+      await cookieless.dispose();
     }
   });
 }

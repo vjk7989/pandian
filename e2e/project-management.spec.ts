@@ -5,8 +5,7 @@
  *   3. Create a folder inside a project
  *   4. File upload type validation (wrong type rejected)
  *
- * Auth: every test runs signed in as this worker's account (the storageState
- * fixture in e2e/fixtures.ts) — no test.use override is needed here.
+ * Auth: none. Single-user local mode has no sign-in (see e2e/auth.setup.ts).
  *
  * Each test creates its own uniquely-named project so tests are fully isolated.
  */

@@ -4,8 +4,7 @@
  *   2. Projects — create a project, upload a PDF, open the project assistant,
  *      read its text through the model tool path and reload the saved answer
  *
- * Auth: runs signed in as this worker's account (the storageState fixture in
- * e2e/fixtures.ts).
+ * Auth: none. Single-user local mode has no sign-in (see e2e/auth.setup.ts).
  */
 import { test, expect } from "./fixtures";
 import { hasLlmKey, LLM_SKIP_REASON } from "./llm";
@@ -42,19 +41,9 @@ test("project document: read uploaded PDF and reload the saved answer", async ({
     await expectSavedAnswer(page, "Test PDF Document");
 });
 
-/* ─── Test 3: login-page redirect for unauthenticated users ──────────────── */
+/* ─── Test 3: the removed login page sends visitors to the app ───────────── */
 
-/* describe-scoped test.use so only this test runs without a stored session.
-   File-level test.use would wipe the storageState for all tests in this file. */
-test.describe("unauthenticated", () => {
-    test.use({ storageState: { cookies: [], origins: [] } });
-
-    test("unauthenticated request to /assistant redirects to login", async ({
-        page,
-    }) => {
-        await page.goto("/assistant");
-        /* Auth check is client-side (Supabase getSession) — allow time for the
-           async check to resolve and for Next.js router.push to fire. */
-        await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
-    });
+test("the removed /login page lands on the assistant", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/assistant/, { timeout: 15_000 });
 });

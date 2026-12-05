@@ -1,9 +1,8 @@
 /**
  * Accessibility (axe-core) E2E scans:
- *   1. /login — the unauthenticated entry point
- *   2. /assistant — the main chat/home surface
- *   3. /projects — the projects list
- *   4. /tabular-reviews — the tabular review list
+ *   1. /assistant — the main chat/home surface
+ *   2. /projects — the projects list
+ *   3. /tabular-reviews — the tabular review list
  *
  * Each test loads a core page, waits for a page-specific anchor element (so the
  * scan runs against the real rendered UI, not a loading state), then runs an
@@ -23,8 +22,7 @@
  * pages. If one appears, exclude it with `.exclude("<selector>")` on the
  * AxeBuilder and document here what the selector is and why it's out of scope.
  *
- * Auth: tests 2–4 run signed in as this worker's account (the storageState
- * fixture in e2e/fixtures.ts).
+ * Auth: none. Single-user local mode has no sign-in (see e2e/auth.setup.ts).
  */
 import { test, expect, type Page } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
@@ -81,27 +79,7 @@ async function expectNoBlockingViolations(page: Page, pageLabel: string) {
     ).toEqual([]);
 }
 
-/* ─── Test 1: login page (pre-auth) ──────────────────────────────────────── */
-
-/* describe-scoped test.use so only this test runs without a stored session.
-   File-level test.use would wipe the storageState for the authenticated
-   scans below. */
-test.describe("unauthenticated", () => {
-    test.use({ storageState: { cookies: [], origins: [] } });
-
-    test("login page has no critical accessibility violations", async ({
-        page,
-    }) => {
-        await page.goto("/login");
-        await expect(page).toHaveURL(/\/login/);
-        /* The login form's email field renders once the page is interactive. */
-        await expect(page.locator("#email")).toBeVisible({ timeout: 10_000 });
-
-        await expectNoBlockingViolations(page, "/login");
-    });
-});
-
-/* ─── Test 2: assistant (main chat/home) ─────────────────────────────────── */
+/* ─── Test 1: assistant (main chat/home) ─────────────────────────────────── */
 
 test("assistant page has no critical accessibility violations", async ({
     page,
@@ -116,7 +94,7 @@ test("assistant page has no critical accessibility violations", async ({
     await expectNoBlockingViolations(page, "/assistant");
 });
 
-/* ─── Test 3: projects list ──────────────────────────────────────────────── */
+/* ─── Test 2: projects list ──────────────────────────────────────────────── */
 
 test("projects page has no critical accessibility violations", async ({
     page,
@@ -131,7 +109,7 @@ test("projects page has no critical accessibility violations", async ({
     await expectNoBlockingViolations(page, "/projects");
 });
 
-/* ─── Test 4: tabular reviews list ───────────────────────────────────────── */
+/* ─── Test 3: tabular reviews list ───────────────────────────────────────── */
 
 test("tabular reviews page has no critical accessibility violations", async ({
     page,
