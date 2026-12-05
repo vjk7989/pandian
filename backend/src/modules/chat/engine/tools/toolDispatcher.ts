@@ -1,5 +1,11 @@
 import type { ConnectorApprovalItem, DocumentSearchEvent } from "@pandian/contracts";
 import { textCardEvent } from "./textCard";
+import {
+  COMPUTE_LIMITATION_TOOL_NAME,
+  MAP_STATUTE_SECTION_TOOL_NAME,
+  runComputeLimitation,
+  runMapStatuteSection,
+} from "./indiaTools";
 import { internalFailure } from "../../../../lib/serviceResult";
 import { canUseWorkflowInWorkspace } from "../../../../lib/workflowWorkspace";
 import { AppError } from "../../../../lib/appError";
@@ -713,6 +719,21 @@ export async function runToolCalls(
                 error: "Provide a non-empty title (up to 200 characters) and text (up to 100000 characters).",
               },
         ),
+      });
+      continue;
+    }
+
+    if (
+      tc.function.name === MAP_STATUTE_SECTION_TOOL_NAME ||
+      tc.function.name === COMPUTE_LIMITATION_TOOL_NAME
+    ) {
+      toolResults.push({
+        role: "tool",
+        tool_call_id: tc.id,
+        content:
+          tc.function.name === MAP_STATUTE_SECTION_TOOL_NAME
+            ? runMapStatuteSection(args)
+            : runComputeLimitation(args),
       });
       continue;
     }
