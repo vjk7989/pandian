@@ -5,6 +5,7 @@
 import { ProviderConfigurationError } from "../providerErrors";
 import type { CompleteProviderParams, StreamChatParams, StreamChatResult } from "../types";
 import { completeClaudeCliText, streamClaudeCli } from "./claudeAgent";
+import { completeGenericCli, streamGenericCli } from "./genericCli";
 
 type CliBackend = {
     stream(params: StreamChatParams): Promise<StreamChatResult>;
@@ -12,10 +13,15 @@ type CliBackend = {
 };
 
 const claude: CliBackend = { stream: streamClaudeCli, complete: completeClaudeCliText };
+const generic = (cli: "codex" | "gemini" | "agy"): CliBackend => ({
+    stream: (params) => streamGenericCli(cli, params),
+    complete: (params) => completeGenericCli(cli, params),
+});
 
 function backendFor(model: string): CliBackend {
     const name = model.replace(/^cli\//, "");
     if (name.startsWith("claude")) return claude;
+    if (name === "codex" || name === "gemini" || name === "agy") return generic(name);
     throw new ProviderConfigurationError("This CLI model is not supported.");
 }
 

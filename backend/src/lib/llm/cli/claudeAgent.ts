@@ -5,9 +5,7 @@
 import { tmpdir } from "node:os";
 
 import { reportError } from "../../observability/sentry";
-import { identifyApplicationError } from "../../observability/sentryPrivacy";
 import { safeError } from "../../safeError";
-import { UserFacingError } from "../../userFacingError";
 import type {
     CompleteProviderParams,
     LlmMessage,
@@ -15,35 +13,16 @@ import type {
     StreamChatParams,
     StreamChatResult,
 } from "../types";
+import { cliEnv } from "./cliEnv";
+import { CliModelError, type CliFailure } from "./cliErrors";
 
-export type ClaudeCliFailure =
-    | "not_installed"
-    | "not_logged_in"
-    | "rate_limited"
-    | "failed";
+export type ClaudeCliFailure = CliFailure;
 
-const MESSAGES: Record<ClaudeCliFailure, string> = {
-    not_installed:
-        "Claude Code is not installed on this computer. Install it, sign in with `claude`, then try again.",
-    not_logged_in:
-        "Claude Code is not signed in. Run `claude` in a terminal to log in, then try again.",
-    rate_limited:
-        "Your Claude Code plan has hit its usage limit. Wait a while, then try again.",
-    failed: "Claude Code could not answer. Try again.",
-};
-
-/** The CLI failed; the message is fixed text, never the CLI's own output. */
-export class ClaudeCliError extends UserFacingError {
-    readonly kind: string;
-
-    constructor(
-        readonly code: ClaudeCliFailure,
-        options?: ErrorOptions,
-    ) {
-        super(MESSAGES[code], options);
+/** The Claude CLI failed; the message is fixed text, never the CLI's own output. */
+export class ClaudeCliError extends CliModelError {
+    constructor(code: ClaudeCliFailure, options?: ErrorOptions) {
+        super("claude", code, options);
         this.name = "ClaudeCliError";
-        this.kind = `llm.claude_cli_${code}`;
-        identifyApplicationError(this, this.kind);
     }
 }
 
@@ -100,43 +79,6 @@ type RunParams = {
     callbacks?: StreamCallbacks;
 };
 
-// What the CLI needs to find its own login and config. The backend's own
-// environment (database, provider and storage secrets) is never passed on, and
-// neither is ANTHROPIC_API_KEY: the point is the user's CLI login. The SDK
-// replaces the subprocess environment with `env`, it does not merge it.
-const CLI_ENV_NAMES = [
-    "PATH",
-    "Path",
-    "PATHEXT",
-    "HOME",
-    "USERPROFILE",
-    "APPDATA",
-    "LOCALAPPDATA",
-    "TEMP",
-    "TMP",
-    "TMPDIR",
-    "SystemRoot",
-    "SYSTEMROOT",
-    "ComSpec",
-    "LANG",
-    "LC_ALL",
-    "XDG_CONFIG_HOME",
-    "CLAUDE_CONFIG_DIR",
-];
-
-function cliEnv(): Record<string, string> {
-    const env: Record<string, string> = {};
-    for (const [name, value] of Object.entries(process.env)) {
-        if (
-            value !== undefined &&
-            (CLI_ENV_NAMES.includes(name) || name.startsWith("CLAUDE_CODE_"))
-        ) {
-            env[name] = value;
-        }
-    }
-    return env;
-}
-
 async function loadSdk() {
     try {
         return await import("@anthropic-ai/claude-agent-sdk");
@@ -174,7 +116,7 @@ async function run(params: RunParams): Promise<string> {
                 strictMcpConfig: true,
                 persistSession: false,
                 cwd: tmpdir(),
-                env: cliEnv(),
+                env: cliEnv("claude"),
                 includePartialMessages: true,
                 abortController: abort,
             },

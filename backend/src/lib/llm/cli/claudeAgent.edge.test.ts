@@ -7,13 +7,14 @@
 import { tmpdir } from "node:os";
 import { relative, resolve } from "node:path";
 
-import type { SDKAssistantMessageError } from "@anthropic-ai/claude-agent-sdk";
+// The SDK's SDKAssistantMessageError is a string union; the tests only pass strings.
+type SDKAssistantMessageError = string;
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sdk = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@anthropic-ai/claude-agent-sdk", () => ({ query: sdk.query }));
 
-const sentry = vi.hoisted(() => ({ reportError: vi.fn((): string | null => null) }));
+const sentry = vi.hoisted(() => ({ reportError: vi.fn((..._args: unknown[]): string | null => null) }));
 vi.mock("../../observability/sentry", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../observability/sentry")>()),
     reportError: sentry.reportError,
