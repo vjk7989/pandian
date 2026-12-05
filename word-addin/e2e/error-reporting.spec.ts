@@ -176,27 +176,6 @@ test("a transport failure is reported as a warning grouped by endpoint", async (
   expect(exception.type).toMatch(/TypeError|Error/);
 });
 
-test("a rejected 4xx is shown to the user and NOT reported", async ({
-  addin,
-  page,
-}) => {
-  const sentry = captureEvents(page);
-  await sentry.ready;
-  await addin.mockLogin({ error: "Invalid login credentials", status: 400 });
-  await addin.gotoTaskpane();
-
-  await page.getByRole("textbox", { name: "Email" }).fill("lawyer@firm.com");
-  await page.getByRole("textbox", { name: "Password" }).fill("wrong");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("alert")).toContainText(
-    "That email and password don't match an account.",
-  );
-
-  // Give a would-be envelope time to leave; none should.
-  await page.waitForTimeout(500);
-  expect(sentry.events).toHaveLength(0);
-});
-
 test("a mid-stream chat failure is reported once, tagged as word-chat", async ({
   addin,
   page,

@@ -69,7 +69,7 @@ Office.onReady((info) => {
         <App />
       </ErrorBoundary>
       {/* Mounted beside App, not inside it: App returns early while the
-          session loads and on the login screen, and a failure there still
+          session loads and on the retry screen, and a failure there still
           needs somewhere to appear. Outside the boundary so a render crash
           does not take the notifications with it. The pane is ~320px wide,
           so the shared viewport's 460px cap is tightened to fit. */}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAuth } from "./auth/useAuth";
-import { LoginPage } from "./auth/LoginPage";
+import { SessionUnavailable } from "./auth/SessionUnavailable";
 import { ApiKeyBanner } from "./components/shell/ApiKeyBanner";
 import { ChatPanel } from "./components/assistant/ChatPanel";
 import { DocumentActions } from "./components/quick-actions/DocumentActions";
@@ -38,9 +38,9 @@ import type {
 const OPENING_LABEL = "Opening document chats…";
 
 export default function App(): React.ReactElement {
-  const { user, loading, error, logout } = useAuth();
+  const { user, loading, error, retry } = useAuth();
   const pendingOwnerId = user?.id ?? null;
-  // Error reports carry the user id (never the email); cleared on sign-out.
+  // Error reports carry the user id (never the email); cleared when the session is lost.
   useEffect(() => {
     setReportingUser(pendingOwnerId ? { id: pendingOwnerId } : null);
   }, [pendingOwnerId]);
@@ -59,7 +59,7 @@ export default function App(): React.ReactElement {
   }
 
   if (!user) {
-    return <LoginPage />;
+    return <SessionUnavailable message={error} onRetry={retry} />;
   }
 
   if (wordChatStorage.loading || wordDocument.loading) {
@@ -83,8 +83,6 @@ export default function App(): React.ReactElement {
       <WorkspaceGate
         section={selectedSection}
         onSectionChange={setSelectedSection}
-        authError={error}
-        onSignOut={() => void logout()}
         wordDocumentId={wordDocument.documentId}
         wordChatOwnerId={user.id}
         wordChatStorage={wordChatStorage.mode}
@@ -99,8 +97,6 @@ export default function App(): React.ReactElement {
 interface TaskPaneProps {
   section: AddinSection;
   onSectionChange: (section: AddinSection) => void;
-  authError: string | null;
-  onSignOut: () => void;
   wordDocumentId: string;
   wordChatOwnerId: string;
   wordChatStorage: WordChatStorageMode;
@@ -130,8 +126,6 @@ function WorkspaceGate(props: TaskPaneProps): React.ReactElement {
 function TaskPane({
   section: selectedSection,
   onSectionChange: setSelectedSection,
-  authError: error,
-  onSignOut,
   wordDocumentId,
   wordChatOwnerId,
   wordChatStorage,
@@ -306,21 +300,12 @@ function TaskPane({
         onUseWorkflow={useSelectedWorkflow}
         onNewWorkflow={() => setNewWorkflowOpen(true)}
         onNewQuickAction={() => setNewQuickActionOpen(true)}
-        onSignOut={onSignOut}
         wordDocumentId={wordDocumentId}
         wordChatStorage={wordChatStorage}
         wordChatOwnerId={wordChatOwnerId}
       />
 
       <div className="absolute inset-x-3 top-14 z-30">
-        {error && (
-          <div
-            className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 shadow-sm"
-            role="alert"
-          >
-            {error}
-          </div>
-        )}
         <ApiKeyBanner />
       </div>
 

@@ -49,8 +49,8 @@ export const isReported = scrubber.isReported;
 export const markErrorHandled = scrubber.markReported;
 
 
-/** `service`/`surface` distinguish the pane from its ribbon and OAuth pages. */
-export type AddinSurface = "taskpane" | "commands" | "oauth-dialog";
+/** `service`/`surface` distinguish the pane from its ribbon. */
+export type AddinSurface = "taskpane" | "commands";
 
 export function addinSentryOptions(
   surface: AddinSurface,
@@ -114,7 +114,7 @@ export function addinSentryOptions(
   };
 }
 
-/** Initialise once per bundle entry (task pane, commands, OAuth dialog). */
+/** Initialise once per bundle entry (task pane, commands). */
 export function initAddinErrorReporting(surface: AddinSurface): boolean {
   const options = addinSentryOptions(surface, {
     disabled: process.env.REACT_APP_SENTRY_DISABLED,

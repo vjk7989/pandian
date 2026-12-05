@@ -333,12 +333,13 @@ describe("a 401 the session layer handled", () => {
         expect(getSnapshot()).toHaveLength(0);
     });
 
-    it("leaves an ordinary 401 (one the layer did not handle) untouched", async () => {
+    it("words an ordinary 401 (one the layer did not handle) with the shared session copy", async () => {
         const error = await responseError(
             new Response(JSON.stringify({ detail: "Not authenticated" }), { status: 401 }),
         );
         expect(isSessionHandledError(error)).toBe(false);
-        expect(userMessage(error)).toBe("Not authenticated");
+        // The backend's raw session plumbing never reaches the screen.
+        expect(userMessage(error)).toBe("Reload Pandian to continue.");
         // Same store notifyError writes to, so the zero counts above are real.
         notifyError(error);
         expect(getSnapshot()).toHaveLength(1);

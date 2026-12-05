@@ -226,19 +226,8 @@ export function describeError(
     error: unknown,
     options: DescribeErrorOptions = {},
 ): UserFacingError {
-    const described = describeSharedError(error, withReportedUpstreamMessage(error, options));
-    if (described.kind !== "unauthenticated") return described;
-    // The shared copy tells the user to sign in; single-user mode has no
-    // sign-in (the Word add-in still uses the shared sentence).
-    return {
-        ...described,
-        title: options.action ? described.title : SESSION_UNAVAILABLE_TITLE,
-        message: SESSION_UNAVAILABLE_MESSAGE,
-    };
+    return describeSharedError(error, withReportedUpstreamMessage(error, options));
 }
-
-const SESSION_UNAVAILABLE_TITLE = "Session unavailable";
-const SESSION_UNAVAILABLE_MESSAGE = "Reload Pandian to continue.";
 
 /**
  * Show a failure to the user. Returns the description so the caller can
@@ -247,9 +236,9 @@ const SESSION_UNAVAILABLE_MESSAGE = "Reload Pandian to continue.";
  *
  * The shared notifier (`createErrorNotifier` in `@pandian/client`) owns the toast, the
  * Retry and the cancellation rule; the web app adds its upstream copy, its
- * Sentry reporting, "Sign in", and a `mailto:` support link.
+ * Sentry reporting, and a `mailto:` support link.
  */
-const notifyErrorBase = createErrorNotifier<NotifyErrorOptions>({
+export const notifyError = createErrorNotifier<NotifyErrorOptions>({
     describeOptions: withReportedUpstreamMessage,
     beforeShow: (error, described, options) => {
         reportRealFault(error, described, options.action, options.operation);
@@ -266,23 +255,6 @@ const notifyErrorBase = createErrorNotifier<NotifyErrorOptions>({
         };
     },
 });
-
-export function notifyError(
-    error: unknown,
-    options: NotifyErrorOptions = {},
-): UserFacingError | null {
-    if (describeSharedError(error).kind !== "unauthenticated") {
-        return notifyErrorBase(error, options);
-    }
-    // Same words as describeError, through the shared notifier.
-    return notifyErrorBase(
-        new UserVisibleError(SESSION_UNAVAILABLE_MESSAGE, {
-            kind: "unauthenticated",
-            cause: error,
-        }),
-        { ...options, action: options.action ?? "check your session" },
-    );
-}
 
 /**
  * Report a batch action (delete, move, upload) that failed for some items.

@@ -36,23 +36,9 @@ const OFFICE_JS_GLOB = "https://appsforoffice.microsoft.com/**";
 
 // Route globs for every endpoint the add-in calls. Host-agnostic on purpose so
 // they match regardless of REACT_APP_* build values.
-const AUTH_GLOB = "**/auth/login";
 const CHAT_GLOB = "**/word-chat";
 
 type HttpMethod = "GET" | "POST" | "DELETE" | "PUT" | "PATCH";
-
-interface MockLoginOk {
-  ok: true;
-  /** Opaque marker for the mocked server session; never returned to the client. */
-  accessToken?: string;
-}
-interface MockLoginError {
-  /** Surfaced by LoginPage as the error message. */
-  error: string;
-  /** HTTP status for the failed grant (default 400). */
-  status?: number;
-}
-type MockLoginArg = MockLoginOk | MockLoginError;
 
 interface ChatStreamOpts {
   /** Emit a `{"type":"error","message"}` event BEFORE `[DONE]` (surfaces as a throw). */
@@ -138,8 +124,6 @@ export interface Addin {
   ): Promise<boolean>;
 
   // ----- network mocks -----
-  /** Mock the backend login endpoint: success ({ ok }) or failure ({ error }). */
-  mockLogin(arg: MockLoginArg): Promise<void>;
   /**
    * Mock the `/word-chat` SSE stream. Emits one `content_delta` per chunk, then
    * `[DONE]`. `opts.errorBefore` injects a pre-`[DONE]` error event;
@@ -239,46 +223,6 @@ export const test = base.extend<{ addin: Addin }>({
             email: "e2e@pandian.local",
             pendingEmail: null,
             createdWithGoogle: false,
-          },
-        }),
-      });
-    });
-
-    await page.route("**/auth/logout", (route, request) => {
-      if (request.method() !== "POST") return route.fallback();
-      seed.token = undefined;
-      seed.refreshToken = undefined;
-      return route.fulfill({ status: 204, body: "" });
-    });
-
-    await page.route("**/auth/handoff", async (route, request) => {
-      if (request.method() !== "POST") return route.fallback();
-      const body = request.postDataJSON() as {
-        ticket?: unknown;
-        requestId?: unknown;
-      };
-      if (
-        typeof body.ticket !== "string" ||
-        !/^[A-Za-z0-9_-]{32,256}$/.test(body.ticket) ||
-        typeof body.requestId !== "string" ||
-        body.requestId.length < 16
-      ) {
-        return route.fulfill({
-          status: 400,
-          contentType: "application/json",
-          body: JSON.stringify({ detail: "Invalid authentication handoff" }),
-        });
-      }
-      seed.token = "google-cookie-session";
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          user: {
-            id: "test-user-id",
-            email: "e2e@pandian.local",
-            pendingEmail: null,
-            createdWithGoogle: true,
           },
         }),
       });
@@ -502,9 +446,9 @@ export const test = base.extend<{ addin: Addin }>({
         await page.addInitScript(installOfficeMock, seed);
         await page.goto(TASKPANE_PATH);
         // Resolve once React has mounted past the loading spinner into either
-        // the login gate or the authenticated floating shell.
+        // the retry screen or the floating shell.
         await expect(
-          page.getByRole("button", { name: /^(Log in|Open menu)$/ }).first(),
+          page.getByRole("button", { name: /^(Retry|Open menu)$/ }).first(),
         ).toBeVisible({
           timeout: 15_000,
         });
@@ -537,7 +481,7 @@ export const test = base.extend<{ addin: Addin }>({
       async reloadTaskpane() {
         await page.reload();
         await expect(
-          page.getByRole("button", { name: /^(Log in|Open menu)$/ }).first(),
+          page.getByRole("button", { name: /^(Retry|Open menu)$/ }).first(),
         ).toBeVisible({ timeout: 15_000 });
       },
 
@@ -632,35 +576,6 @@ export const test = base.extend<{ addin: Addin }>({
             ),
           { name: bookmarkName, revisionType: type, revisionText: text },
         );
-      },
-
-      async mockLogin(arg) {
-        await page.route(AUTH_GLOB, (route) => {
-          if ("ok" in arg && arg.ok) {
-            seed.token = arg.accessToken ?? "authenticated";
-            return route.fulfill({
-              status: 200,
-              contentType: "application/json",
-              body: JSON.stringify({
-                user: {
-                  id: "test-user-id",
-                  email: "e2e@pandian.local",
-                  pendingEmail: null,
-                  createdWithGoogle: false,
-                },
-              }),
-            });
-          }
-          const err = arg as MockLoginError;
-          return route.fulfill({
-            status: err.status ?? 400,
-            contentType: "application/json",
-            body: JSON.stringify({
-              code: "invalid_credentials",
-              detail: err.error,
-            }),
-          });
-        });
       },
 
       async mockChatStream(chunks, opts) {

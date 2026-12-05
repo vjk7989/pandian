@@ -170,7 +170,7 @@ describe("add-in notify", () => {
             notifySessionExpired();
         });
         expect(screen.getAllByRole("alert")).toHaveLength(1);
-        expect(screen.getByRole("alert")).toHaveTextContent("session has expired");
+        expect(screen.getByRole("alert")).toHaveTextContent("Reload Pandian to continue.");
         expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     });
 

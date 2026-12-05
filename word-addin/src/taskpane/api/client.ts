@@ -242,7 +242,7 @@ export async function responseError(
     bodyPreview: text.slice(0, 200),
   });
   // A 401 the session layer already handled carries its own sentence: the
-  // session toast or login gate said what happened, and the body's "Not
+  // session toast or retry screen said what happened, and the body's "Not
   // authenticated" would only contradict it.
   const handled = sessionHandledError(response);
   const apiError = new PandianApiError({
@@ -252,6 +252,9 @@ export async function responseError(
     message: handled?.message ?? parsed.message,
     reportingOwner: parsed.reportingOwner,
   });
+  // The handled sentence is written for the user: describeError keeps it,
+  // where an ordinary 401 gets the shared session copy.
+  if (handled) Object.assign(apiError, { userVisible: true, kind: "unauthenticated" });
   // Whichever list found out that the caller has left the organization the
   // pane is in, the workspace provider re-reads their organizations.
   if (response.status === 404 && parsed.code === WORKSPACE_NOT_FOUND_CODE) {

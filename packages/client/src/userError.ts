@@ -87,7 +87,7 @@ const KIND_TITLES: Record<UserErrorKind, string> = {
     network: "Connection problem",
     timeout: "Request timed out",
     aborted: "Cancelled",
-    unauthenticated: "Sign in required",
+    unauthenticated: "Session unavailable",
     forbidden: "Permission denied",
     not_found: "Not found",
     conflict: "Conflict",
@@ -128,7 +128,7 @@ const KIND_MESSAGES: Record<UserErrorKind, string> = {
     network: networkMessage(),
     timeout: "The server took too long to respond. Try again.",
     aborted: "The request was cancelled.",
-    unauthenticated: "Your session has expired. Sign in again to continue.",
+    unauthenticated: "Reload Pandian to continue.",
     forbidden: "You don't have permission to do this.",
     not_found: "That item no longer exists or was moved.",
     conflict: "This was changed somewhere else. Refresh and try again.",
@@ -140,6 +140,10 @@ const KIND_MESSAGES: Record<UserErrorKind, string> = {
     server: SERVER_FAILURE_MESSAGE,
     unknown: GENERIC_FAILURE_MESSAGE,
 };
+
+/** The one wording for a session the backend no longer recognises (web and add-in). */
+export const SESSION_UNAVAILABLE_TITLE = KIND_TITLES.unauthenticated;
+export const SESSION_UNAVAILABLE_MESSAGE = KIND_MESSAGES.unauthenticated;
 
 const RETRYABLE: ReadonlySet<UserErrorKind> = new Set([
     "offline",
@@ -352,7 +356,14 @@ export function describeError(
         kind = (code && CODE_KINDS[code]) || kindForStatus(status);
         // 4xx bodies are written for users by the backend; 5xx bodies never
         // are, and the API client already replaced them with a safe line.
-        if (status < 500 && apiMessage && !/^API error: \d+$/.test(apiMessage)) {
+        // A 401's body is the backend's session plumbing ("Invalid or expired
+        // session"); it always gets the shared copy instead.
+        if (
+            status < 500 &&
+            kind !== "unauthenticated" &&
+            apiMessage &&
+            !/^API error: \d+$/.test(apiMessage)
+        ) {
             message = apiMessage;
         }
     } else if (code && CODE_KINDS[code]) {

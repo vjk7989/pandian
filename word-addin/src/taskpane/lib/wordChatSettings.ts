@@ -63,7 +63,7 @@ export function useWordChatStoragePreference(ownerId: string | null): {
 
   const setMode = useCallback(
     async (next: WordChatStorageMode) => {
-      if (!ownerId) throw new Error("Sign in before changing chat storage.");
+      if (!ownerId) throw new Error("Couldn't change chat storage right now.");
       await paneStorage.setItem(storageKey(ownerId), next);
       setModeState(next);
     },

@@ -111,8 +111,8 @@ export function SettingsPage({
                 Device-only chats
               </h2>
               <p className="mt-1 text-xs leading-5 text-gray-500">
-                Local chats remain readable in this device profile after
-                sign-out until you delete them.
+                Local chats stay readable in this device profile until you
+                delete them.
               </p>
             </div>
             <PillButton
