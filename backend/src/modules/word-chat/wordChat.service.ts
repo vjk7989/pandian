@@ -433,7 +433,10 @@ export async function updateWordChatModel(
   const resolution = await resolveEffectiveChatModel({
     requested: args.requestedModel,
     chatModel: chatLookup.value.model as string | null,
-    lastSelectedModel: settings.last_selected_chat_model,
+    // A local CLI model is text only; these chats use tools.
+    lastSelectedModel: settings.last_selected_chat_model?.startsWith("cli/")
+        ? null
+        : settings.last_selected_chat_model,
     apiKeys: settings.api_keys,
     userId: args.userId,
     db,

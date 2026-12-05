@@ -367,7 +367,10 @@ export async function updateTabularReviewChat(
         const resolution = await resolveEffectiveChatModel({
             requested: parsedModel.ok ? parsedModel.value : undefined,
             chatModel: chat.model,
-            lastSelectedModel: settings.last_selected_chat_model,
+            // A local CLI model is text only; these chats use tools.
+            lastSelectedModel: settings.last_selected_chat_model?.startsWith("cli/")
+                ? null
+                : settings.last_selected_chat_model,
             apiKeys: settings.api_keys,
             userId,
             db,
