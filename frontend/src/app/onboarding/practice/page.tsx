@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { OnboardingShell } from "@/app/components/auth/OnboardingShell";
 import {
@@ -9,18 +9,16 @@ import {
     usePersonalisationFields,
 } from "@/app/components/settings/PersonalisationFields";
 import { PillButtonUI } from "@pandian/ui";
+import { SessionUnavailable } from "@/app/components/shared/SessionUnavailable";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
 
 export default function OnboardingPracticePage() {
-    const router = useRouter();
     const { user, authLoading } = useAuth();
     const { profile, loading } = useUserProfile();
 
-    useEffect(() => {
-        if (!authLoading && !user) router.replace("/login");
-    }, [authLoading, router, user]);
+    if (!authLoading && !user) return <SessionUnavailable />;
 
     if (authLoading || loading || !user || !profile) {
         return <FullScreenLoader />;

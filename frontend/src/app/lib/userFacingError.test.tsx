@@ -179,7 +179,7 @@ describe("notifyError", () => {
         // The in-app form at /support has no backend route to post to, so
         // the email draft is the hand-off — and it has to carry enough to
         // find the request in the logs without the user quoting a document.
-        for (const pathname of ["/documents/1", "/login"]) {
+        for (const pathname of ["/documents/1", "/settings"]) {
             clearToasts();
             const original = window.location;
             Object.defineProperty(window, "location", {
@@ -234,37 +234,14 @@ describe("notifyError", () => {
         }
     });
 
-    it("offers a way back to the login screen when the session is gone", () => {
+    it("offers no Sign in action when the session is gone: there is no login screen", () => {
         render(<ToastViewportUI />);
-        const assign = vi.fn();
-        const original = window.location;
-        Object.defineProperty(window, "location", {
-            configurable: true,
-            writable: true,
-            value: {
-                ...original,
-                pathname: "/documents/1",
-                search: "?tab=edits",
-                assign,
-            },
+        act(() => {
+            notifyError(new PandianApiError({ status: 401, message: "no" }));
         });
-        try {
-            act(() => {
-                notifyError(new PandianApiError({ status: 401, message: "no" }));
-            });
-            act(() => {
-                screen.getByRole("button", { name: "Sign in" }).click();
-            });
-            expect(assign).toHaveBeenCalledWith(
-                "/login?next=%2Fdocuments%2F1%3Ftab%3Dedits",
-            );
-        } finally {
-            Object.defineProperty(window, "location", {
-                configurable: true,
-                writable: true,
-                value: original,
-            });
-        }
+        expect(
+            screen.queryByRole("button", { name: "Sign in" }),
+        ).not.toBeInTheDocument();
     });
 
     it("offers neither Retry nor support for a validation failure", () => {

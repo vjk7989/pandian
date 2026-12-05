@@ -27,6 +27,17 @@ const identity = resolveBuildIdentity({
     GIT_SHA: process.env.GIT_SHA || process.env.NEXT_PUBLIC_GIT_SHA,
 });
 
+// Routes that existed before single-user local mode removed web sign-in.
+const REMOVED_AUTH_PATHS = [
+    "/login",
+    "/signup",
+    "/setup",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-mfa",
+    "/auth/callback",
+];
+
 const nextConfig: NextConfig = {
     /* config options here */
     // Inlined into the browser bundle (instrumentation-client.ts) and the
@@ -120,6 +131,12 @@ const nextConfig: NextConfig = {
                 destination: "/settings/:path*",
                 permanent: true,
             },
+            // Single-user local mode has no sign-in pages.
+            // `{/}?`: with skipTrailingSlashRedirect, "/login/" needs its own match.
+            ...REMOVED_AUTH_PATHS.flatMap((route) => [
+                { source: route, destination: "/", permanent: false },
+                { source: `${route}/:path*{/}?`, destination: "/", permanent: false },
+            ]),
         ];
     },
     skipTrailingSlashRedirect: true,
