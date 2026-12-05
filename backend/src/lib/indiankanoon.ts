@@ -16,6 +16,33 @@ const MAX_AMBIGUOUS_CANDIDATES = 5;
 
 type JsonRecord = Record<string, unknown>;
 
+/** Indian Kanoon `doctypes` values the search accepts for a court filter. */
+export const INDIANKANOON_COURT_FILTERS = [
+    "supremecourt",
+    "highcourts",
+    "delhi",
+    "bombay",
+    "kolkata",
+    "chennai",
+    "allahabad",
+    "gujarat",
+    "karnataka",
+    "kerala",
+    "punjab",
+    "tribunals",
+] as const;
+
+/** The filter if every comma-separated part is a known value; otherwise none. */
+function courtFilter(value: string | undefined): string | null {
+    const parts = (value ?? "").trim().split(",");
+    return parts.length > 0 &&
+        parts.every((part) =>
+            (INDIANKANOON_COURT_FILTERS as readonly string[]).includes(part),
+        )
+        ? parts.join(",")
+        : null;
+}
+
 /** Repo-authored, safe to show the user as written. */
 export const INDIANKANOON_TOKEN_REQUIRED_MESSAGE =
     "Add an Indian Kanoon API token in Settings → Connectors to use this Indian Kanoon tool.";
@@ -184,19 +211,27 @@ function oneLine(value: unknown): string | null {
 }
 
 /** Indian Kanoon's `publishdate` is ISO (`2017-08-24`); the model sees DD/MM/YYYY. */
-function displayDate(iso: string | null): string | null {
+export function displayDate(iso: string | null): string | null {
     const match = iso && /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
     return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
 }
 
-function isoDate(value: unknown): string | null {
-    const text = asString(value);
-    const match = text && /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-    if (match) return `${match[1]}-${match[2]}-${match[3]}`;
-    const indian = text && /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(text.trim());
-    return indian
-        ? `${indian[3]}-${indian[2].padStart(2, "0")}-${indian[1].padStart(2, "0")}`
+function calendarDate(y: string, m: string, d: string): string | null {
+    const date = new Date(Date.UTC(+y, +m - 1, +d));
+    return date.getUTCFullYear() === +y &&
+        date.getUTCMonth() === +m - 1 &&
+        date.getUTCDate() === +d
+        ? `${y.padStart(4, "0")}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`
         : null;
+}
+
+function isoDate(value: unknown): string | null {
+    const text = asString(value)?.trim();
+    if (!text) return null;
+    const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+    if (iso) return calendarDate(iso[1], iso[2], iso[3]);
+    const indian = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(text);
+    return indian ? calendarDate(indian[3], indian[2], indian[1]) : null;
 }
 
 function formInputDate(value: string | undefined): string | null {
@@ -425,8 +460,8 @@ export async function searchIndianKanoonCaseLaw(args: {
     if (!query) return { error: "query is required." };
     const limit = Math.max(1, Math.min(20, Math.floor(args.limit ?? 10)));
     const operators: string[] = [];
-    const court = args.court?.trim();
-    if (court && /^[a-z0-9_,-]+$/i.test(court)) operators.push(`doctypes:${court}`);
+    const doctypes = courtFilter(args.court);
+    if (doctypes) operators.push(`doctypes:${doctypes}`);
     const from = formInputDate(args.filedAfter);
     if (from) operators.push(`fromdate:${from}`);
     const to = formInputDate(args.filedBefore);
@@ -515,7 +550,7 @@ function matchCitation(
             status: fromWeb ? "web_match" : "ok",
             message: fromWeb
                 ? "Found by web search of indiankanoon.org; less authoritative than the Indian Kanoon API."
-                : null,
+                : "Verified on Indian Kanoon. Read the judgment before relying on it.",
             clusters: [toCluster(doc, normalized)],
         };
     }
@@ -530,9 +565,9 @@ function matchCitation(
     }
     return {
         citation: normalized,
-        status: fromWeb ? "web_match" : "ambiguous",
+        status: "ambiguous",
         message: fromWeb
-            ? "Candidates from a web search of indiankanoon.org; less authoritative. Verify before relying on them."
+            ? "Several candidates from a web search of indiankanoon.org; less authoritative and none confirmed. Do not cite one until you have read it."
             : "More than one document may match this citation; confirm the right one.",
         clusters: candidates
             .slice(0, MAX_AMBIGUOUS_CANDIDATES)
@@ -540,8 +575,11 @@ function matchCitation(
     };
 }
 
+/** Only a verified match (or a single flagged web match) is linkable; ambiguous candidates are not. */
 function citationLinks(rows: VerifyRow[]) {
-    return rows.flatMap((row) =>
+    return rows
+        .filter((row) => row.status === "ok" || row.status === "web_match")
+        .flatMap((row) =>
         row.clusters.map((cluster) => {
             const label = [cluster.caseName, row.citation].filter(Boolean).join(", ");
             return {
@@ -549,7 +587,8 @@ function citationLinks(rows: VerifyRow[]) {
                 citation: row.citation,
                 caseName: cluster.caseName,
                 court: cluster.court,
-                dateFiled: cluster.dateFiled,
+                dateFiled: displayDate(cluster.dateFiled),
+                dateFiledIso: cluster.dateFiled,
                 pdfUrl: cluster.pdfUrl,
                 url: cluster.url,
                 markdown: `[${label || cluster.url}](${cluster.url})`,
@@ -570,7 +609,7 @@ export async function verifyIndianKanoonCitations(args: {
               .slice(0, MAX_CITATIONS)
         : [];
     if (inputs.length === 0) {
-        return { error: "Provide at least one citation or case name." };
+        return { error: "Provide at least one citation." };
     }
 
     const rows: VerifyRow[] = new Array(inputs.length);
@@ -650,8 +689,6 @@ export async function getIndianKanoonCaseOpinions(args: {
                 opinionId: tid,
                 type: "judgment",
                 author: null,
-                per_curiam: null,
-                joined_by_str: null,
                 url: documentUrl(tid),
                 text: truncate(text, limit),
                 html: null,

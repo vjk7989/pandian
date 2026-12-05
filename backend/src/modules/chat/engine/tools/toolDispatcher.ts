@@ -27,6 +27,7 @@ import { diagnosticErrorTags } from "../../../../lib/observability/sentryPrivacy
 import { documentSearchFailure } from "./documentSearchErrors";
 import { findDocumentText, createDocumentVersions } from "../../../documents/documents.service";
 import {
+  IndianKanoonError,
   getIndianKanoonCases,
   searchIndianKanoonCaseLaw,
   verifyIndianKanoonCitations,
@@ -361,6 +362,13 @@ function workflowVerdictForTurn(
     verdicts.set(workflowId, verdict);
   }
   return verdict;
+}
+
+/** Only our own typed errors carry text fit for the model; anything else stays out of it. */
+function indianKanoonFailure(err: unknown): string {
+  return err instanceof IndianKanoonError
+    ? err.message
+    : "Indian Kanoon is unavailable right now. Try again later.";
 }
 
 export async function runToolCalls(
@@ -1363,7 +1371,7 @@ export async function runToolCalls(
           query,
           result_count: 0,
           error:
-            err instanceof Error ? err.message : "Indian Kanoon search failed.",
+            indianKanoonFailure(err),
         };
         write(`data: ${JSON.stringify(event)}\n\n`);
         indianKanoonEvents.push(event);
@@ -1372,9 +1380,7 @@ export async function runToolCalls(
           tool_call_id: tc.id,
           content: JSON.stringify({
             error:
-              err instanceof Error
-                ? err.message
-                : "Indian Kanoon search failed.",
+              indianKanoonFailure(err),
           }),
         });
       }
@@ -1523,9 +1529,7 @@ export async function runToolCalls(
           case_count: 0,
           opinion_count: 0,
           error:
-            err instanceof Error
-              ? err.message
-              : "Indian Kanoon case fetch failed.",
+            indianKanoonFailure(err),
         };
         write(`data: ${JSON.stringify(event)}\n\n`);
         indianKanoonEvents.push(event);
@@ -1534,9 +1538,7 @@ export async function runToolCalls(
           tool_call_id: tc.id,
           content: JSON.stringify({
             error:
-              err instanceof Error
-                ? err.message
-                : "Indian Kanoon case fetch failed.",
+              indianKanoonFailure(err),
           }),
         });
       }
@@ -1764,7 +1766,7 @@ export async function runToolCalls(
             (value): value is string => typeof value === "string",
           )
         : [];
-      const citationCount = citations.length;
+      const citationCount = citations.filter((value) => value.trim()).length;
       write(
         `data: ${JSON.stringify({ type: "indiankanoon_verify_citations_start", citation_count: citationCount })}\n\n`,
       );
@@ -1779,6 +1781,8 @@ export async function runToolCalls(
             citation?: string | null;
             caseName?: string | null;
             dateFiled?: string | null;
+            dateFiledIso?: string | null;
+            court?: string | null;
             pdfUrl?: string | null;
             url?: string | null;
             markdown?: string;
@@ -1797,13 +1801,17 @@ export async function runToolCalls(
               citation: link.citation,
               url: link.url,
               pdfUrl: link.pdfUrl,
-              dateFiled: link.dateFiled,
+              dateFiled: link.dateFiledIso ?? link.dateFiled,
+              court: link.court,
             })),
           );
           const recordsByClusterId = new Map(
             caseRecords.map((record) => [record.clusterId, record]),
           );
-          result.citationLinks = result.citationLinks.map((link) => {
+          const announced = new Set<number>();
+          result.citationLinks = result.citationLinks.map((rawLink) => {
+            // The ISO date is for the case record and events, not the model.
+            const { dateFiledIso: _iso, ...link } = rawLink;
             if (!link.url) return link;
             const href =
               typeof link.clusterId === "number"
@@ -1816,7 +1824,8 @@ export async function runToolCalls(
               typeof link.clusterId === "number"
                 ? recordsByClusterId.get(link.clusterId)
                 : undefined;
-            if (record) {
+            if (record && !announced.has(record.clusterId)) {
+              announced.add(record.clusterId);
               const event = caseCitationEventFromRecord(record);
               if (event) {
                 caseCitationEvents.push(event);
@@ -1835,10 +1844,19 @@ export async function runToolCalls(
           Array.isArray((result as { results?: unknown }).results)
             ? (result as { results: unknown[] }).results
             : [];
+        // Citations that matched a judgment; ambiguous rows still list their
+        // candidates but are not a match.
         const matchCount = rows.reduce<number>((count, row) => {
           if (!row || typeof row !== "object") return count;
-          const clusters = (row as { clusters?: unknown }).clusters;
-          return count + (Array.isArray(clusters) ? clusters.length : 0);
+          const { status, clusters } = row as {
+            status?: unknown;
+            clusters?: unknown;
+          };
+          return (status === "ok" || status === "web_match") &&
+            Array.isArray(clusters) &&
+            clusters.length > 0
+            ? count + 1
+            : count;
         }, 0);
         const error =
           result &&
@@ -1865,9 +1883,7 @@ export async function runToolCalls(
           citation_count: citationCount,
           match_count: 0,
           error:
-            err instanceof Error
-              ? err.message
-              : "Indian Kanoon citation lookup failed.",
+            indianKanoonFailure(err),
         };
         write(`data: ${JSON.stringify(event)}\n\n`);
         indianKanoonEvents.push(event);
@@ -1876,9 +1892,7 @@ export async function runToolCalls(
           tool_call_id: tc.id,
           content: JSON.stringify({
             error:
-              err instanceof Error
-                ? err.message
-                : "Indian Kanoon citation lookup failed.",
+              indianKanoonFailure(err),
           }),
         });
       }

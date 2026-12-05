@@ -407,7 +407,7 @@ describe("verifyIndianKanoonCitations edges", () => {
         "asks for input for %j",
         async (citations) => {
             expect(await verifyIndianKanoonCitations({ citations, apiToken: TOKEN })).toEqual({
-                error: "Provide at least one citation or case name.",
+                error: "Provide at least one citation.",
             });
             expect(mocks.guardedFetch).not.toHaveBeenCalled();
         },

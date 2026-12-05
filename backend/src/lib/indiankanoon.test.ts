@@ -258,7 +258,7 @@ describe("verifyIndianKanoonCitations", () => {
 
     it("asks for input when there are no citations", async () => {
         expect(await verifyIndianKanoonCitations({ citations: [], apiToken: "t" })).toEqual({
-            error: "Provide at least one citation or case name.",
+            error: "Provide at least one citation.",
         });
     });
 });
