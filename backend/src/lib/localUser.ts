@@ -68,3 +68,31 @@ export async function ensureLocalUser(db: Db): Promise<User> {
   );
   return pending;
 }
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
+
+export type BindDecision =
+  | { ok: true; host: string | undefined }
+  | { ok: false; message: string };
+
+/**
+ * Where the server may listen. Single-user mode has no login, so anything
+ * that can reach the port has full access: it binds loopback unless the
+ * operator opts out with PANDIAN_ALLOW_REMOTE=1 (the Compose backend does,
+ * and publishes its port on 127.0.0.1 instead).
+ */
+export function resolveBind(
+  configuredHost: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): BindDecision {
+  if (env.PANDIAN_SINGLE_USER === "0") return { ok: true, host: configuredHost };
+  if (env.PANDIAN_ALLOW_REMOTE === "1") return { ok: true, host: configuredHost };
+  if (!configuredHost) return { ok: true, host: "127.0.0.1" };
+  if (LOOPBACK_HOSTS.has(configuredHost.toLowerCase())) {
+    return { ok: true, host: configuredHost };
+  }
+  return {
+    ok: false,
+    message: `Refusing to listen on ${configuredHost}: single-user mode has no login, so anyone who can reach this port gets full access. Bind 127.0.0.1, set PANDIAN_SINGLE_USER=0 for multi-user login, or set PANDIAN_ALLOW_REMOTE=1 to accept the risk.`,
+  };
+}
