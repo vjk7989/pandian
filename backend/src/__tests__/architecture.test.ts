@@ -122,12 +122,8 @@ describe("backend architecture", () => {
   });
 
   it("every module has exactly one facade and at least one routes file", () => {
-    // mcp-server is served over stdio (src/mcpStdio.ts), not HTTP, so it has no
-    // routes file; the HTTP transport that adds one is a later task.
-    const WITHOUT_HTTP_SURFACE = new Set(["mcp-server"]);
     for (const domain of MODULES) {
       expect(() => facadeOf(domain)).not.toThrow();
-      if (WITHOUT_HTTP_SURFACE.has(domain)) continue;
       const files = readdirSync(join(SRC, "modules", domain));
       expect(
         files.some((f) => /\.routes\.ts$/.test(f)),

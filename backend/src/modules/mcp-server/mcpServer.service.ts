@@ -15,6 +15,8 @@ import {
   verifyIndianKanoonCitations,
 } from "../../lib/indiankanoon";
 import { safeError } from "../../lib/safeError";
+import type { Db } from "../../lib/supabase";
+import { findDocumentText } from "../documents/documents.service";
 import {
   comparePassage,
   runComputeLimitation,
@@ -30,7 +32,14 @@ export type McpServerKeys = {
 export type McpServerDeps = {
   /** Called for each case-law tool call, so a token saved later is picked up. */
   loadKeys: () => Promise<McpServerKeys>;
+  /**
+   * The signed-in user, for the one tool that needs one: document search. Only
+   * the HTTP server has a user; without this the tool is not offered.
+   */
+  documents?: { db: Db; userId: string; userEmail: string | null };
 };
+
+const SNIPPET_CHARS = 300;
 
 const FAILED = "The tool failed. Try again.";
 
@@ -198,6 +207,48 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
     },
     (args) => guarded(() => fromJsonString(runComputeLimitation(args))),
   );
+
+  const docs = deps.documents;
+  if (docs) {
+    server.registerTool(
+      "search_documents",
+      {
+        title: "Search my documents",
+        description:
+          "Search the text of the user's own documents, in one matter (project) or in their library. Returns document ids, titles and short snippets, not whole documents.",
+        inputSchema: {
+          query: z.string().trim().min(2).max(500),
+          project_id: z.string().uuid().optional(),
+          limit: z.number().int().min(1).max(20).optional(),
+        },
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      (args) =>
+        guarded(async () => {
+          const found = await findDocumentText(docs.db, {
+            userId: docs.userId,
+            userEmail: docs.userEmail,
+            scope: args.project_id ? "project" : "library",
+            projectId: args.project_id,
+            query: args.query,
+            limit: args.limit,
+          });
+          if (!found.ok) {
+            return toolError(found.kind === "validation" ? found.detail : FAILED);
+          }
+          return ok({
+            matches: found.data.matches.map((m) => ({
+              document_id: m.document_id,
+              title: m.filename,
+              project_id: args.project_id ?? null,
+              library_kind: m.library_kind,
+              snippet: m.excerpt.slice(0, SNIPPET_CHARS),
+            })),
+            more: found.data.next_offset !== null,
+          });
+        }),
+    );
+  }
 
   return server;
 }

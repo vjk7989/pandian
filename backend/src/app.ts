@@ -15,6 +15,7 @@ import { libraryRouter } from "./modules/library/library.routes";
 import { tabularRouter } from "./modules/tabular/tabular.routes";
 import { workflowsRouter } from "./modules/workflows/workflows.routes";
 import { quickActionsRouter } from "./modules/quick-actions/quickActions.routes";
+import { mcpServerRouter } from "./modules/mcp-server/mcpServer.routes";
 import { workflowAddonsRouter } from "./modules/workflows/workflowAddons.routes";
 import { userRouter } from "./modules/user/user.routes";
 import { modelsRouter } from "./modules/models/models.routes";
@@ -98,6 +99,8 @@ const generalLimiter = makeLimiter({
   skip: (req) =>
     req.path === TOOL_RESULT_PATH ||
     req.path === "/upload-sessions" ||
+    // Whatever app.use("/mcp") routes: any case, a trailing slash, subpaths.
+    /^\/mcp(\/|$)/i.test(req.path) ||
     req.path.startsWith("/upload-sessions/") ||
     (req.method === "PUT" && req.path.startsWith(BLOB_UPLOAD_PREFIX)),
 });
@@ -125,6 +128,12 @@ const chatLimiter = makeLimiter({
   windowMs: minutes(envInt("RATE_LIMIT_CHAT_WINDOW_MINUTES", 15)),
   max: envInt("RATE_LIMIT_CHAT_MAX", 30),
   message: "Too many chat requests. Please try again later.",
+});
+
+const mcpLimiter = makeLimiter({
+  windowMs: minutes(envInt("RATE_LIMIT_MCP_WINDOW_MINUTES", 15)),
+  max: envInt("RATE_LIMIT_MCP_MAX", 600),
+  message: "Too many MCP requests. Please try again later.",
 });
 
 const chatCreateLimiter = makeLimiter({
@@ -263,6 +272,9 @@ app.post(
   authMfaLimiter,
 );
 
+// The MCP endpoint (coding CLIs call it, one tool call per request) has its
+// own lane, so a busy tool loop does not drain the shared budget.
+app.use("/mcp", mcpLimiter);
 app.post("/chat", chatLimiter);
 app.post("/word-chat", chatLimiter);
 // Own limiter lane plus a tight body cap: the largest legitimate payload is
@@ -320,6 +332,8 @@ app.delete("/user/tabular-reviews", dataDeleteLimiter);
 // no body parser may consume it first — a .json upload otherwise would be.
 app.put("/download/signed/:token", blobUploadLimiter, blobUploadHandler);
 
+// The MCP router parses its own body, so a malformed one gets a JSON-RPC error.
+app.use("/mcp", mcpServerRouter);
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 // Body-aware account throttling complements the per-IP login limiter. The key
