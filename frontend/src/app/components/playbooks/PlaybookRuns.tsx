@@ -29,7 +29,7 @@ import {
   setViewedPlaybookRun,
 } from "@/app/lib/playbookRunActivity";
 import { diffWords } from "@/app/lib/wordDiff";
-import { modelDisplayName } from "@pandian/client";
+import { APP_LOCALE, modelDisplayName } from "@pandian/client";
 import { PillButtonUI, TextButtonUI, TextSlabUI } from "@pandian/ui";
 import { ModalSegmentedToggle } from "@/app/components/modals/ModalSegmentedToggle";
 import { PlaybookPanels } from "./PlaybookPanels";
@@ -84,7 +84,7 @@ const FINDING_GROUPS: {
 ];
 
 export function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(APP_LOCALE, {
     dateStyle: "medium",
     timeStyle: "short",
   });

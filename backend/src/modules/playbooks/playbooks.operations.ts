@@ -440,6 +440,7 @@ const PROVIDER_DISPLAY_NAMES: Record<Provider, string> = {
   custom: "OpenAI-compatible endpoint",
   "openai-compatible": "Configured endpoint",
   ollama: "Local (Ollama)",
+  cli: "Local CLI login",
 };
 
 // Keyed rather than positional: a provider added later must not inherit the

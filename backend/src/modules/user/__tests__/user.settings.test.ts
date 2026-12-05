@@ -326,10 +326,15 @@ describe("getUserModelSettings Indian Kanoon connector", () => {
         return getUserModelSettings("user-1", profileDb({}));
     };
 
-    it("offers research tools only with a saved token or the bulk index", async () => {
+    it("offers research tools only with a saved token or a web-search fallback", async () => {
         expect((await settingsWith(null)).legal_research_us).toBe(false);
         expect((await settingsWith("saved-token")).legal_research_us).toBe(true);
-        vi.stubEnv("COURTLISTENER_BULK_DATA_ENABLED", "true");
+        getEffectiveApiKeys.mockResolvedValue({ ...NO_KEYS, firecrawl: "fc-key" });
+        loadIndianKanoonConnection.mockResolvedValue({ enabled: true, token: null });
+        expect(
+            (await getUserModelSettings("user-1", profileDb({}))).legal_research_us,
+        ).toBe(true);
+        vi.stubEnv("FIRECRAWL_BASE_URL", "http://firecrawl.internal");
         expect((await settingsWith(null)).legal_research_us).toBe(true);
     });
 
@@ -357,7 +362,7 @@ describe("getUserModelSettings Indian Kanoon connector", () => {
     });
 
     it("keeps the user's switch off whatever is configured", async () => {
-        vi.stubEnv("COURTLISTENER_BULK_DATA_ENABLED", "true");
+        vi.stubEnv("FIRECRAWL_BASE_URL", "http://firecrawl.internal");
         expect((await settingsWith("saved-token", false)).legal_research_us).toBe(
             false,
         );

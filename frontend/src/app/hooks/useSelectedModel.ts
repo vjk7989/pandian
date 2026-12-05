@@ -5,6 +5,7 @@ import type { ReasoningLevel } from "../components/assistant/ModelToggle";
 import {
     canonicalModelId,
     isAllowedModelId,
+    isCliModelId,
     isRouterModelSelected,
     type RouterSelections,
 } from "@pandian/client";
@@ -35,7 +36,12 @@ function usableStoredModel(
     const canonical = sources.configuredModelIds?.includes(value)
         ? value
         : canonicalModelId(value);
-    if (!isAllowedModelId(canonical, sources.configuredModelIds)) return null;
+    if (
+        !isAllowedModelId(canonical, sources.configuredModelIds) &&
+        !isCliModelId(canonical)
+    ) {
+        return null;
+    }
 
     if (sources.configuredModelIds?.includes(canonical)) return canonical;
 
@@ -110,7 +116,9 @@ export function useSelectedModel(
             const canonical = configuredModelIds?.includes(id)
                 ? id
                 : canonicalModelId(id);
-            const next = isAllowedModelId(canonical, configuredModelIds)
+            const next =
+                isAllowedModelId(canonical, configuredModelIds) ||
+                isCliModelId(canonical)
                 ? canonical
                 : "";
             manuallySelected.current = true;

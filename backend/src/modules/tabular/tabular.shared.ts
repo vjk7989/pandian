@@ -136,7 +136,7 @@ export function missingModelApiKey(
     apiKeys: UserApiKeys,
 ): MissingApiKey | null {
     const provider = providerForModel(model);
-    if (provider === "ollama") return null; // local, no key
+    if (provider === "ollama" || provider === "cli") return null; // local, no key
     if (provider === "openai-compatible") {
         const configured = getConfiguredModel(model);
         if (!configured) return null;

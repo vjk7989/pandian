@@ -28,3 +28,27 @@ describe("parseIndianCitations", () => {
     expect(parseIndianCitations("(1500) 10 SCC 1")).toEqual([]);
   });
 });
+
+describe("written variants advocates use", () => {
+  it.each([
+    ["2017 (10) SCC 1", "(2017) 10 SCC 1"],
+    ["[2017] 10 SCC 1", "(2017) 10 SCC 1"],
+    ["(2017) 10 S.C.C. 1", "(2017) 10 SCC 1"],
+    ["(2017) 10 S. C. C. 1", "(2017) 10 SCC 1"],
+    ["A.I.R. 1973 S.C. 1461", "AIR 1973 SC 1461"],
+    ["AIR 1973 S.C. 1461", "AIR 1973 SC 1461"],
+    ["A.I.R 1973 SC 1461", "AIR 1973 SC 1461"],
+    ["(1950) S.C.R. 88", "(1950) SCR 88"],
+    ["[1973] Supp. S.C.R. 1", "[1973] Supp. SCR 1"],
+    ["2010 Cri. L.J. 1234", "2010 Cri LJ 1234"],
+    ["2010 Cri.LJ 1234", "2010 Cri LJ 1234"],
+  ])("reads %s as %s", (written, canonical) => {
+    expect(norm(written)).toEqual([canonical]);
+  });
+
+  it("dedupes variants of one citation", () => {
+    expect(norm("(2017) 10 SCC 1; 2017 (10) SCC 1 and [2017] 10 S.C.C. 1")).toEqual([
+      "(2017) 10 SCC 1",
+    ]);
+  });
+});

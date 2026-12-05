@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import {
   useCallback,
   useEffect,
@@ -180,7 +181,7 @@ function dateRangeError(range: HistoryDateRange): string | null {
 
 function formatRangeDate(value: string): string {
   if (!value) return "Open";
-  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
+  return new Date(`${value}T00:00:00`).toLocaleDateString(APP_LOCALE, {
     day: "numeric",
     month: "short",
     year: "numeric",

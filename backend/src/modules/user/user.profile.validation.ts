@@ -264,7 +264,8 @@ export function validateProfilePayload(body: unknown):
             };
         } else {
             const resolved = resolveModel(raw.tabularModel, "");
-            if (!resolved) {
+            // These flows run tools; a local CLI model is text only.
+            if (!resolved || resolved.startsWith("cli/")) {
                 return { ok: false, detail: "Unsupported tabularModel" };
             }
             update.tabular_model = resolved;
@@ -281,7 +282,8 @@ export function validateProfilePayload(body: unknown):
             };
         } else {
             const resolved = resolveModel(raw.titleModel, "");
-            if (!resolved) {
+            // These flows run tools; a local CLI model is text only.
+            if (!resolved || resolved.startsWith("cli/")) {
                 return { ok: false, detail: "Unsupported titleModel" };
             }
             update.title_model = resolved;
@@ -301,7 +303,8 @@ export function validateProfilePayload(body: unknown):
             };
         } else {
             const resolved = resolveModel(raw.memoryCuratorModel, "");
-            if (!resolved) {
+            // These flows run tools; a local CLI model is text only.
+            if (!resolved || resolved.startsWith("cli/")) {
                 return {
                     ok: false,
                     detail: "Unsupported memoryCuratorModel",
@@ -321,7 +324,8 @@ export function validateProfilePayload(body: unknown):
             };
         } else {
             const resolved = resolveModel(raw.subagentModel, "");
-            if (!resolved) {
+            // These flows run tools; a local CLI model is text only.
+            if (!resolved || resolved.startsWith("cli/")) {
                 return { ok: false, detail: "Unsupported subagentModel" };
             }
             update.subagent_model = resolved;

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DeletedOrganizations } from "./DeletedOrganizations";
@@ -26,6 +26,14 @@ const org = {
   deleted_at: "2026-10-14T00:00:00Z",
   purge_after: "2026-11-13T00:00:00Z",
 };
+const originalTz = process.env.TZ;
+beforeAll(() => {
+  process.env.TZ = "Asia/Kolkata";
+});
+afterAll(() => {
+  if (originalTz === undefined) delete process.env.TZ;
+  else process.env.TZ = originalTz;
+});
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.list.mockResolvedValue([org]);
@@ -41,7 +49,9 @@ describe("organization recovery", () => {
     const restore = await screen.findByRole("button", {
       name: "Restore Synthetic firm",
     });
-    expect(screen.getByText(/Recover before/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Recover before 13/11/2026, 5:30 am."),
+    ).toBeInTheDocument();
     mocks.list.mockResolvedValue([]);
     await user.click(restore);
     await waitFor(() => expect(changed).toHaveBeenCalled());

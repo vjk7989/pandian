@@ -1,3 +1,4 @@
+import { APP_LOCALE } from "@pandian/client";
 import { describe, expect, it } from "vitest";
 import type { AuditEvent } from "@/app/lib/pandianApi";
 import {
@@ -177,7 +178,7 @@ describe("audit event presentation", () => {
       auditActor({ ...event, user_display_name: null, user_email: null }),
     ).toBe("Unknown user");
     expect(auditTimestamp(event.created_at, true)).toBe(
-      new Date(event.created_at).toLocaleString(undefined, {
+      new Date(event.created_at).toLocaleString(APP_LOCALE, {
         day: "numeric",
         month: "short",
         year: "numeric",

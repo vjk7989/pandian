@@ -698,3 +698,38 @@ describe("buildTabularMessages", () => {
         expect(system.content).toContain("Constitution of India");
     });
 });
+
+describe("updateTabularReviewChat last-selected fallback", () => {
+    it.each([
+        ["a cli model", "cli/codex", null],
+        ["an API model", "claude-sonnet-5-5", "claude-sonnet-5-5"],
+    ])("passes %s to model resolution as %j", async (_label, lastSelected, expected) => {
+        getUserModelSettings.mockResolvedValue({
+            api_keys: {},
+            last_selected_chat_model: lastSelected,
+            last_selected_reasoning_level: null,
+            title_model: null,
+        });
+        await updateTabularReviewChat(
+            makeFakeDb({
+                tables: {
+                    tabular_reviews: { data: REVIEW, error: null },
+                    tabular_review_chats: {
+                        data: { id: "chat-1", review_id: "rev-1", user_id: "user-1", model: null },
+                        error: null,
+                    },
+                },
+            }).db,
+            {
+                reviewId: "rev-1",
+                chatId: "chat-1",
+                userId: "user-1",
+                userEmail: "me@example.com",
+                body: { model: "claude-sonnet-5-5" },
+            },
+        );
+        expect(resolveEffectiveChatModel).toHaveBeenCalledWith(
+            expect.objectContaining({ lastSelectedModel: expected }),
+        );
+    });
+});

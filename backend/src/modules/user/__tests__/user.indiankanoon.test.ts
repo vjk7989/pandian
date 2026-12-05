@@ -61,22 +61,11 @@ describe("Indian Kanoon connector status", () => {
         expect(store.getEffectiveApiKeyStatus).toHaveBeenCalledWith("u1", "org-1", db);
     });
 
-    it("is installed by the bulk index alone", async () => {
-        vi.stubEnv("COURTLISTENER_BULK_DATA_ENABLED", "true");
-        expect(await indianKanoonConnectorStatus(db, inFirm)).toMatchObject({
-            installed: true,
-            tokenSource: null,
-            bulkData: true,
-        });
-    });
-
     it("goes back to Discover when switched off with nothing of the user's saved", async () => {
-        vi.stubEnv("COURTLISTENER_BULK_DATA_ENABLED", "true");
         store.loadIndianKanoonConnection.mockResolvedValue({ enabled: false, token: null });
         expect(await indianKanoonConnectorStatus(db, personal)).toMatchObject({
             enabled: false,
             installed: false,
-            bulkData: true,
         });
 
         vi.unstubAllEnvs();

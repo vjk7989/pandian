@@ -2,6 +2,7 @@
 
 import {
   INDIANKANOON_TOKEN_REQUIRED_MESSAGE,
+  IndianKanoonError,
   getIndianKanoonCaseOpinions,
 } from "../../lib/indiankanoon";
 import { getUserModelSettings } from "../user/user.service";
@@ -11,9 +12,9 @@ import type { SourceProvider, SourceProviderFetchArgs, SourceDocumentResult } fr
 // A missing or rejected Indian Kanoon token is the caller's to fix in Settings,
 // not an upstream outage, so it answers 400 rather than 502 — a 502 sent the
 // user off to check a service that was working fine. indiankanoon.ts throws a
-// fixed message when no token is configured and prefixes the upstream status
-// when Indian Kanoon refuses the one it was given; only those markers are read,
-// never the upstream body, which echoes the rejected token back.
+// IndianKanoonError when no token is configured or Indian Kanoon refuses the
+// one it was given; only its kind is read, never an upstream body, which
+// echoes the rejected token back.
 export const INDIANKANOON_CREDENTIAL_DETAIL =
   "Indian Kanoon rejected the configured API token. Check it in Settings → Connectors.";
 
@@ -21,8 +22,8 @@ function isIndianKanoonCredentialError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : "";
   return (
     message === INDIANKANOON_TOKEN_REQUIRED_MESSAGE ||
-    message.startsWith("Indian Kanoon error (401") ||
-    message.startsWith("Indian Kanoon error (403")
+    (error instanceof IndianKanoonError &&
+      (error.kind === "not_connected" || error.kind === "credentials"))
   );
 }
 
@@ -39,7 +40,6 @@ async function fetchCase(args: SourceProviderFetchArgs): Promise<SourceDocumentR
     });
     const fetched: unknown = await getIndianKanoonCaseOpinions({
       clusterId,
-      db: args.db,
       includeFullText: true,
       maxChars: 50000,
       apiToken: settings.api_keys.indiankanoon,

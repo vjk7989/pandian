@@ -66,43 +66,8 @@ export async function continueSetup(page) {
   await page.getByRole("button", { name: FILE_ACCESS_CONTINUE, exact: true }).click();
 }
 
-// frontend/src/app/components/auth/passwordPolicy.ts. Signup rejects anything
-// shorter client-side, so a suite carrying a too-short password would sit on
-// the form staring at an error banner instead of failing usefully.
-export const MIN_PASSWORD_LENGTH = 10;
-
 /**
- * Sign up through the real product UI, starting from /login.
- *
- * Mirrors frontend/src/app/signup/page.tsx: three labelled fields (Email,
- * Password, Confirm Password — none of them carry a placeholder to select on
- * any more, so these go by label) and a "Sign up" submit button. Selecting the
- * submit by its accessible name rather than `button[type=submit]` also keeps us
- * off the Google button, which shares the same form.
- *
- * On a local/autoconfirming stack signUp returns a session, the page shows its
- * "Account created!" card for two seconds and then pushes to
- * /onboarding/profile. Without autoconfirm it lands on /signup/check-email
- * instead — which is why the caller must follow this with
- * completeOnboardingIfRequired(), whose URL wait names the expected
- * destinations explicitly rather than accepting "anything but /login".
- */
-export async function signUpThroughUi(page, { email, password }) {
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(
-      `e2e password is ${password.length} chars; signup requires ${MIN_PASSWORD_LENGTH}`,
-    );
-  }
-  await page.getByRole("link", { name: "Sign up" }).click();
-  await page.waitForURL(/\/signup/, { timeout: 15_000 });
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByLabel("Confirm Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign up", exact: true }).click();
-}
-
-/**
- * Walk a freshly authenticated account through the onboarding wizard, and do
+ * Walk the local user through the onboarding wizard, and do
  * nothing for an account that has already finished it.
  *
  * Port of the web suite's e2e/onboarding.ts to plain ESM (these desktop suites
@@ -127,40 +92,36 @@ export async function completeOnboardingIfRequired(
   page,
   { name, organisation } = {},
 ) {
-  await page.waitForURL(/\/(assistant|onboarding\/profile)/, {
-    timeout: 45_000,
+  // The loader can sit on /assistant before OnboardingGate redirects a new
+  // profile to /onboarding/profile, so the URL alone proves nothing: wait for
+  // the step-1 Continue button or the assistant composer to actually render.
+  await page.waitForURL(/\/(assistant|onboarding\/)/, { timeout: 60_000 });
+  const continueButton = page.getByRole("button", {
+    name: "Continue",
+    exact: true,
   });
+  const assistantInput = page.getByRole("combobox", {
+    name: "How can I help?",
+  });
+  await continueButton
+    .or(assistantInput)
+    .first()
+    .waitFor({ state: "visible", timeout: 60_000 });
 
-  if (new URL(page.url()).pathname === "/onboarding/profile") {
-    const continueButton = page.getByRole("button", {
-      name: "Continue",
-      exact: true,
-    });
-    const assistantInput = page.getByRole("combobox", {
-      name: "How can I help?",
-    });
-    await continueButton
-      .or(assistantInput)
-      .first()
-      .waitFor({ state: "visible", timeout: 20_000 });
-
-    if (await continueButton.isVisible()) {
-      if (name) await page.getByLabel("Name", { exact: true }).fill(name);
-      if (organisation) {
-        await page
-          .getByLabel("Organisation", { exact: true })
-          .fill(organisation);
-      }
-      await continueButton.click();
-      await page.waitForURL(/\/onboarding\/practice/, { timeout: 20_000 });
-      await page.getByRole("button", { name: "Skip", exact: true }).click();
-      await page.waitForURL(/\/onboarding\/invitations/, { timeout: 20_000 });
+  if (await continueButton.isVisible()) {
+    if (name) await page.getByLabel("Name", { exact: true }).fill(name);
+    if (organisation) {
       await page
-        .getByRole("button", { name: "Continue", exact: true })
-        .click();
-      await page.waitForURL(/\/onboarding\/models/, { timeout: 20_000 });
-      await page.getByRole("button", { name: "Finish", exact: true }).click();
+        .getByLabel("Organisation", { exact: true })
+        .fill(organisation);
     }
+    await continueButton.click();
+    await page.waitForURL(/\/onboarding\/practice/, { timeout: 20_000 });
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.waitForURL(/\/onboarding\/invitations/, { timeout: 20_000 });
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.waitForURL(/\/onboarding\/models/, { timeout: 20_000 });
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
   }
 
   await page.waitForURL(/\/assistant/, { timeout: 30_000 });

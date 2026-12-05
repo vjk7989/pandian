@@ -4204,3 +4204,144 @@ describe("server-owned turns: resume, stop, concurrency", () => {
         await firstDone;
     });
 });
+
+// ADR-9 (M1b): a "cli/<name>" chat end to end. The real engine and the real
+// model layer run; only the Claude Agent SDK is faked, so no CLI is spawned.
+const claudeSdk = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock("@anthropic-ai/claude-agent-sdk", () => ({ query: claudeSdk.query }));
+
+describe("POST /chat with a cli/* model", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        runLLMStream.mockReset();
+        claudeSdk.query.mockReset();
+        dbInserts.length = 0;
+        dbUpdates.length = 0;
+        dbRpcCalls.length = 0;
+        dbControl.assistantMessageRows = [];
+    });
+
+    function fakeCliAnswer(parts: string[]) {
+        const delta = (text: string) => ({
+            type: "stream_event",
+            event: { type: "content_block_delta", delta: { type: "text_delta", text } },
+        });
+        claudeSdk.query.mockReturnValueOnce({
+            close: vi.fn(),
+            async *[Symbol.asyncIterator]() {
+                for (const part of parts) yield delta(part);
+                yield {
+                    type: "result",
+                    subtype: "success",
+                    is_error: false,
+                    result: parts.join(""),
+                    stop_reason: "end_turn",
+                    usage: { input_tokens: 1, output_tokens: 1 },
+                };
+            },
+        });
+    }
+
+    async function runRealEngine(apiKeys: Record<string, unknown>) {
+        const realChat = await vi.importActual<
+            typeof import("../../modules/chat/engine/index.js")
+        >("../../modules/chat/engine/index.js");
+        const realProviders = await vi.importActual<
+            typeof import("../../lib/llm/providers")
+        >("../../lib/llm/providers");
+        const mockedChat = await import("../../modules/chat/engine/index.js");
+        const userSettings = await import("../../modules/user/user.settings.js");
+        streamWithProvider.mockImplementationOnce(realProviders.streamWithProvider);
+        runLLMStream.mockImplementationOnce(realChat.runLLMStream);
+        vi.mocked(mockedChat.buildMessages).mockImplementationOnce(realChat.buildMessages);
+        vi.mocked(mockedChat.enrichWithPriorEvents).mockImplementationOnce(
+            realChat.enrichWithPriorEvents,
+        );
+        vi.mocked(userSettings.getUserModelSettings).mockResolvedValueOnce({
+            legal_research_us: false,
+            web_search: DEFAULT_WEB_SEARCH_SETTINGS,
+            title_model: null,
+            memory_curator_model: null,
+            subagent_model: null,
+            subagent_reasoning: null,
+            last_selected_reasoning_level: null,
+            tabular_model: null,
+            last_selected_chat_model: null,
+            api_keys: apiKeys,
+        } as never);
+    }
+
+    it("streams the CLI's reply with no API key and no tools sent to the CLI", async () => {
+        fakeCliAnswer(["Hello ", "from the CLI"]);
+        await runRealEngine({});
+
+        const res = await request(app)
+            .post("/chat")
+            .set("Authorization", "Bearer test")
+            .send({ ...VALID_BODY, model: "cli/claude", reasoning_level: "high" });
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("Hello ");
+        expect(res.text).toContain("from the CLI");
+        expect(res.text).not.toContain('"type":"error"');
+        expect(res.text).not.toContain("missing_api_key");
+        expect(res.text).not.toMatch(/API key/i);
+        expect(res.text.match(/data: \[DONE\]/g)).toHaveLength(1);
+
+        // The model layer received the cli model with reasoning forced off.
+        expect(streamWithProvider).toHaveBeenCalledWith(
+            expect.objectContaining({ model: "cli/claude" }),
+        );
+        // One SDK turn, with no tools and no MCP servers: the engine's tool
+        // schemas stop at the adapter.
+        expect(claudeSdk.query).toHaveBeenCalledTimes(1);
+        const [{ options }] = claudeSdk.query.mock.calls[0]!;
+        expect(options.tools).toEqual([]);
+        expect(options.maxTurns).toBe(1);
+        expect(options).not.toHaveProperty("mcpServers");
+        expect(options).not.toHaveProperty("allowedTools");
+        expect(options).not.toHaveProperty("model");
+        expect(options).not.toHaveProperty("maxThinkingTokens");
+    });
+
+    it("titles a new cli chat on the chat model", async () => {
+        fakeCliAnswer(["ok"]);
+        await runRealEngine({});
+        const title = await import("../../modules/chat/chat.title.js");
+
+        const res = await request(app)
+            .post("/chat")
+            .set("Authorization", "Bearer test")
+            .send({ ...VALID_BODY, model: "cli/claude-sonnet" });
+
+        expect(res.status).toBe(200);
+        expect(vi.mocked(title.generateAssistantChatTitle)).toHaveBeenCalledWith(
+            expect.objectContaining({ model: "cli/claude-sonnet" }),
+        );
+    });
+
+    it("refuses a malformed cli id before any model call", async () => {
+        const res = await request(app)
+            .post("/chat")
+            .set("Authorization", "Bearer test")
+            .send({ ...VALID_BODY, model: "cli/../x" });
+
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe("model_unavailable");
+        expect(claudeSdk.query).not.toHaveBeenCalled();
+        expect(runLLMStream).not.toHaveBeenCalled();
+    });
+
+    it("answers an unknown cli backend with the fixed error, not a raw one", async () => {
+        await runRealEngine({});
+
+        const res = await request(app)
+            .post("/chat")
+            .set("Authorization", "Bearer test")
+            .send({ ...VALID_BODY, model: "cli/mystery" });
+
+        expect(res.text).toContain('"type":"error"');
+        expect(res.text).toContain("This CLI model is not supported.");
+        expect(claudeSdk.query).not.toHaveBeenCalled();
+    });
+});

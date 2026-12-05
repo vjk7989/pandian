@@ -10,6 +10,10 @@ import { PROVIDER_TARGETS } from "./providerTargets";
 const TARGETS: Record<Provider, TargetBuilder> = {
   ...OWN_TARGETS,
   ...PROVIDER_TARGETS,
+  // Served by the CLI layer before Pi is reached.
+  cli: () => {
+    throw new ProviderConfigurationError("A CLI model does not run on Pi.");
+  },
   vercel: () => {
     throw new ProviderConfigurationError(notOfferedOnDesktopMessage("Vercel AI Gateway"));
   },

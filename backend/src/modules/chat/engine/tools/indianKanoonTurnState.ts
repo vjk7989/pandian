@@ -1,3 +1,4 @@
+import { displayDate } from "../../../../lib/indiankanoon";
 import { normalizeCaseDocument } from "../../../../lib/sourceDocuments";
 import { stampSourceDocument } from "../../../source-documents/sourceDocuments.service";
 import type { CaseCitationEvent } from "./indianKanoonTools";
@@ -10,6 +11,7 @@ export type IndianKanoonCaseRecord = {
   url: string | null;
   pdfUrl: string | null;
   dateFiled: string | null;
+  court: string | null;
   opinions?: unknown[];
 };
 
@@ -21,11 +23,14 @@ export type IndianKanoonCaseInput = {
   url?: string | null;
   pdfUrl?: string | null;
   dateFiled?: string | null;
+  court?: string | null;
   opinions?: unknown[];
 };
 
 export type IndianKanoonTurnState = {
   casesByClusterId: Map<number, IndianKanoonCaseRecord>;
+  /** Cases already announced to the client this turn, across steps and tools. */
+  announcedCaseIds?: Set<number>;
 };
 
 export type CachedCaseOpinionText = {
@@ -114,6 +119,7 @@ export function upsertIndianKanoonCases(
       url: null,
       pdfUrl: null,
       dateFiled: null,
+      court: null,
     };
     const nextCitations = [
       ...current.citations,
@@ -129,6 +135,7 @@ export function upsertIndianKanoonCases(
       url: current.url ?? nonEmpty(input.url),
       pdfUrl: current.pdfUrl ?? nonEmpty(input.pdfUrl),
       dateFiled: current.dateFiled ?? nonEmpty(input.dateFiled),
+      court: current.court ?? nonEmpty(input.court),
       opinions: input.opinions?.length ? input.opinions : current.opinions,
     };
     state.casesByClusterId.set(clusterId, record);
@@ -179,6 +186,7 @@ export function indianKanoonCaseInputFromFetchedCase(
     url: stringField(record, "url"),
     pdfUrl: stringField(record, "pdfUrl"),
     dateFiled: stringField(record, "dateFiled"),
+    court: stringField(record, "court"),
     opinions: Array.isArray(record?.opinions) ? record.opinions : undefined,
   };
 }
@@ -195,8 +203,6 @@ export function indianKanoonOpinionMetadata(raw: unknown) {
     opinion_id: numberField(opinion, "opinionId") ?? numberField(opinion, "id"),
     type: stringField(opinion, "type"),
     author: stringField(opinion, "author"),
-    per_curiam: stringField(opinion, "per_curiam"),
-    joined_by_str: stringField(opinion, "joined_by_str"),
     url: stringField(opinion, "url"),
     char_count: opinionText(opinion)?.length ?? 0,
   };
@@ -211,7 +217,8 @@ export function indianKanoonFetchedCaseMetadata(
     case_name: record.caseName,
     citation: record.citations[0] ?? null,
     citations: record.citations,
-    dateFiled: record.dateFiled,
+    court: record.court,
+    dateFiled: displayDate(record.dateFiled),
     url: record.url,
     pdfUrl: record.pdfUrl,
     opinion_count: opinionCount,

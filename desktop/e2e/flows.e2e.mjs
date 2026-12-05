@@ -47,7 +47,6 @@ import {
   completeOnboardingIfRequired,
   dismissFirstRunOverlay,
   packagedAppBinary,
-  signUpThroughUi,
 } from "./helpers.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -63,11 +62,6 @@ const API_URL = (process.env.PANDIAN_E2E_API ?? "http://localhost:3001").replace
 );
 const CDP_PORT = 9225; // distinct from app.e2e.mjs and local.e2e.mjs
 const RUN_ID = Date.now().toString(36);
-const EMAIL = `desktop-flows-${RUN_ID}@example.com`;
-// Must clear the product's minimum (MIN_PASSWORD_LENGTH = 10, see
-// frontend/src/app/components/auth/passwordPolicy.ts). RUN_ID is a base-36
-// timestamp (~8 chars), so this lands at 15+.
-const PASSWORD = `E2e!${RUN_ID}aA1`;
 // Per-run dirs/files: "a new file appeared" assertions start from a known-empty
 // download dir, and the capture file can't be polluted by a previous run.
 const DOWNLOAD_DIR = path.join(ARTIFACTS, `downloads-flows-${RUN_ID}`);
@@ -204,27 +198,13 @@ try {
   const page = context.pages().find((p) => !p.url().startsWith("devtools"));
   if (!page) throw new Error("no app page found over CDP");
 
-  // ── Sign in: fresh signup through the product UI (same approach as
-  //    app.e2e.mjs; the local stack autoconfirms). The shell persists sessions
-  //    across launches, so reset to anonymous first.
-  await step("signed up + onboarded + signed in", page, async () => {
+  // ── Single-user mode: no sign-up or login; the app opens straight into
+  //    onboarding (new profile) or the assistant.
+  await step("onboarded as the local user", page, async () => {
     await page.waitForURL((url) => url.href.startsWith(SERVER_URL), {
       timeout: 15_000,
     });
-    if (!/\/login/.test(page.url())) {
-      await context.clearCookies();
-      await page.evaluate(() => {
-        localStorage.clear();
-        sessionStorage.clear();
-      });
-      await page.goto(`${SERVER_URL}/`);
-    }
-    await page.waitForURL(/\/login/, { timeout: 15_000 });
-    await signUpThroughUi(page, { email: EMAIL, password: PASSWORD });
-    await page.waitForURL((url) => !/\/(login|signup)/.test(url.href), {
-      timeout: 30_000,
-    });
-    // Signup hands off to the four-step onboarding wizard; the sidebar only
+    // A new profile starts in the four-step onboarding wizard; the sidebar only
     // exists on the other side of it.
     await completeOnboardingIfRequired(page, {
       name: "Desktop Flows E2E",
@@ -237,7 +217,7 @@ try {
 
     // Dismiss any first-run overlay (welcome / API-key modal).
     await dismissFirstRunOverlay(page);
-    await shot(page, "flows-01-signed-in");
+    await shot(page, "flows-01-onboarded");
   });
 
   // ── a. OAuth popup mechanics ─────────────────────────────────────────────
@@ -667,7 +647,6 @@ try {
     JSON.stringify(
       {
         ok: failures.length === 0,
-        EMAIL,
         SERVER_URL,
         API_URL,
         DOWNLOAD_DIR,

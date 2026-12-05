@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_LOCALE } from "@pandian/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Loader2, Plus, X } from "lucide-react";
 import type { Chat } from "@/app/components/shared/types";
@@ -81,7 +82,7 @@ export function buildChatHistoryItems({
                         ? {
                               label: elapsed,
                               dateTime: activityAt,
-                              description: `Updated ${new Date(activityAt).toLocaleString()}`,
+                              description: `Updated ${new Date(activityAt).toLocaleString(APP_LOCALE, { day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" })}`,
                           }
                         : undefined,
             };

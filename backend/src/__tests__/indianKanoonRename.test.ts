@@ -35,27 +35,15 @@ const isMigration = (file: string) => file.startsWith("backend/migrations/");
 
 /**
  * References to the old name that are still allowed outside
- * backend/migrations/**. They are real external or persisted names that the
- * rename deliberately left alone. Later tasks (C1/R4) remove most of them:
- * delete the entry in the same change, and the "every entry is still used"
- * test below fails until stale entries are removed.
+ * backend/migrations/**. Only the two shipped migration filenames in
+ * schema.sql's ledger remain: shipped migrations are never renamed. Delete an
+ * entry in the same change that removes its last use; the "every entry is still
+ * used" test below fails until stale entries are removed.
  */
 const INDIANKANOON_RENAME_PENDING_ALLOWLIST: ReadonlyArray<{
     name: string;
     re: RegExp;
 }> = [
-    // US bulk tables and their indexes (schema.sql + code using them).
-    { name: "citation index table", re: new RegExp(`\\b${OLD}_citation_index\\b`, "gi") },
-    {
-        name: "opinion cluster index table",
-        re: new RegExp(`\\b${OLD}_opinion_cluster_index\\b`, "gi"),
-    },
-    // The upstream API and storage hosts (any subdomain).
-    { name: "upstream hosts", re: new RegExp(`(?:[a-z0-9-]+\\.)*${OLD}\\.com`, "gi") },
-    // Deployment env flag for the bulk data path.
-    { name: "bulk data env flag", re: new RegExp(`\\b${OLD_UPPER}_BULK_DATA_ENABLED\\b`, "g") },
-    // Object-storage prefix of the bulk opinions.
-    { name: "bulk storage prefix", re: new RegExp(`${OLD}/opinions/by-cluster`, "g") },
     // The two shipped migration filenames in schema.sql's ledger.
     {
         name: "bulk indexes migration filename",
@@ -108,12 +96,6 @@ const ledger = (schema: string) => {
 describe("Indian Kanoon rename: allowlist mechanics", () => {
     it("scrubs every allowlisted form and nothing else", () => {
         const allowed = [
-            `public.${OLD}_citation_index`,
-            `public.${OLD}_opinion_cluster_index`,
-            `https://www.${OLD}.com/api/rest/v4`,
-            `https://storage.${OLD}.com`,
-            `${OLD_UPPER}_BULK_DATA_ENABLED=false`,
-            `${OLD}/opinions/by-cluster/123.json`,
             `('20260523_${OLD}_bulk_indexes.sql')`,
             `('20260528_01_add_${OLD}_user_api_key_provider.sql')`,
         ];
@@ -125,7 +107,13 @@ describe("Indian Kanoon rename: allowlist mechanics", () => {
             `${OLD_UPPER}_API_KEY`,
             `user_${OLD}_connections`,
             `/user/integrations/${OLD}`,
-            // Removed by R4 together with the US bulk tables.
+            // The US bulk path is gone.
+            `public.${OLD}_citation_index`,
+            `public.${OLD}_opinion_cluster_index`,
+            `https://www.${OLD}.com/api/rest/v4`,
+            `https://storage.${OLD}.com`,
+            `${OLD_UPPER}_BULK_DATA_ENABLED=false`,
+            `${OLD}/opinions/by-cluster/123.json`,
             `${OLD}_citation_lookup_idx`,
             `${OLD}_citation_cluster_idx`,
             `${OLD}_search_case_law`,
