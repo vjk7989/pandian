@@ -15,6 +15,16 @@ vi.mock("node:fs", async (importOriginal) => ({
     },
 }));
 
+const host = vi.hoisted(() => ({ win32Path: false }));
+// Windows cases run on any host: node:path switches to path.win32 for them.
+vi.mock("node:path", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("node:path")>();
+    const proxy = new Proxy(actual, {
+        get: (_target, key) => Reflect.get(host.win32Path ? actual.win32 : actual.posix, key),
+    });
+    return { ...actual, default: proxy };
+});
+
 import { CliModelError } from "./cliErrors";
 import { completeGenericCli, streamGenericCli } from "./genericCli";
 
@@ -49,9 +59,13 @@ beforeEach(() => {
     proc.existsSync.mockReset().mockReturnValue(false);
     vi.spyOn(console, "error").mockImplementation(() => {});
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+    host.win32Path = false;
+    vi.unstubAllEnvs();
+});
 
 const platform = (value: string) => {
+    host.win32Path = value === "win32";
     vi.spyOn(process, "platform", "get").mockReturnValue(value as NodeJS.Platform);
     if (value !== "win32") {
         // Every CLI is found in an absolute PATH entry.
