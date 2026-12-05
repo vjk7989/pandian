@@ -43,8 +43,10 @@ const AI_SDK = ["ai", "@ai-sdk/*", "@openrouter/ai-sdk-provider"];
 //                               spawns its bundled Claude Code binary from
 //                               beside its own module (import.meta.url), so
 //                               bundling would break the lookup. Its
-//                               per-platform binary packages are optional
-//                               dependencies and are kept when installed.
+//                               per-platform binary packages
+//                               (@anthropic-ai/claude-agent-sdk-<platform>,
+//                               a whole Claude Code each) are pruned: ADR-16,
+//                               the desktop uses the user's installed claude.
 // Their dependencies (@napi-rs/canvas, quickjs-wasi) stay with them.
 // msgpackr's optional native encoder (msgpackr-extract) goes: only BullMQ
 // uses msgpackr, and the desktop queues on Postgres (no REDIS_URL).
@@ -160,6 +162,8 @@ function resolvePackage(name, fromDir) {
   }
   return null;
 }
+// The SDK's bundled Claude Code binaries (see RUNTIME_PACKAGES).
+const SDK_BINARY = /^@anthropic-ai\/claude-agent-sdk-/;
 const keep = new Set();
 async function keepPackage(name, fromDir, required) {
   const dir = resolvePackage(name, fromDir);
@@ -173,6 +177,7 @@ async function keepPackage(name, fromDir, required) {
   for (const dependency of Object.keys(manifest.dependencies ?? {})) await keepPackage(dependency, dir, true);
   // Optional and peer dependencies count when installed (canvas's platform build).
   for (const dependency of Object.keys({ ...manifest.optionalDependencies, ...manifest.peerDependencies })) {
+    if (SDK_BINARY.test(dependency)) continue;
     await keepPackage(dependency, dir, false);
   }
 }

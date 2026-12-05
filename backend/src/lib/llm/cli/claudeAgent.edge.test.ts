@@ -14,6 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const sdk = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@anthropic-ai/claude-agent-sdk", () => ({ query: sdk.query }));
 
+const exe = vi.hoisted(() => ({ resolveExecutable: vi.fn((..._args: unknown[]): string | null => null) }));
+vi.mock("./spawnUtil", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("./spawnUtil")>()),
+    resolveExecutable: exe.resolveExecutable,
+}));
+
 const sentry = vi.hoisted(() => ({ reportError: vi.fn((..._args: unknown[]): string | null => null) }));
 vi.mock("../../observability/sentry", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../observability/sentry")>()),
@@ -117,6 +123,7 @@ function expectNoLeak(value: unknown) {
 
 beforeEach(() => {
     sdk.query.mockReset();
+    exe.resolveExecutable.mockReset().mockReturnValue(null);
     sentry.reportError.mockClear();
     vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -153,6 +160,47 @@ describe("query options (AC2: text-only, one turn, isolated)", () => {
         });
     });
 
+    it("passes the resolved absolute claude path, and nothing else extra, when claude is on PATH", async () => {
+        const found = resolve("/usr/local/bin/claude");
+        exe.resolveExecutable.mockReturnValue(found);
+        fakeQuery([success("ok")]);
+        await streamClaudeCli(base);
+        expect(exe.resolveExecutable.mock.calls[0]![0]).toBe("claude");
+        const { pathToClaudeCodeExecutable, ...rest } = optionsOf();
+        expect(pathToClaudeCodeExecutable).toBe(found);
+        expect(Object.keys(rest).sort()).toEqual(
+            [
+                "model", "systemPrompt", "maxTurns", "tools", "permissionMode", "permissionPrompts",
+                "settingSources", "persistSession", "strictMcpConfig", "env", "cwd",
+                "includePartialMessages", "abortController",
+            ].sort(),
+        );
+    });
+
+    it.each([
+        ["win32", "C:\bin\claude.cmd", false],
+        ["win32", "C:\bin\claude.EXE", true],
+        ["linux", "/usr/bin/claude", true],
+    ] as const)("on %s accepts %s: %s", async (platform, candidate, accepted) => {
+        vi.spyOn(process, "platform", "get").mockReturnValue(platform);
+        fakeQuery([success("ok")]);
+        await streamClaudeCli(base);
+        const accept = exe.resolveExecutable.mock.calls[0]![2] as (c: string) => boolean;
+        expect(accept(candidate)).toBe(accepted);
+    });
+
+    it("lets the user's claude find its login: config and home variables pass through env", async () => {
+        vi.stubEnv("CLAUDE_CONFIG_DIR", "/cfg");
+        vi.stubEnv("HOME", "/home/x");
+        vi.stubEnv("USERPROFILE", "C:\\Users\\x");
+        vi.stubEnv("APPDATA", "C:\\Users\\x\\AppData");
+        fakeQuery([success("ok")]);
+        await streamClaudeCli(base);
+        expect(optionsOf().env).toMatchObject({ CLAUDE_CONFIG_DIR: "/cfg", HOME: "/home/x" });
+        expect(optionsOf().env).toHaveProperty("APPDATA");
+        vi.unstubAllEnvs();
+    });
+
     it.each([
         "allowedTools",
         "disallowedTools",
@@ -165,7 +213,7 @@ describe("query options (AC2: text-only, one turn, isolated)", () => {
         "continue",
         "forkSession",
         "allowDangerouslySkipPermissions",
-        "pathToClaudeCodeExecutable",
+        "pathToClaudeCodeExecutable", // none on PATH: the SDK's bundled binary
         "permissionPromptToolName",
         "agents",
     ])("does not set %s", async (key) => {
