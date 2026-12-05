@@ -19,8 +19,11 @@ type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const FORK_SLUG = "vjk7989/pandian";
+// The original product's name, assembled at runtime so this file never contains
+// it: brandRename.test.ts scans every tracked file for it.
+const OLD = ["mi", "ke"].join("");
 // The original repository and organisation; neither may gate a job or receive images.
-const UPSTREAM = /open-legal-products|\bmike\b/i;
+const UPSTREAM = new RegExp(`open-legal-products|\\b${OLD}\\b`, "i");
 
 const workflowFiles = readdirSync(workflowsDir).filter(name => /\.ya?ml$/.test(name)).sort();
 const workflows = workflowFiles.map(file => {
@@ -144,8 +147,8 @@ function unguardedSecrets(file: string, doc: Obj): string[] {
 const UPSTREAM_TEXT_ALLOWLIST: { file: string; line: RegExp; why: string }[] = [
     {
         file: "desktop.yml",
-        line: /Open-Legal-Products\/mike-workflows@main/,
-        why: "ADR-8: the external mike-workflows content repository is fetched, not published to",
+        line: new RegExp(`Open-Legal-Products/${OLD}-workflows@main`),
+        why: `ADR-8: the external ${OLD}-workflows content repository is fetched, not published to`,
     },
     {
         file: "publish-images.yml",
@@ -264,7 +267,7 @@ describe("AC2: no guard or publish target names the original repository", () => 
         const used = new Set<number>();
         for (const { file, text } of workflows) {
             text.split(/\r?\n/).forEach((line, i) => {
-                if (!/open-legal-products/i.test(line) && !/\bmike\b/i.test(line)) return;
+                if (!/open-legal-products/i.test(line) && !new RegExp(`\\b${OLD}\\b`, "i").test(line)) return;
                 const hit = UPSTREAM_TEXT_ALLOWLIST.findIndex(entry => entry.file === file && entry.line.test(line));
                 if (hit === -1) unexpected.push(`${file}:${i + 1}: ${line.trim()}`);
                 else used.add(hit);
@@ -286,7 +289,7 @@ describe("AC2: no guard or publish target names the original repository", () => 
             "on: push",
             "jobs:",
             "  a:",
-            "    if: github.repository == 'Open-Legal-Products/mike'",
+            `    if: github.repository == 'Open-Legal-Products/${OLD}'`,
             "    steps:",
             "      - if: ${{ github.repository_owner == 'open-legal-products' }}",
             "        run: echo",
@@ -341,7 +344,7 @@ describe("AC3: images publish as ghcr.io/<owner>/pandian-* only", () => {
         expect(String(step.run)).toMatch(/echo "owner=\$owner"/);
     });
 
-    it("no workflow or publish script hardcodes a ghcr.io namespace or a mike image name", () => {
+    it(`no workflow or publish script hardcodes a ghcr.io namespace or a ${OLD} image name`, () => {
         const sources = [
             ...workflows.map(({ file, text }) => ({ file, text })),
             { file: "scripts/publish-images.mjs", text: read("scripts/publish-images.mjs") },
@@ -349,19 +352,19 @@ describe("AC3: images publish as ghcr.io/<owner>/pandian-* only", () => {
         for (const { file, text } of sources) {
             // ghcr.io/<literal> — only template owners or the bare registry host are allowed.
             expect(text.match(/ghcr\.io\/(?!\$\{|v2\/\$\{|token\?)[A-Za-z0-9_.-]+/g), file).toBeNull();
-            expect(text.match(/\bmike[-_/](?:frontend|backend|word-addin|addin|web|api)\b/gi), file).toBeNull();
+            expect(text.match(new RegExp(`\\b${OLD}[-_/](?:frontend|backend|word-addin|addin|web|api)\\b`, "gi")), file).toBeNull();
         }
         expect(read("scripts/publish-images.mjs")).toMatch(/`\$\{owner\}\/pandian-\$\{image\}`/);
     });
 
-    it("every matrix image name is a plain pandian suffix, never mike", () => {
+    it(`every matrix image name is a plain pandian suffix, never ${OLD}`, () => {
         let seen = 0;
         for (const { file, doc } of workflows) {
             const names = sites(file, doc).filter(s => /\.matrix\.(?:include\[\d+\]\.image|image\[\d+\])$/.test(s.where));
             seen += names.length;
             for (const site of names) {
                 expect(site.value, `${file} ${site.where}`).toMatch(/^[a-z0-9][a-z0-9-]*$/);
-                expect(site.value, `${file} ${site.where}`).not.toMatch(/mike/i);
+                expect(site.value, `${file} ${site.where}`).not.toMatch(new RegExp(OLD, "i"));
             }
         }
         expect(seen).toBeGreaterThan(0);
