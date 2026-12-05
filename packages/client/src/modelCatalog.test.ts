@@ -296,3 +296,34 @@ describe("explicit cloud protocols", () => {
         });
     });
 });
+
+describe("local coding CLI models", () => {
+    it("lists the four CLIs under one group, outside every tool-using list", async () => {
+        const { CLI_MODELS, CLI_MODELS_GROUP, MODELS, SETTINGS_MODELS } = await import("./modelCatalog");
+        expect(CLI_MODELS.map((m) => [m.id, m.label])).toEqual([
+            ["cli/claude", "Claude Code (local login)"],
+            ["cli/codex", "Codex CLI (local)"],
+            ["cli/gemini", "Gemini CLI (local)"],
+            ["cli/agy", "Antigravity CLI (local)"],
+        ]);
+        expect(new Set(CLI_MODELS.map((m) => m.group))).toEqual(new Set([CLI_MODELS_GROUP]));
+        expect(CLI_MODELS_GROUP).toBe("Local coding CLIs");
+        // MODELS and SETTINGS_MODELS feed subagent, playbook, tabular, memory and
+        // title selectors, and the Word add-in picker: no cli/* model may be there.
+        for (const list of [MODELS, SETTINGS_MODELS]) {
+            expect(list.some((m) => m.id.startsWith("cli/"))).toBe(false);
+        }
+    });
+
+    it("needs no API key, even with every provider key missing", async () => {
+        const { CLI_MODELS, isModelAvailable } = await import("./modelCatalog");
+        for (const model of CLI_MODELS) expect(isModelAvailable(model.id, {})).toBe(true);
+    });
+
+    it("are not allowed ids for the Word add-in's selection check", async () => {
+        const { isCliModelId } = await import("./modelCatalog");
+        expect(isCliModelId("cli/codex")).toBe(true);
+        expect(isCliModelId("cli/other")).toBe(false);
+        expect(isAllowedModelId("cli/codex")).toBe(false);
+    });
+});

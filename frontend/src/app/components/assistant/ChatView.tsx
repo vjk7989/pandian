@@ -1310,6 +1310,7 @@ export function AssistantChatColumn({
                                         >
                                             <ChatInput
                                                 ref={chatInputRef}
+                                                includeCliModels
                                                 canSend={canSend}
                                                 chatLoading={chatLoading}
                                                 onSubmit={handleChat}

@@ -59,6 +59,8 @@ const ALWAYS_REASONING_LEVELS: readonly ReasoningLevel[] =
 export function reasoningLevelsForModel(
   modelId: string,
 ): readonly ReasoningLevel[] {
+  // A local CLI login has no reasoning-effort control.
+  if (modelId.startsWith("cli/")) return ["none"];
   const catalogId = modelId.startsWith("bedrock/")
     ? // Bedrock names Claude "anthropic.claude-…", optionally behind a
       // cross-region inference-profile prefix ("us.", "us-gov.") or at the
@@ -128,6 +130,7 @@ export const MODEL_TOGGLE_GROUPS: readonly ModelToggleGroup[] = [
   "xAI",
   "Configured",
   "Local",
+  "Local coding CLIs",
   "Other providers",
 ];
 
@@ -365,7 +368,7 @@ export function ModelToggleUI({
             );
           })}
         </div>
-        {reasoningLevel !== undefined && onReasoningChange && (
+        {reasoningLevel !== undefined && onReasoningChange && reasoningLevels.length > 1 && (
           <div className="shrink-0">
             <DropdownSeparator />
             <DropdownItem

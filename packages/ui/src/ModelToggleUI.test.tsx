@@ -46,3 +46,22 @@ describe("ModelToggleUI as a form field", () => {
         );
     });
 });
+
+describe("local coding CLI models", () => {
+    it("have no reasoning levels to choose from", async () => {
+        const { reasoningLevelsForModel } = await import("./ModelToggleUI");
+        expect(reasoningLevelsForModel("cli/claude")).toEqual(["none"]);
+        expect(reasoningLevelsForModel("cli/claude-opus-5-5")).toEqual(["none"]);
+    });
+
+    it("are grouped under Local coding CLIs, after Local", async () => {
+        const { orderedModelGroups } = await import("./ModelToggleUI");
+        expect(
+            orderedModelGroups([
+                { id: "cli/codex", label: "Codex CLI (local)", group: "Local coding CLIs" },
+                { id: "ollama/x", label: "X", group: "Local" },
+                { id: "claude-opus-5-5", label: "Opus", group: "Anthropic" },
+            ]),
+        ).toEqual(["Anthropic", "Local", "Local coding CLIs"]);
+    });
+});

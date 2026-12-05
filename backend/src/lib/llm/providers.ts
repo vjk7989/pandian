@@ -33,8 +33,12 @@ const aiSdkModelLayer: ModelLayer = {
   },
 };
 
-/** The desktop app's backend runs its model calls on Pi, the web's on the AI SDK. */
-async function modelLayer(): Promise<ModelLayer> {
+/**
+ * A "cli/" model runs on the user's local CLI login, on either backend. Otherwise
+ * the desktop app's backend runs its model calls on Pi, the web's on the AI SDK.
+ */
+async function modelLayer(model: string): Promise<ModelLayer> {
+  if (model.startsWith("cli/")) return (await import("./cli/index.js")).cliLayer;
   if (!isDesktopBackend()) return aiSdkModelLayer;
   const { completePiText, streamPi } = await import("./pi/index.js");
   return { stream: streamPi, complete: completePiText };
@@ -70,7 +74,7 @@ export async function streamWithProvider(
     },
   };
   const pi = isDesktopBackend();
-  const layer = await modelLayer();
+  const layer = await modelLayer(params.model);
   try {
     return await layer.stream(tracked);
   } catch (error) {
@@ -169,5 +173,5 @@ export function fallbackReasoningLevelFromProviderError(
 export async function completeWithProvider(
   params: CompleteProviderParams,
 ): Promise<string> {
-  return (await modelLayer()).complete(params);
+  return (await modelLayer(params.model)).complete(params);
 }

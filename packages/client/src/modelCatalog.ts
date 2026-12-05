@@ -48,6 +48,25 @@ export const MODELS: readonly ModelOption[] = [
   direct({ id: "mistral-small-2603", label: "Mistral Small 4", group: "Mistral AI" }),
 ];
 
+/**
+ * Local coding CLIs run on the user's own login (backend lib/llm/cli): no key,
+ * text only, no tools, no reasoning control. They are offered in the web chat
+ * picker alone, so no tool-using selector (subagents, playbooks, memory, tabular,
+ * the Word add-in) can choose one: those lists are built from MODELS.
+ */
+export const CLI_MODELS_GROUP = "Local coding CLIs";
+
+export const CLI_MODELS: readonly ModelOption[] = [
+  { id: "cli/claude", label: "Claude Code (local login)", group: CLI_MODELS_GROUP, source: "Local" },
+  { id: "cli/codex", label: "Codex CLI (local)", group: CLI_MODELS_GROUP, source: "Local" },
+  { id: "cli/gemini", label: "Gemini CLI (local)", group: CLI_MODELS_GROUP, source: "Local" },
+  { id: "cli/agy", label: "Antigravity CLI (local)", group: CLI_MODELS_GROUP, source: "Local" },
+];
+
+/** Whether an id names a local CLI model (see CLI_MODELS). */
+export const isCliModelId = (id: string): boolean =>
+  CLI_MODELS.some((model) => model.id === id);
+
 /** MODELS plus the low-cost models offered only for background tasks. */
 export const SETTINGS_MODELS: readonly ModelOption[] = [
   ...MODELS,
@@ -487,6 +506,7 @@ export function isModelAvailable(
   configuredModelIds: readonly string[] = [],
 ): boolean {
   if (configuredModelIds.includes(modelId)) return true;
+  if (isCliModelId(modelId)) return true; // the user's own CLI login, no key
   const provider = getModelProvider(modelId);
   return provider ? isProviderAvailable(provider, keys) : false;
 }
