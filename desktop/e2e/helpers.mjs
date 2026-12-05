@@ -92,40 +92,36 @@ export async function completeOnboardingIfRequired(
   page,
   { name, organisation } = {},
 ) {
-  await page.waitForURL(/\/(assistant|onboarding\/profile)/, {
-    timeout: 45_000,
+  // The loader can sit on /assistant before OnboardingGate redirects a new
+  // profile to /onboarding/profile, so the URL alone proves nothing: wait for
+  // the step-1 Continue button or the assistant composer to actually render.
+  await page.waitForURL(/\/(assistant|onboarding\/)/, { timeout: 60_000 });
+  const continueButton = page.getByRole("button", {
+    name: "Continue",
+    exact: true,
   });
+  const assistantInput = page.getByRole("combobox", {
+    name: "How can I help?",
+  });
+  await continueButton
+    .or(assistantInput)
+    .first()
+    .waitFor({ state: "visible", timeout: 60_000 });
 
-  if (new URL(page.url()).pathname === "/onboarding/profile") {
-    const continueButton = page.getByRole("button", {
-      name: "Continue",
-      exact: true,
-    });
-    const assistantInput = page.getByRole("combobox", {
-      name: "How can I help?",
-    });
-    await continueButton
-      .or(assistantInput)
-      .first()
-      .waitFor({ state: "visible", timeout: 20_000 });
-
-    if (await continueButton.isVisible()) {
-      if (name) await page.getByLabel("Name", { exact: true }).fill(name);
-      if (organisation) {
-        await page
-          .getByLabel("Organisation", { exact: true })
-          .fill(organisation);
-      }
-      await continueButton.click();
-      await page.waitForURL(/\/onboarding\/practice/, { timeout: 20_000 });
-      await page.getByRole("button", { name: "Skip", exact: true }).click();
-      await page.waitForURL(/\/onboarding\/invitations/, { timeout: 20_000 });
+  if (await continueButton.isVisible()) {
+    if (name) await page.getByLabel("Name", { exact: true }).fill(name);
+    if (organisation) {
       await page
-        .getByRole("button", { name: "Continue", exact: true })
-        .click();
-      await page.waitForURL(/\/onboarding\/models/, { timeout: 20_000 });
-      await page.getByRole("button", { name: "Finish", exact: true }).click();
+        .getByLabel("Organisation", { exact: true })
+        .fill(organisation);
     }
+    await continueButton.click();
+    await page.waitForURL(/\/onboarding\/practice/, { timeout: 20_000 });
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.waitForURL(/\/onboarding\/invitations/, { timeout: 20_000 });
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.waitForURL(/\/onboarding\/models/, { timeout: 20_000 });
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
   }
 
   await page.waitForURL(/\/assistant/, { timeout: 30_000 });
