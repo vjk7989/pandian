@@ -4,6 +4,9 @@ import type { SearchApiDeps, SearchService, WebPage } from "./types";
 
 const FIRECRAWL_CLOUD_URL = "https://api.firecrawl.dev";
 
+// The page reader's own limit on a page's text.
+const MAX_PAGE_CHARS = 2 * 1024 * 1024;
+
 type FirecrawlResult = { url?: unknown; title?: unknown; description?: unknown };
 
 /** Whether a self-hosted Firecrawl (FIRECRAWL_BASE_URL) is configured; it may run without a key. */
@@ -61,11 +64,16 @@ export async function firecrawlScrape(
         READ_TIMEOUT_MS,
     );
     const data = (body.data ?? {}) as { markdown?: unknown; metadata?: { title?: unknown } };
-    return { url, title: text(data.metadata?.title) || null, text: text(data.markdown) };
+    return {
+        url,
+        title: text(data.metadata?.title) || null,
+        text: text(data.markdown).slice(0, MAX_PAGE_CHARS),
+    };
 }
 
 export const firecrawl: SearchService = {
     maxQueryChars: 400,
     rejectedStatuses: [401, 402, 403],
     search: firecrawlSearch,
+    read: firecrawlScrape,
 };

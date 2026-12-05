@@ -45,8 +45,9 @@ const CLI_NAMES: Record<CliName, readonly string[]> = {
     agy: [],
 };
 
-export function cliEnv(cli: CliName): Record<string, string> {
-    const names = new Set([...BASE_NAMES, ...CLI_NAMES[cli]]);
+/** The environment for `cli`, or just the shared base when none is named. */
+export function cliEnv(cli?: CliName): Record<string, string> {
+    const names = new Set([...BASE_NAMES, ...(cli ? CLI_NAMES[cli] : [])]);
     const env: Record<string, string> = {};
     for (const [name, value] of Object.entries(process.env)) {
         if (

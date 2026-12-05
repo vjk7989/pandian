@@ -3,6 +3,7 @@ import { isBlockedDestinationError } from "../blockedDestination";
 import { reportError } from "../observability/sentry";
 import { guardedFetch, validateRemoteMcpUrl } from "../mcp/client";
 import { extractPdfTextForModel } from "../pdfText";
+import { agentReachHandles, readWithAgentReach } from "./agentReach";
 import { withTimeout } from "./http";
 import { SEARCH_SERVICES } from "./services";
 import type { WebPage, WebSearchAccount } from "./types";
@@ -183,6 +184,16 @@ async function assertPublicAddress(url: string): Promise<void> {
     }
 }
 
+async function readThroughAgentReach(
+    url: string,
+    signal: AbortSignal | undefined,
+): Promise<WebPage | null> {
+    if (!agentReachHandles(url)) return null;
+    // Same rule as for a search service: nothing private reaches another tool.
+    await assertPublicAddress(url);
+    return readWithAgentReach(url, signal);
+}
+
 async function readThroughSearchService(
     url: string,
     { signal, account }: ReadOptions,
@@ -223,7 +234,8 @@ async function readThroughSearchService(
 /**
  * Fetches a public web page and returns its main text: article content as
  * markdown for HTML, the text layer for a PDF. When the chosen search service
- * can read pages, it tries first. Private and internal addresses are refused,
+ * can read pages, it tries first; Agent-Reach, when installed, goes before both
+ * for the few platforms it reads better. Private and internal addresses are refused,
  * redirects included.
  */
 export async function readWebPage(
@@ -232,7 +244,11 @@ export async function readWebPage(
 ): Promise<WebPage> {
     // Search services cannot read every page, so one they could not read is
     // read here instead.
+    const reached = await readThroughAgentReach(url, options.signal);
+    // An aborted read stops here instead of trying the next stage.
+    options.signal?.throwIfAborted();
     const page =
+        reached ??
         (await readThroughSearchService(url, options)) ??
         (await readDirectly(url, options.signal));
     const text = page.text.trim();

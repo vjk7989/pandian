@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { firecrawlScrape, firecrawlSearch } from "../firecrawl";
+import { firecrawl, firecrawlScrape, firecrawlSearch } from "../firecrawl";
 import { SearchApiError } from "../http";
 
 const json = (body: unknown, status = 200) =>
@@ -77,5 +77,17 @@ describe("Firecrawl", () => {
         expect(error).toBeInstanceOf(SearchApiError);
         expect(error.status).toBe(status);
         expect(error.message).not.toContain("raw upstream text");
+    });
+});
+
+describe("Firecrawl as a page reader", () => {
+    it("is the service's read, mapping markdown to page text", async () => {
+        vi.stubEnv("FIRECRAWL_BASE_URL", "");
+        const { deps } = run(json({ data: { markdown: "# Act", metadata: { title: "Act" } } }));
+        await expect(firecrawl.read!("https://law.test/a", "key", deps)).resolves.toEqual({
+            url: "https://law.test/a",
+            title: "Act",
+            text: "# Act",
+        });
     });
 });

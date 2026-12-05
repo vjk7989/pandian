@@ -3,9 +3,7 @@
 // the CLI runs in the temp directory with only the allowlisted environment.
 
 import { spawn } from "node:child_process";
-import { statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import path from "node:path";
 
 import { reportError } from "../../observability/sentry";
 import { safeError } from "../../safeError";
@@ -18,6 +16,7 @@ import type {
 import { cliEnv } from "./cliEnv";
 import { CliModelError, type CliFailure, type CliName } from "./cliErrors";
 import { claudeCliPrompt } from "./claudeAgent";
+import { killTree, resolveExecutable } from "./spawnUtil";
 
 type GenericCliName = Exclude<CliName, "claude">;
 
@@ -59,40 +58,6 @@ const STDERR_CAP = 16_384;
 // Only the end of stderr says why the CLI stopped; codex writes progress first.
 const CLASSIFY_TAIL = 2_048;
 
-const isFile = (candidate: string): boolean => {
-    try {
-        return statSync(candidate).isFile();
-    } catch {
-        return false;
-    }
-};
-
-/**
- * The absolute path of `command` on PATH (with PATHEXT on Windows), or null.
- * Empty and relative entries are skipped: a bare or relative name would be
- * searched in the spawn cwd, the shared temp directory.
- */
-function resolveExecutable(command: string, env: Record<string, string>): string | null {
-    const windows = process.platform === "win32";
-    const dirs = (env.PATH ?? (windows ? env.Path : undefined) ?? "")
-        .split(path.delimiter)
-        .map((dir) => dir.trim().replace(/^"(.*)"$/, "$1"))
-        .filter((dir) => dir && path.isAbsolute(dir));
-    const exts = windows
-        ? (env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD")
-              .split(";")
-              .filter(Boolean)
-              .map((ext) => ext.toLowerCase())
-        : [""];
-    for (const dir of dirs) {
-        for (const ext of exts) {
-            const candidate = path.join(dir, command + ext);
-            if (isFile(candidate)) return candidate;
-        }
-    }
-    return null;
-}
-
 /** File and argv to spawn. A .cmd/.bat shim runs through cmd.exe with only fixed args. */
 function spawnTarget(
     cli: GenericCliName,
@@ -124,27 +89,6 @@ function classify(exitCode: number | null, stderr: string, prompt: string): CliF
     }
     if (/rate.?limit|usage limit|quota|\b429\b/i.test(tail)) return "rate_limited";
     return "failed";
-}
-
-function killTree(child: ReturnType<typeof spawn>): void {
-    const pid = child.pid;
-    if (pid === undefined) return;
-    try {
-        if (process.platform === "win32") {
-            spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
-                stdio: "ignore",
-                windowsHide: true,
-            }).on("error", () => undefined);
-            return;
-        }
-        process.kill(-pid, "SIGKILL");
-    } catch {
-        try {
-            child.kill("SIGKILL");
-        } catch {
-            // Already gone.
-        }
-    }
 }
 
 type RunParams = {
