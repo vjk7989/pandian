@@ -35,8 +35,6 @@ export async function indianKanoonConnectorStatus(
             ownToken || (connection.enabled && !!tokenSource),
         ownToken,
         tokenSource,
-        // Retired wire field: the web UI still reads it until it drops it.
-        bulkData: false,
     };
 }
 

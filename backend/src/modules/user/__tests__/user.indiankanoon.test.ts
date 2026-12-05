@@ -44,7 +44,6 @@ describe("Indian Kanoon connector status", () => {
             installed: true,
             ownToken: true,
             tokenSource: "user",
-            bulkData: false,
         });
         expect(store.loadIndianKanoonConnection).toHaveBeenCalledWith(personal, db);
         expect(store.getEffectiveApiKeyStatus).not.toHaveBeenCalled();

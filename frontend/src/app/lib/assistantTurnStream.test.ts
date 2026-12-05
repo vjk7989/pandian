@@ -641,6 +641,7 @@ describe("error frames", () => {
     ["a search in a case", { type: "indiankanoon_find_in_case_start", cluster_id: 1, query: "damages" }, "indiankanoon_find_in_case"],
     ["a case read", { type: "indiankanoon_read_case_start", cluster_id: 1 }, "indiankanoon_read_case"],
     ["a citation check", { type: "indiankanoon_verify_citations_start", citation_count: 3 }, "indiankanoon_verify_citations"],
+    ["a passage comparison", { type: "indiankanoon_compare_passage_start" }, "indiankanoon_compare_passage"],
     ["a document read", { type: "doc_read_start", filename: "brief.docx" }, "doc_read"],
     ["a document find", { type: "doc_find_start", filename: "brief.docx", query: "term" }, "doc_find"],
     ["a document search", { type: "doc_search_start", search_id: "s1", scope: "project", query: "term", offset: 0 }, "doc_search"],
@@ -1011,13 +1012,13 @@ describe("Indian Kanoon frames", () => {
         type: "indiankanoon_get_cases",
         cluster_ids: [1, 2],
         case_count: 2,
-        opinion_count: 5,
         cases: [
           {
             cluster_id: 5,
             case_name: "A v. B",
             citation: "1 U.S. 1",
             dateFiled: "2020-01-01",
+            court: null,
             url: "https://cl/5",
           },
         ],
@@ -1039,7 +1040,6 @@ describe("Indian Kanoon frames", () => {
         type: "indiankanoon_get_cases",
         cluster_ids: [],
         case_count: 0,
-        opinion_count: 0,
         cases: undefined,
         error: undefined,
         isStreaming: false,
@@ -1242,7 +1242,6 @@ describe("Indian Kanoon frames", () => {
         cluster_id: 9,
         case_name: "A v. B",
         citation: "1 U.S. 1",
-        opinion_count: 3,
         error: "truncated",
         isStreaming: false,
       },
@@ -1251,10 +1250,83 @@ describe("Indian Kanoon frames", () => {
         cluster_id: null,
         case_name: null,
         citation: null,
-        opinion_count: 0,
         error: undefined,
         isStreaming: false,
       },
+      thinking,
+    ]);
+  });
+
+  it("keeps well formed search results, citation outcomes, repealed sections and the web source", async () => {
+    const events = await eventsOf([
+      { type: "indiankanoon_search_case_law_start", query: "privacy" },
+      {
+        type: "indiankanoon_search_case_law",
+        query: "privacy",
+        result_count: 2,
+        source: "web_search",
+        results: [
+          { cluster_id: 1, case_name: "A v B", court: "Supreme Court of India", date: "24/08/2017", citation_count: 3, url: "https://indiankanoon.org/doc/1/" },
+          { cluster_id: "2", url: "x" },
+          null,
+        ],
+      },
+      { type: "indiankanoon_verify_citations_start", citation_count: 2 },
+      {
+        type: "indiankanoon_verify_citations",
+        citation_count: 2,
+        match_count: 1,
+        document_name: "brief.docx",
+        results: [
+          { citation: "(2017) 10 SCC 1", status: "ok", case_name: "A v B", url: "https://indiankanoon.org/doc/1/" },
+          { citation: "x", status: "made_up" },
+        ],
+        repealed_sections: [
+          { text: "Section 302 IPC", act: "IPC", section: "302", new_act: "BNS", new_section: "103(1)" },
+          { text: 1 },
+        ],
+      },
+    ]);
+    const search = (events ?? []).find((e) => e.type === "indiankanoon_search_case_law");
+    expect(search).toMatchObject({
+      source: "web_search",
+      results: [{ cluster_id: 1, court: "Supreme Court of India", date: "24/08/2017", citation_count: 3 }],
+    });
+    expect(search && "results" in search ? search.results : []).toHaveLength(1);
+    const verify = (events ?? []).find((e) => e.type === "indiankanoon_verify_citations");
+    expect(verify).toMatchObject({
+      document_name: "brief.docx",
+      results: [{ citation: "(2017) 10 SCC 1", status: "ok", case_name: "A v B" }],
+      repealed_sections: [{ act: "IPC", section: "302", new_act: "BNS", new_section: "103(1)" }],
+    });
+    expect(verify && "results" in verify ? verify.results : []).toHaveLength(1);
+    expect(verify && "repealed_sections" in verify ? verify.repealed_sections : []).toHaveLength(1);
+  });
+
+  it("resolves a passage comparison with its judgment excerpt, or its failure", async () => {
+    expect(
+      await eventsOf([
+        { type: "indiankanoon_compare_passage_start" },
+        {
+          type: "indiankanoon_compare_passage",
+          found: "close",
+          case_name: "A v B",
+          court: "Supreme Court of India",
+          date: "24/08/2017",
+          excerpt: "privacy is a fundamental right",
+        },
+      ]),
+    ).toMatchObject([
+      { type: "indiankanoon_compare_passage", found: "close", excerpt: "privacy is a fundamental right", isStreaming: false },
+      thinking,
+    ]);
+    expect(
+      await eventsOf([
+        { type: "indiankanoon_compare_passage_start" },
+        { type: "indiankanoon_compare_passage", found: "bogus", error: "Indian Kanoon is unavailable right now. Try again later." },
+      ]),
+    ).toMatchObject([
+      { type: "indiankanoon_compare_passage", error: "Indian Kanoon is unavailable right now. Try again later.", isStreaming: false },
       thinking,
     ]);
   });

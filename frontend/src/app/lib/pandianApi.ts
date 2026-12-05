@@ -836,7 +836,6 @@ export interface UserProfile extends RouterProfileLists {
      * The deployment answers Indian Kanoon lookups from its bulk index, so
      * the connector is installed for everyone without a token.
      */
-    indianKanoonBulkData?: boolean;
     quickActionsVisible: boolean;
     /** Whether responses and subagents show the model, effort and tokens they used. */
     responseDetailsVisible?: boolean;

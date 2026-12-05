@@ -55,45 +55,6 @@ export function caseClusterId(documentId: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function opinionTypeLabel(value: string | null): string {
-  if (!value) return "Opinion";
-  const type = value.replace(/^\d+/, "").replace(/_/g, " ").trim();
-  const compact = type.toLowerCase().replace(/\s+/g, "");
-  if (compact === "lead") return "Lead Opinion";
-  if (
-    compact === "concurrentinpart" ||
-    compact === "concurrenceinpart" ||
-    compact === "concurinpart"
-  ) {
-    return "Concurrence in part";
-  }
-  if (compact === "combined") return "Combined Opinion";
-  return type.replace(/\b\w/g, (character) => character.toUpperCase());
-}
-
-function opinionRank(value: string | null): number {
-  const type = value?.replace(/^\d+/, "").toLowerCase() ?? "";
-  if (
-    type.includes("lead") ||
-    type.includes("majority") ||
-    type.includes("unanimous") ||
-    type.includes("plurality")
-  ) {
-    return 0;
-  }
-  if (type.includes("concurr")) return 1;
-  if (type.includes("dissent")) return 2;
-  if (type.includes("combined")) return 4;
-  return 3;
-}
-
-function opinionTitle(opinion: UnknownRecord, index: number): string {
-  const type = stringValue(opinion.type);
-  const author = stringValue(opinion.author);
-  const base = type ? opinionTypeLabel(type) : `Opinion ${index + 1}`;
-  return author ? `${base} by ${author}` : base;
-}
-
 export function caseSubdocumentId(
   clusterId: number,
   opinionId: number | null,
@@ -102,12 +63,19 @@ export function caseSubdocumentId(
   return `${caseDocumentId(clusterId)}:opinion:${opinionId ?? index}`;
 }
 
+/** An Indian Kanoon document is one judgment; more than one is numbered. */
+function judgmentTitle(index: number): string {
+  return index === 0 ? "Judgment" : `Judgment ${index + 1}`;
+}
+
 export function normalizeCaseDocument(args: {
   clusterId: number;
   caseName?: string | null;
   citation?: string | null;
   citations?: string[];
   dateFiled?: string | null;
+  /** The court, as Indian Kanoon names it (docsource). */
+  court?: string | null;
   url?: string | null;
   pdfUrl?: string | null;
   /** The cited passage, and the opinion it is from when known. */
@@ -125,6 +93,8 @@ export function normalizeCaseDocument(args: {
   const title = [caseName, citation].filter(Boolean).join(", ") || "Case";
   const documentId = caseDocumentId(args.clusterId);
   const metadata: SourceDocumentMetadata[] = [];
+  const court = stringValue(args.court);
+  if (court) metadata.push({ label: "Court", value: court });
   const dateFiled = stringValue(args.dateFiled);
   if (dateFiled)
     metadata.push({ label: "Date", value: dateFiled, format: "date" });
@@ -144,13 +114,7 @@ export function normalizeCaseDocument(args: {
     .filter(
       (entry): entry is { value: UnknownRecord; index: number } =>
         !!entry.value,
-    )
-    .sort((left, right) => {
-      const rank =
-        opinionRank(stringValue(left.value.type)) -
-        opinionRank(stringValue(right.value.type));
-      return rank || left.index - right.index;
-    });
+    );
   const subdocuments: SourceSubdocument[] = orderedOpinions.map(
     ({ value, index }) => {
       const opinionId =
@@ -159,7 +123,7 @@ export function normalizeCaseDocument(args: {
         numberValue(value.id);
       return {
         document_id: caseSubdocumentId(args.clusterId, opinionId, index),
-        title: opinionTitle(value, index),
+        title: judgmentTitle(index),
         type: "html",
         html: stringValue(value.html),
         text: stringValue(value.text),

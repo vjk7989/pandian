@@ -12,39 +12,30 @@ describe("normalized source documents", () => {
     expect(caseClusterId("document:123")).toBeNull();
   });
 
-  it("normalizes case metadata, actions, opinions, and the quote target", () => {
+  it("normalizes case metadata, actions, the judgment, and the quote target", () => {
     const document = normalizeCaseDocument({
       clusterId: 123,
       caseName: "Example v Example",
-      citation: "123 U.S. 456",
+      citation: "(2017) 10 SCC 1",
       dateFiled: "2024-01-02",
+      court: "Supreme Court of India",
       url: "https://example.com/source",
       pdfUrl: "https://example.com/source.pdf",
-      opinions: [
-        {
-          opinionId: 2,
-          type: "dissent",
-          author: "Judge D",
-          html: "<p>Dissent</p>",
-        },
-        {
-          opinionId: 1,
-          type: "lead",
-          author: "Judge L",
-          html: "<p>Lead</p>",
-        },
-      ],
-      quote: "Quoted dissent",
+      opinions: [{ opinionId: 2, text: "Judgment text" }],
+      quote: "Quoted passage",
       opinionId: 2,
     });
 
     expect(document).toMatchObject({
       document_id: "case:123",
-      title: "Example v Example, 123 U.S. 456",
+      title: "Example v Example, (2017) 10 SCC 1",
       type: "case",
-      metadata: [{ label: "Date", value: "2024-01-02", format: "date" }],
+      metadata: [
+        { label: "Court", value: "Supreme Court of India" },
+        { label: "Date", value: "2024-01-02", format: "date" },
+      ],
       quote: {
-        quote: "Quoted dissent",
+        quote: "Quoted passage",
         target: { subdocument_id: "case:123:opinion:2" },
       },
     });
@@ -58,9 +49,6 @@ describe("normalized source documents", () => {
         url: "https://example.com/source",
       },
     ]);
-    expect(document.subdocuments?.map((item) => item.title)).toEqual([
-      "Lead Opinion by Judge L",
-      "Dissent by Judge D",
-    ]);
+    expect(document.subdocuments?.map((item) => item.title)).toEqual(["Judgment"]);
   });
 });

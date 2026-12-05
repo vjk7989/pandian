@@ -786,6 +786,8 @@ export type IndianKanoonBlockItem = {
     query?: string;
     totalMatches?: number;
     hasError?: boolean;
+    /** Plain-text detail under the item: court and date, a status, an excerpt. */
+    lines?: string[];
 };
 
 export function IndianKanoonBlock({
@@ -860,7 +862,7 @@ export function IndianKanoonBlock({
                                         <a
                                             href={item.url}
                                             target="_blank"
-                                            rel="noreferrer"
+                                            rel="noopener noreferrer"
                                             className="hover:text-gray-700 hover:underline underline-offset-2"
                                         >
                                             {searchText ?? primary}
@@ -871,6 +873,14 @@ export function IndianKanoonBlock({
                                         <span>{primary}</span>
                                     )}
                                 </div>
+                                {item.lines?.map((line, lineIdx) => (
+                                    <div
+                                        key={lineIdx}
+                                        className="text-xs text-gray-400 [overflow-wrap:anywhere]"
+                                    >
+                                        {line}
+                                    </div>
+                                ))}
                             </li>
                         );
                     })}

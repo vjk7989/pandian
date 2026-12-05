@@ -166,6 +166,7 @@ export function caseCitationEventFromRecord(
         url: record.url,
         pdfUrl: record.pdfUrl,
         dateFiled: record.dateFiled,
+        court: record.court,
       }),
     ),
   };

@@ -28,12 +28,17 @@ export function preprocessCitations<T extends { ref: number }>(
 // Markdown renderer (shared config)
 // ---------------------------------------------------------------------------
 
+/** Case links are emitted as `ik-case-<id>`; `us-case-<id>` is read from older saved chats. */
+export const INTERNAL_CASE_HREF_PATTERN = /^(?:ik|us)-case-(\d+)$/;
+
 export function internalCaseHref(
     value: string | number | null | undefined,
 ): string | null {
-    if (typeof value === "number") return `us-case-${value}`;
+    if (typeof value === "number") {
+        return Number.isSafeInteger(value) && value > 0 ? `ik-case-${value}` : null;
+    }
     if (!value) return null;
-    const match = value.match(/^us-case-(\d+)$/);
-    return match ? `us-case-${match[1]}` : null;
+    const match = value.match(INTERNAL_CASE_HREF_PATTERN);
+    return match ? `ik-case-${match[1]}` : null;
 }
 

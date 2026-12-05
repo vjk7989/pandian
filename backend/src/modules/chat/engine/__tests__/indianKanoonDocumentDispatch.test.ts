@@ -101,7 +101,7 @@ describe("verify_document_citations through the dispatcher", () => {
         );
         expect(content.citations[0].match).toMatchObject({
             case_id: 1,
-            markdown: "[Puttaswamy, (2017) 10 SCC 1](us-case-1)",
+            markdown: "[Puttaswamy, (2017) 10 SCC 1](ik-case-1)",
         });
         expect(content.repealed_sections[0]).toMatchObject({ act: "IPC", section: "302" });
         expect(written.filter((w) => w.includes('"type":"case_citation"'))).toHaveLength(1);

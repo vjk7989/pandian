@@ -1485,10 +1485,10 @@ function WorkspaceConnectors({
                   );
                   return;
                 }
-                // With the organization's token or the bulk index there is
-                // nothing to enter: adding it switches it back on.
+                // With the organization's token there is nothing to enter:
+                // adding it switches it back on.
                 const status = indianKanoon.status;
-                if (status && (status.tokenSource !== null || status.bulkData)) {
+                if (status && status.tokenSource !== null) {
                   void runNativeUpdate("connector:indiankanoon", () =>
                     indianKanoon.setEnabled(true),
                   );

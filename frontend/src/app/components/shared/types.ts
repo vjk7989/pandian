@@ -340,14 +340,14 @@ export type AssistantEvent =
     > & { result_count?: number; error?: string; isStreaming?: boolean } & Interruptible)
   | (Omit<
       WireActivity<"indiankanoon_get_cases">,
-      "case_count" | "opinion_count" | "cases" | "error" | "isStreaming"
+      "case_count" | "cases" | "error" | "isStreaming"
     > & {
       case_count?: number;
-      opinion_count?: number;
       cases?: {
         cluster_id: number;
         case_name: string | null;
         citation: string | null;
+        court?: string | null;
         dateFiled?: string | null;
         url?: string | null;
       }[];
@@ -379,11 +379,10 @@ export type AssistantEvent =
     } & Interruptible)
   | (Omit<
       WireActivity<"indiankanoon_read_case">,
-      "case_name" | "citation" | "opinion_count" | "error" | "isStreaming"
+      "case_name" | "citation" | "error" | "isStreaming"
     > & {
       case_name?: string | null;
       citation?: string | null;
-      opinion_count?: number;
       error?: string;
       isStreaming?: boolean;
     } & Interruptible)
@@ -394,6 +393,9 @@ export type AssistantEvent =
       citation_count?: number;
       match_count?: number;
       error?: string;
+      isStreaming?: boolean;
+    } & Interruptible)
+  | (WireActivity<"indiankanoon_compare_passage"> & {
       isStreaming?: boolean;
     } & Interruptible)
   | (Omit<

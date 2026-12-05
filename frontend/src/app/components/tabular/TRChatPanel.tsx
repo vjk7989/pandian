@@ -1659,10 +1659,6 @@ export function TRChatPanel({
                                         typeof data.case_count === "number"
                                             ? (data.case_count as number)
                                             : 0,
-                                    opinion_count:
-                                        typeof data.opinion_count === "number"
-                                            ? (data.opinion_count as number)
-                                            : 0,
                                     cases: parseIndianKanoonEventCases(
                                         data.cases,
                                     ),
@@ -1782,10 +1778,6 @@ export function TRChatPanel({
                                         typeof data.citation === "string"
                                             ? (data.citation as string)
                                             : null,
-                                    opinion_count:
-                                        typeof data.opinion_count === "number"
-                                            ? (data.opinion_count as number)
-                                            : 0,
                                     error:
                                         typeof data.error === "string"
                                             ? (data.error as string)

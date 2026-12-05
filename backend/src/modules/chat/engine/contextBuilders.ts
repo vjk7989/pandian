@@ -1027,6 +1027,7 @@ const COMPLETES_TEXTLESS_TURN = {
   indiankanoon_find_in_case: false,
   indiankanoon_read_case: false,
   indiankanoon_verify_citations: false,
+  indiankanoon_compare_passage: false,
   mcp_tool_call: false,
   web_search: false,
   web_read: false,

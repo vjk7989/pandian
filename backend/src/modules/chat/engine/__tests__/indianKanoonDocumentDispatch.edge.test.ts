@@ -256,7 +256,7 @@ describe("verify_document_citations: output hygiene", () => {
         const { content } = await run([{ name: VERIFY_DOC, args: { document_id: "doc-0" } }], {
             docStore,
         });
-        expect(content.citations[0].match.markdown).toBe("[Case 1, (2017) 10 SCC 1](us-case-1)");
+        expect(content.citations[0].match.markdown).toBe("[Case 1, (2017) 10 SCC 1](ik-case-1)");
         expect(content.citations[1].match).toBeUndefined();
     });
 });

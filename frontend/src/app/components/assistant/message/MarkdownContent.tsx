@@ -16,7 +16,7 @@ import {
     citationVerificationAriaLabel,
     citationVerificationPillClassName,
 } from "./citationVerification";
-import { internalCaseHref } from "./citationUtils";
+import { INTERNAL_CASE_HREF_PATTERN, internalCaseHref } from "./citationUtils";
 
 function isSameOrigin(url: string): boolean {
     if (typeof window === "undefined") return false;
@@ -73,7 +73,9 @@ function MarkdownContentImpl({
                 ]}
                 rehypePlugins={[rehypeKatex]}
                 urlTransform={(url) =>
-                    /^us-case-\d+$/.test(url) ? url : defaultUrlTransform(url)
+                    INTERNAL_CASE_HREF_PATTERN.test(url)
+                        ? url
+                        : defaultUrlTransform(url)
                 }
                 components={{
                     pre: (props) => (
@@ -286,6 +288,11 @@ function MarkdownContentImpl({
                                         {children}
                                     </span>
                                 );
+                            }
+                            // Something shaped like a case link but not one is text,
+                            // never a link the browser could follow.
+                            if (/^\s*(?:ik|us)-case/i.test(href ?? "")) {
+                                return <span>{children}</span>;
                             }
                             return (
                                 <a

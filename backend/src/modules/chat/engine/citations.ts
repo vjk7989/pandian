@@ -149,6 +149,7 @@ type CasesByClusterId = Map<number, {
   url: string | null;
   pdfUrl: string | null;
   dateFiled: string | null;
+  court?: string | null;
 }>;
 
 /**
@@ -220,6 +221,7 @@ export function createCitation(
         url: caseRecord?.url,
         pdfUrl: caseRecord?.pdfUrl,
         dateFiled: caseRecord?.dateFiled,
+        court: caseRecord?.court,
         quote: citation.quote,
         opinionId: citation.opinion_id,
       }),

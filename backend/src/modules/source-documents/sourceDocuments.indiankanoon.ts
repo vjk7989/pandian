@@ -61,6 +61,7 @@ async function fetchCase(args: SourceProviderFetchArgs): Promise<SourceDocumentR
           : undefined,
         dateFiled:
           typeof value.dateFiled === "string" ? value.dateFiled : undefined,
+        court: typeof value.court === "string" ? value.court : undefined,
         url: typeof value.url === "string" ? value.url : undefined,
         pdfUrl: typeof value.pdfUrl === "string" ? value.pdfUrl : undefined,
         opinions: Array.isArray(value.opinions) ? value.opinions : [],
