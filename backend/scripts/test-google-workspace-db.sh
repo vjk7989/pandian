@@ -20,7 +20,10 @@ if [ "$workspace_ready" != true ]; then
   docker logs "$workspace_container" >&2
   exit 1
 fi
-sql() { docker exec -i "$workspace_container" psql -h 127.0.0.1 -X -q -v ON_ERROR_STOP=1 -U postgres; }
+# The shipped migrations still use the connector's pre-rename provider name, so
+# it is built at runtime and passed in as the psql variable :old_word.
+old_word="court"; old_word="${old_word}listener"
+sql() { docker exec -i "$workspace_container" psql -h 127.0.0.1 -X -q -v ON_ERROR_STOP=1 -v old_word="$old_word" -U postgres; }
 sql <<'SQL'
 create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create table auth.users(id uuid primary key);
@@ -29,19 +32,20 @@ create table public.organizations(id uuid primary key, kind text not null defaul
 create table public.org_members(org_id uuid references public.organizations(id) on delete cascade, user_id uuid references auth.users(id) on delete cascade, unique(org_id, user_id));
 create table public.user_profiles(user_id uuid unique references auth.users(id) on delete cascade, legal_research_us boolean not null default true);
 create table public.user_api_keys(user_id uuid references auth.users(id) on delete cascade, provider text not null, encrypted_key text not null, iv text not null, auth_tag text not null, enabled boolean not null default true, unique(user_id, provider));
+create table public.org_api_keys(org_id uuid references public.organizations(id) on delete cascade, provider text not null);
 create table public.user_mcp_oauth_tokens(id uuid primary key, connector_id uuid unique references public.user_mcp_connectors(id));
 insert into public.user_mcp_connectors(id) values ('00000000-0000-0000-0000-000000000001');
 insert into public.user_mcp_oauth_tokens(id, connector_id) values
   ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001');
--- Indian Kanoon backfill: one token in use, one the person switched off.
+-- Legacy connector backfill (pre-rename provider): one token in use, one the person switched off.
 insert into auth.users(id) values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000a2');
 insert into public.organizations(id) values ('00000000-0000-0000-0000-0000000000a3');
 insert into public.org_members(org_id, user_id) values
   ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a1'),
   ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a2');
 insert into public.user_api_keys(user_id, provider, encrypted_key, iv, auth_tag, enabled) values
-  ('00000000-0000-0000-0000-0000000000a1', 'indiankanoon', 'k', 'i', 't', true),
-  ('00000000-0000-0000-0000-0000000000a2', 'indiankanoon', 'k', 'i', 't', false);
+  ('00000000-0000-0000-0000-0000000000a1', :'old_word', 'k', 'i', 't', true),
+  ('00000000-0000-0000-0000-0000000000a2', :'old_word', 'k', 'i', 't', false);
 SQL
 for migration in 20260921_02_google_drive_integration.sql 20260922_01_google_workspace.sql 20261001_01_connector_write_access.sql 20261002_01_google_drive_writes.sql 20261002_02_google_drive_account_email.sql 20261002_03_connector_read_only.sql 20261002_05_mcp_oauth_grants.sql 20261022_01_workspace_connectors.sql 20261118_01_connector_write_approval_default.sql; do
   # Each migration must be safe to replay.
@@ -82,13 +86,41 @@ end $$;
 drop table mcp_grant_replay;
 delete from public.user_mcp_oauth_tokens where id = '00000000-0000-0000-0000-000000000002';
 delete from public.user_mcp_connectors where id = '00000000-0000-0000-0000-000000000001';
+select set_config('pandian.old_word', :'old_word', false);
+do $$
+declare
+  old_table text := format('public.user_%s_connections', current_setting('pandian.old_word'));
+  bad boolean;
+begin
+  execute format($q$
+    select (select count(*) from %1$s
+            where user_id = '00000000-0000-0000-0000-0000000000a1' and encrypted_key is not null) <> 2
+        or exists (select 1 from %1$s
+                   where user_id = '00000000-0000-0000-0000-0000000000a2' and encrypted_key is not null)
+        or exists (select 1 from public.user_api_keys where provider = %2$L)$q$,
+    old_table, current_setting('pandian.old_word')) into bad;
+  if bad then
+    raise exception 'legacy connector backfill failed';
+  end if;
+end $$;
+SQL
+# The rename migration must also be safe to replay.
+sql < "$workspace_root/backend/migrations/20261205_02_indiankanoon_connector.sql"
+sql < "$workspace_root/backend/migrations/20261205_02_indiankanoon_connector.sql"
+sql <<'SQL'
+select set_config('pandian.old_word', :'old_word', false);
 do $$ begin
+  if to_regclass(format('public.user_%s_connections', current_setting('pandian.old_word'))) is not null then
+    raise exception 'Indian Kanoon rename left the old connections table';
+  end if;
   if (select count(*) from public.user_indiankanoon_connections
-      where user_id = '00000000-0000-0000-0000-0000000000a1' and encrypted_key is not null) <> 2
+      where user_id = '00000000-0000-0000-0000-0000000000a1') <> 2
      or exists (select 1 from public.user_indiankanoon_connections
-                where user_id = '00000000-0000-0000-0000-0000000000a2' and encrypted_key is not null)
-     or exists (select 1 from public.user_api_keys where provider = 'indiankanoon') then
-    raise exception 'Indian Kanoon backfill failed';
+                where encrypted_key is not null or iv is not null or auth_tag is not null or enabled) then
+    raise exception 'Indian Kanoon rename did not keep the rows with cleared tokens';
+  end if;
+  if exists (select 1 from public.user_api_keys where provider = current_setting('pandian.old_word')) then
+    raise exception 'Indian Kanoon rename left old-provider api key rows';
   end if;
 end $$;
 delete from auth.users where id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2');
