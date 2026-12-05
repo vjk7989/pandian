@@ -1054,7 +1054,6 @@ export function useWordAssistantChat({
           notifyError(failure, {
             ...failureCopy,
             dedupeKey: "assistant-turn",
-            page: "Assistant",
             operation: "word_chat.turn",
             onRetry: retryInput
               ? async () => {

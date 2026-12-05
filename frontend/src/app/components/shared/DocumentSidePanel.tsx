@@ -375,7 +375,6 @@ export function DocumentSidePanel({
                 action: "delete this version",
                 operation: "documents.edit",
                 onRetry: () => void handleDeleteVersion(versionIdToDelete),
-                supportNote: `Document: ${selectedFilename}`,
             });
         } finally {
             setDeletingVersionId(null);
@@ -445,7 +444,6 @@ export function DocumentSidePanel({
                 action: "delete this document",
                 operation: "documents.edit",
                 onRetry: requestDeleteDocument,
-                supportNote: `Document: ${selectedFilename}`,
             });
         } finally {
             setDeletingDocument(false);

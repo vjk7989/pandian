@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import "./fonts/fonts.css";
 import "./globals.css";
 import { Providers } from "@/app/components/providers";
+import { siteUrl } from "@/app/lib/siteUrl";
 
 export const metadata: Metadata = {
-    metadataBase: new URL("https://app.pandian.example"),
+    // Relative image URLs below resolve against this.
+    metadataBase: siteUrl(),
     title: "Pandian - Legal AI Platform",
     description:
         "AI-powered legal document analysis and contract review platform.",
@@ -18,7 +20,7 @@ export const metadata: Metadata = {
     },
     openGraph: {
         type: "website",
-        url: "https://app.pandian.example",
+        url: "/",
         siteName: "Pandian",
         title: "Pandian - Legal AI Platform",
         description:

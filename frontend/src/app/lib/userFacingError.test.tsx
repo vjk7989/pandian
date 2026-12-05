@@ -24,7 +24,7 @@ import {
     notifyInfo,
     notifyPartialFailure,
     notifySuccess,
-    supportMailtoFor,
+    supportIssueUrlFor,
     userFacingApiError,
 } from "./userFacingError";
 
@@ -168,17 +168,17 @@ describe("notifyError", () => {
         expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
         const support = screen.getByRole("link", { name: "Contact support" });
         expect(support.getAttribute("href")).toMatch(
-            /^mailto:support@pandian\.example\?/,
+            /^https:\/\/github\.com\/vjk7989\/pandian\/issues\/new\?/,
         );
         expect(decodeURIComponent(support.getAttribute("href") ?? "")).toContain(
             "Request ID: req-9",
         );
     });
 
-    it("puts everything support needs in the email, on every route", () => {
+    it("puts what support needs to find the request in the issue, on every route", () => {
         // The in-app form at /support has no backend route to post to, so
-        // the email draft is the hand-off — and it has to carry enough to
-        // find the request in the logs without the user quoting a document.
+        // the issue draft is the hand-off — and it carries the request id and
+        // codes, without the page or anything about a document.
         for (const pathname of ["/documents/1", "/settings"]) {
             clearToasts();
             const original = window.location;
@@ -202,10 +202,7 @@ describe("notifyError", () => {
                             code: "internal_error",
                             requestId: "req-9",
                         }),
-                        {
-                            action: "save the document",
-                            supportNote: "While renaming Contract.docx",
-                        },
+                        { action: "save the document" },
                     );
                 });
                 const href = decodeURIComponent(
@@ -213,12 +210,13 @@ describe("notifyError", () => {
                         .getByRole("link", { name: "Contact support" })
                         .getAttribute("href") ?? "",
                 );
-                expect(href.startsWith("mailto:support@pandian.example?")).toBe(true);
+                expect(href.startsWith("https://github.com/vjk7989/pandian/issues/new?")).toBe(true);
                 expect(href).toContain("Request ID: req-9");
                 expect(href).toContain("Error code: internal_error");
                 expect(href).toContain("HTTP status: 500");
-                expect(href).toContain(`Page: https://app.test${pathname}`);
-                expect(href).toContain("Details: While renaming Contract.docx");
+                // A public tracker: no page URL, no note, no message.
+                expect(href).not.toContain("app.test");
+                expect(href).not.toMatch(/Page:|Details:|Browser:/);
                 // Support is a link, never an in-app action.
                 expect(
                     screen.queryByRole("button", { name: "Contact support" }),
@@ -316,7 +314,7 @@ describe("notifyError options", () => {
             });
             notifyError(
                 new PandianApiError({ status: 400, message: "Bad input." }),
-                { support: true, supportNote: "While renaming Contract.docx" },
+                { support: true },
             );
         });
         expect(
@@ -324,8 +322,8 @@ describe("notifyError options", () => {
         ).toBeVisible();
         const links = screen.getAllByRole("link", { name: "Contact support" });
         expect(links).toHaveLength(1);
-        expect(decodeURIComponent(links[0].getAttribute("href") ?? "")).toContain(
-            "Details: While renaming Contract.docx",
+        expect(links[0].getAttribute("href")).toMatch(
+            /^https:\/\/github\.com\/vjk7989\/pandian\/issues\/new\?/,
         );
     });
 
@@ -338,12 +336,12 @@ describe("notifyError options", () => {
         expect(screen.getByRole("status")).toHaveTextContent("Export started");
     });
 
-    it("supportMailtoFor works without a window", () => {
+    it("supportIssueUrlFor works without a window", () => {
         const win = globalThis.window;
         // @ts-expect-error simulate a non-browser runtime
         delete globalThis.window;
         try {
-            const href = supportMailtoFor({
+            const href = supportIssueUrlFor({
                 kind: "server",
                 title: "T",
                 message: "M",
@@ -355,7 +353,7 @@ describe("notifyError options", () => {
                 cause: null,
             });
             expect(href).not.toContain("Page:");
-            expect(href).toContain("Client");
+            expect(decodeURIComponent(href)).toContain("Client: web");
         } finally {
             globalThis.window = win;
         }

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { isReported, reportError } from "@/app/lib/errorReporting";
 import {
     describeError,
-    supportMailtoFor,
+    supportIssueUrlFor,
     type Operation,
 } from "@/app/lib/userFacingError";
 
@@ -40,8 +40,5 @@ export function useCrashBoundary(
         console.error(`[${component}]`, error);
     }, [component, error, level, operation]);
 
-    return supportMailtoFor(
-        describeError(error, { action: "load this page" }),
-        `Error reference: ${error.digest ?? "unavailable"}`,
-    );
+    return supportIssueUrlFor(describeError(error, { action: "load this page" }));
 }

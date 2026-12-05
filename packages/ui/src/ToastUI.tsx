@@ -117,6 +117,9 @@ export function ToastActionsUI({ toast }: { toast: ToastRecord }): ReactElement 
             {toast.supportHref && (
                 <a
                     href={toast.supportHref}
+                    // A new tab, so the app state and any typed text are kept.
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className={noticeActionClassName(
                         noticeActionEmphasis(0, count),
                     )}

@@ -68,7 +68,8 @@ export function knownErrorCodeMessage(
 
 import {
     UserVisibleError,
-    buildSupportMailto,
+    buildSupportIssueUrl,
+    releaseName,
     describeError as describeSharedError,
     type DescribeErrorOptions,
     type UserFacingError,
@@ -92,15 +93,20 @@ export interface NotifyErrorOptions
     extends SharedNotifyErrorOptions,
         FaultIdentity {}
 
-/** The pre-filled support email for a described failure on this page. */
-export function supportMailtoFor(
-    error: UserFacingError,
-    note?: string,
-): string {
-    return buildSupportMailto(error, {
-        page: typeof window !== "undefined" ? window.location.href : undefined,
+/** This build's version, as the support issue reports it. */
+function appVersion(): string | undefined {
+    return releaseName(
+        undefined,
+        process.env.NEXT_PUBLIC_PANDIAN_VERSION,
+        process.env.NEXT_PUBLIC_GIT_SHA,
+    );
+}
+
+/** The pre-filled GitHub issue link for a described failure. */
+export function supportIssueUrlFor(error: UserFacingError): string {
+    return buildSupportIssueUrl(error, {
         product: "web",
-        note,
+        version: appVersion(),
     });
 }
 
@@ -250,7 +256,7 @@ export const notifyError = createErrorNotifier<NotifyErrorOptions>({
         return {
             actions: [],
             supportHref: wantsSupport
-                ? supportMailtoFor(described, options.supportNote)
+                ? supportIssueUrlFor(described)
                 : undefined,
         };
     },

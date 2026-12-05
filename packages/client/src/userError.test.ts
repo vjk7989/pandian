@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     GENERIC_FAILURE_MESSAGE,
-    SUPPORT_EMAIL,
+    SUPPORT_URL,
     UserVisibleError,
-    buildSupportMailto,
+    buildSupportIssueUrl,
     describeError,
     isNetworkError,
 } from "./userError";
@@ -244,70 +244,8 @@ describe("describeError", () => {
     });
 });
 
-describe("buildSupportMailto", () => {
-    beforeEach(() => {
-        vi.stubGlobal("navigator", { onLine: true, userAgent: "TestBrowser/1" });
-    });
-    afterEach(() => {
-        vi.unstubAllGlobals();
-    });
-
-    it("addresses support and carries the diagnostic fields", () => {
-        const href = buildSupportMailto(
-            {
-                title: "Couldn't save the document",
-                message: "Something went wrong on our side. Try again.",
-                kind: "server",
-                status: 500,
-                code: "internal_error",
-                requestId: "req-42",
-            },
-            {
-                page: "https://app.pandian.example/projects/1",
-                product: "web",
-                when: new Date("2026-09-17T10:00:00Z"),
-            },
-        );
-        expect(href.startsWith(`mailto:${SUPPORT_EMAIL}?`)).toBe(true);
-        const url = new URL(href);
-        const params = new URLSearchParams(url.search);
-        expect(params.get("subject")).toBe(
-            "Pandian support: Couldn't save the document",
-        );
-        const body = params.get("body") ?? "";
-        expect(body).toContain("Request ID: req-42");
-        expect(body).toContain("Error code: internal_error");
-        expect(body).toContain("HTTP status: 500");
-        expect(body).toContain("Page: https://app.pandian.example/projects/1");
-        expect(body).toContain("Client: web");
-        expect(body).toContain("Time: 2026-09-17T10:00:00.000Z");
-        expect(body).toContain("Browser: TestBrowser/1");
-        expect(href).not.toContain("+");
-    });
-
-    it("omits unknown fields instead of writing null", () => {
-        const href = buildSupportMailto({
-            title: "Connection problem",
-            message: "m",
-            kind: "network",
-            status: null,
-            code: null,
-            requestId: null,
-        });
-        const body = new URLSearchParams(new URL(href).search).get("body") ?? "";
-        expect(body).not.toMatch(/null|undefined/);
-        expect(body).not.toContain("Request ID");
-        expect(body).not.toContain("HTTP status");
-    });
-});
-
-describe("support URL privacy", () => {
-    it("omits query strings, fragments, and URL credentials", () => {
-        const href = buildSupportMailto(describeError(new Error("internal")), {
-            page: "https://user:password@app.example/auth/callback?code=secret#access_token=hidden",
-        });
-        const body = new URL(href).searchParams.get("body");
-        expect(body).toContain("Page: https://app.example/auth/callback");
-        expect(body).not.toMatch(/secret|hidden|password|user@/);
+describe("support link", () => {
+    it("is the project's issue tracker", () => {
+        expect(SUPPORT_URL).toBe("https://github.com/vjk7989/pandian/issues");
     });
 });

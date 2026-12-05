@@ -19,7 +19,7 @@ import { requestPasswordReset } from "@/app/lib/authApi";
 import {
   UserVisibleError,
   describeError,
-  supportMailtoFor,
+  supportIssueUrlFor,
   type UserFacingError,
 } from "@/app/lib/userFacingError";
 import { SettingsHeading } from "./SettingsHeading";
@@ -228,10 +228,7 @@ export function PasswordSettingsSection() {
               {passwordSetError.message}
               {passwordSetError.supportable && (
                 <a
-                  href={supportMailtoFor(
-                    passwordSetError,
-                    "Failed to set an account password.",
-                  )}
+                  href={supportIssueUrlFor(passwordSetError)}
                   className="ml-2 underline underline-offset-2"
                 >
                   Contact support

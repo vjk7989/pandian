@@ -101,7 +101,6 @@ export function WorkflowPicker({
         notifyError(reason, {
           action: "load your workflows",
           dedupeKey: "workflow-list",
-          page: "Workflows",
           operation: "workflows.run",
           onRetry: () => {
             setFetchLoading(true);

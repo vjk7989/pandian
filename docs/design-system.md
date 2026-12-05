@@ -478,7 +478,7 @@ goes in it and when.
      `notifyError(error, { action, onRetry, dedupeKey })`. `AppToasts` draws
      it as a `WarningPopup` with "Retry" (only when the failure is retryable
      and a closure is given) and "Contact support" (only for a failure the
-     user cannot fix: a pre-filled email to `SUPPORT_EMAIL` carrying the
+     user cannot fix: a pre-filled new-issue link to `SUPPORT_URL` carrying the
      request id, code, page and time). A component may call it for a failure
      on its own screen when it needs those actions; render a `WarningPopup`
      directly only for a warning with its own content or action.

@@ -34,7 +34,7 @@ import {
 } from "@/app/components/popups/MfaVerificationPopup";
 import {
   describeError,
-  supportMailtoFor,
+  supportIssueUrlFor,
   type UserFacingError,
 } from "@/app/lib/userFacingError";
 import { authMessages } from "@/app/lib/authMessages";
@@ -551,10 +551,7 @@ export default function SecurityPage() {
               {status}
               {statusError?.supportable && (
                 <a
-                  href={supportMailtoFor(
-                    statusError,
-                    "Failed to change a security setting.",
-                  )}
+                  href={supportIssueUrlFor(statusError)}
                   className="ml-2 underline underline-offset-2"
                 >
                   Contact support

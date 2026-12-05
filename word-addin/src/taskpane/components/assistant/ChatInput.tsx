@@ -249,7 +249,6 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           notifyError(reason, {
             action: "load your workflows",
             dedupeKey: "slash-workflows",
-            page: "Assistant",
             operation: "word_chat.turn",
             onRetry: () => {
               setSlashWorkflows(null);
@@ -287,7 +286,6 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
             notifyError(error, {
               action: "load your models",
               dedupeKey: "model-preflight",
-              page: "Assistant",
               operation: "word_chat.turn",
               onRetry: () => {
                 setKeyStatusLoading(true);

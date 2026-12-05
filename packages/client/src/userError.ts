@@ -12,7 +12,8 @@
  * framework-free and must not import from an application (`frontend/src/app/` or `word-addin/src/`).
  */
 
-export const SUPPORT_EMAIL = "support@pandian.example";
+/** Where "Contact support" goes: the project's issue tracker. */
+export const SUPPORT_URL = "https://github.com/vjk7989/pandian/issues";
 
 export type UserErrorKind =
     | "offline"
@@ -390,86 +391,78 @@ export function describeError(
     };
 }
 
-/** Only a route belongs in diagnostics; URLs may carry auth tokens or user input. */
-export function supportPageContext(page: string): string {
-    try {
-        const url = new URL(page);
-        return `${url.origin}${url.pathname}`;
-    } catch {
-        return page.split(/[?#]/, 1)[0] ?? "";
-    }
-}
-
-export interface SupportMailtoContext {
-    /** Where it happened: a page URL or a screen name. */
-    page?: string;
+/** What a support link may carry about where and when it happened. */
+export interface SupportIssueContext {
     when?: Date;
     /** Which client the user is in. */
     product?: string;
-    /** Free text the caller wants included, e.g. the action attempted. */
-    note?: string;
+    /** The app version and build, e.g. "2.1.0+abc1234". */
+    version?: string;
 }
 
+/** First line of every pre-filled issue: the tracker is public. */
+export const SUPPORT_PUBLIC_NOTICE =
+    "This issue is public. Don't include client names, case details or other confidential information.";
+
 /**
- * The lines support uses to find a failure in the logs: request id, code,
- * status, category, page (query and hash stripped), client, time and user
- * agent. Shared by the support email and the add-in's clipboard block so the
- * two can never disagree on what is sent. Contains no credentials, no URL
- * query, and nothing the user typed.
+ * The technical lines support uses to find a failure in the logs: request id,
+ * code, status, category, version, client and time. Shared by the support
+ * issue and the add-in's clipboard block, which both end up on a PUBLIC
+ * tracker, so they carry nothing but these: no message or detail text, no page
+ * or URL, no user agent and nothing the user typed.
  */
 export function supportDetailLines(
     error: Pick<UserFacingError, "kind" | "status" | "code" | "requestId">,
-    context: SupportMailtoContext & { userAgent?: string } = {},
+    context: SupportIssueContext = {},
 ): string[] {
     const when = context.when ?? new Date();
-    const userAgent =
-        context.userAgent ??
-        (typeof navigator !== "undefined" ? navigator.userAgent : undefined);
     const lines: string[] = [];
     if (error.requestId) lines.push(`Request ID: ${error.requestId}`);
     if (error.code) lines.push(`Error code: ${error.code}`);
     if (error.status !== null) lines.push(`HTTP status: ${error.status}`);
     lines.push(`Category: ${error.kind}`);
-    if (context.page) lines.push(`Page: ${supportPageContext(context.page)}`);
+    if (context.version) lines.push(`Version: ${context.version}`);
     if (context.product) lines.push(`Client: ${context.product}`);
     lines.push(`Time: ${when.toISOString()}`);
-    if (userAgent) lines.push(`Browser: ${userAgent}`);
     return lines;
 }
 
-/**
- * Build a `mailto:` link to support that carries everything needed to
- * find the failure in the logs. Fields are omitted when unknown so the
- * draft never contains "null".
- */
-export function buildSupportMailto(
-    error: Pick<
-        UserFacingError,
-        "title" | "message" | "kind" | "status" | "code" | "requestId"
-    >,
-    context: SupportMailtoContext = {},
-): string {
-    const when = context.when ?? new Date();
-    const lines: string[] = [
-        "Hi Pandian team,",
-        "",
-        "I ran into a problem and need help.",
-        "",
-        `What happened: ${error.title}`,
-        `Message shown: ${error.message}`,
-    ];
-    if (context.note) lines.push(`Details: ${context.note}`);
-    lines.push("");
-    lines.push("--- Details for support (please keep) ---");
-    lines.push(...supportDetailLines(error, { ...context, when }));
-    lines.push("", "Thanks,");
+/** The whole link, kept short enough for GitHub's new-issue URL. */
+const MAX_SUPPORT_URL_CHARS = 4000;
 
-    const subject = `Pandian support: ${error.title}`;
-    const params = new URLSearchParams({
-        subject,
-        body: lines.join("\n"),
-    });
-    // URLSearchParams encodes spaces as "+", which mail clients render
-    // literally. Percent-encode them so the draft reads as typed.
-    return `mailto:${SUPPORT_EMAIL}?${params.toString().replace(/\+/g, "%20")}`;
+/**
+ * Build the link that opens a new issue on the support tracker. The title is a
+ * fixed prefix plus the error kind and code; the body is the public notice and
+ * the technical lines. Fields are omitted when unknown so the draft never
+ * contains "null".
+ */
+export function buildSupportIssueUrl(
+    error: Pick<UserFacingError, "kind" | "status" | "code" | "requestId">,
+    context: SupportIssueContext = {},
+): string {
+    // The code can be anything the server sent; keep the title short.
+    const title = Array.from(
+        `Pandian support: ${error.kind}${error.code ? ` (${error.code})` : ""}`,
+    )
+        .slice(0, 120)
+        .join("");
+    const lines = [
+        SUPPORT_PUBLIC_NOTICE,
+        "",
+        "--- Technical details ---",
+        ...supportDetailLines(error, context),
+    ];
+    const link = (body: string) => {
+        const params = new URLSearchParams({ title, body });
+        // URLSearchParams encodes spaces as "+"; percent-encode them so the
+        // draft reads as typed.
+        return `${SUPPORT_URL}/new?${params.toString().replace(/\+/g, "%20")}`;
+    };
+    let body = lines.join("\n");
+    // Every line is short and fixed in shape; this is a backstop. Shorten by
+    // whole code points so a surrogate pair is never cut in half.
+    while (link(body).length > MAX_SUPPORT_URL_CHARS && body.length > 0) {
+        body = Array.from(body).slice(0, Math.floor(Array.from(body).length * 0.9)).join("");
+    }
+    return link(body);
 }
