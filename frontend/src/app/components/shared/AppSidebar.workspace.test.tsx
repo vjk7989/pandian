@@ -47,7 +47,6 @@ vi.mock("@/app/lib/pandianApi", () => ({
 vi.mock("@/app/contexts/AuthContext", () => ({
   useAuth: () => ({
     user: { id: "workspace-user", email: "alice@example.com" },
-    signOut: vi.fn(),
   }),
 }));
 
@@ -300,7 +299,8 @@ describe("AppSidebar workspace switcher", () => {
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
     await openAccountMenu(user);
-    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: "Sign out" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument();
     expect(screen.queryByText("Workspace")).not.toBeInTheDocument();
   });

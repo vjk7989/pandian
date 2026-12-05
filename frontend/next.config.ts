@@ -36,6 +36,7 @@ const REMOVED_AUTH_PATHS = [
     "/reset-password",
     "/verify-mfa",
     "/auth/callback",
+    "/settings/security",
 ];
 
 const nextConfig: NextConfig = {

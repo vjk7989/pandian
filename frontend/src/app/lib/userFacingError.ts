@@ -242,7 +242,7 @@ export function describeError(
  *
  * The shared notifier (`createErrorNotifier` in `@pandian/client`) owns the toast, the
  * Retry and the cancellation rule; the web app adds its upstream copy, its
- * Sentry reporting, "Sign in", and a `mailto:` support link.
+ * Sentry reporting, and a `mailto:` support link.
  */
 export const notifyError = createErrorNotifier<NotifyErrorOptions>({
     describeOptions: withReportedUpstreamMessage,

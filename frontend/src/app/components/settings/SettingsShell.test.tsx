@@ -103,7 +103,7 @@ describe("a section chosen in the search", () => {
     beforeEach(() => {
         Element.prototype.scrollIntoView = scrollIntoView;
         heading = document.createElement("h2");
-        heading.id = "password";
+        heading.id = "appearance";
     });
 
     afterEach(() => {
@@ -114,17 +114,17 @@ describe("a section chosen in the search", () => {
 
     const mountHeading = () => act(async () => { document.body.appendChild(heading); });
 
-    async function choosePassword(user = userEvent.setup()) {
-        await user.type(screen.getByRole("searchbox"), "password");
-        await user.click(screen.getByRole("button", { name: /^Password/ }));
-        expect(navigation.push).toHaveBeenCalledWith("/settings/security#password");
+    async function chooseDarkMode(user = userEvent.setup()) {
+        await user.type(screen.getByRole("searchbox"), "dark mode");
+        await user.click(screen.getByRole("button", { name: /^Dark mode/ }));
+        expect(navigation.push).toHaveBeenCalledWith("/settings/appearance#appearance");
     }
 
     it("is focused when its page mounts, however long that takes", async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         const view = renderShell();
-        await choosePassword(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
-        navigation.pathname = "/settings/security";
+        await chooseDarkMode(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+        navigation.pathname = "/settings/appearance";
         view.rerender(shell());
         expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
 
@@ -136,8 +136,8 @@ describe("a section chosen in the search", () => {
 
     it("is given up when the person goes somewhere else first", async () => {
         const view = renderShell();
-        await choosePassword();
-        navigation.pathname = "/settings/appearance";
+        await chooseDarkMode();
+        navigation.pathname = "/settings/account";
         view.rerender(shell());
         await mountHeading();
         expect(heading).not.toHaveFocus();
@@ -145,7 +145,7 @@ describe("a section chosen in the search", () => {
 
     it("is given up when the settings close first", async () => {
         const view = renderShell();
-        await choosePassword();
+        await chooseDarkMode();
         view.unmount();
         await mountHeading();
         expect(heading).not.toHaveFocus();

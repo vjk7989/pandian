@@ -81,7 +81,7 @@ describe("SettingsSearch", () => {
         const user = userEvent.setup();
         render(<SettingsSearch entries={SETTINGS_SEARCH_ENTRIES} />);
         openSearch();
-        await user.type(screen.getByRole("searchbox"), "delete");
+        await user.type(screen.getByRole("searchbox"), "memory");
 
         await user.keyboard("{ArrowDown}");
         const first = screen.getAllByRole("button").find((b) => b.hasAttribute("data-settings-result"));
@@ -91,8 +91,8 @@ describe("SettingsSearch", () => {
         await user.keyboard("{ArrowUp}{ArrowUp}");
         expect(screen.getByRole("searchbox")).toHaveFocus();
 
-        await user.click(screen.getByRole("button", { name: /^Delete account/ }));
-        expect(push).toHaveBeenCalledWith("/settings/account#danger-zone");
+        await user.click(screen.getByRole("button", { name: /^Memory$/ }));
+        expect(push).toHaveBeenCalledWith("/settings/memory#app-memory-settings-heading");
     });
 
     it("keeps focus in the box when the pointer presses inside the list", async () => {

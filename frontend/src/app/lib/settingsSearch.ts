@@ -7,7 +7,7 @@
  * - "exact": the query is the name of a section, a tab, or one of its
  *   controls, or a whole phrase inside one. These rank first.
  * - "related": the query means the same thing by other words ("api key" for
- *   API Keys, "dark" for Appearance, "2fa" for Security), or is
+ *   API Keys, "dark" for Appearance), or is
  *   close enough in spelling to count as a typo. Matching goes through the
  *   entry's vocabulary (its description and keywords), word prefixes, and a
  *   character-bigram similarity so a mistyped word still lands.
@@ -57,8 +57,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         tabId: "account",
         tab: "Account",
         title: "Email",
-        description: "The email address you sign in with, and how to change it.",
-        keywords: ["email address", "change email", "update email", "login email", "sign in", "mail"],
+        description: "The email address of your local account.",
+        keywords: ["email address", "mail"],
         href: "/settings/account#email",
     },
     {
@@ -69,15 +69,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         description: "The plan your account is on.",
         keywords: ["plan", "subscription", "billing", "free", "pro", "tier", "upgrade", "pricing", "usage"],
         href: "/settings/account#usage-plan",
-    },
-    {
-        id: "account-delete",
-        tabId: "account",
-        tab: "Account",
-        title: "Delete account",
-        description: "Permanently delete your account and personal workspace.",
-        keywords: ["danger zone", "remove account", "close account", "deactivate", "cancel account", "erase"],
-        href: "/settings/account#danger-zone",
     },
 
     // Personalisation
@@ -182,25 +173,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         href: "/settings/my-activity",
     },
 
-    // Security
-    {
-        id: "security-mfa",
-        tabId: "security",
-        tab: "Security",
-        title: "Multi-Factor Authentication",
-        description: "Add an authenticator app to protect sensitive actions, and ask for a code on every login.",
-        keywords: ["mfa", "2fa", "two factor", "two-factor", "two step", "authenticator", "authenticator app", "totp", "verification code", "login verification", "one time code", "otp", "google authenticator", "authy", "secure account", "protect account"],
-        href: "/settings/security#multi-factor-authentication",
-    },
-    {
-        id: "security-password",
-        tabId: "security",
-        tab: "Security",
-        title: "Password",
-        description: "Set a password or send yourself a password-reset link.",
-        keywords: ["change password", "reset password", "forgot password", "new password", "passcode", "credentials", "login", "sign in"],
-        href: "/settings/security#password",
-    },
 
     // Model Preferences
     {

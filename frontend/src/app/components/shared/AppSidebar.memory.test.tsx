@@ -7,7 +7,6 @@ import { ToastViewportUI, clearToasts } from "@pandian/ui";
 import { AppSidebar } from "./AppSidebar";
 
 const state = vi.hoisted(() => ({
-  signOut: vi.fn(),
   pathname: "/assistant",
   chats: [] as Array<{
     id: string;
@@ -38,7 +37,6 @@ vi.mock("@/app/lib/pandianApi", () => ({
 vi.mock("@/app/contexts/AuthContext", () => ({
   useAuth: () => ({
     user: { id: "memory-menu-user", email: "alice@example.com" },
-    signOut: state.signOut,
   }),
 }));
 
@@ -66,7 +64,6 @@ describe("AppSidebar account dropdown", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(listProjectsPage).mockResolvedValue([]);
-    state.signOut.mockResolvedValue(undefined);
     state.pathname = "/assistant";
     state.chats = [];
   });
@@ -90,20 +87,6 @@ describe("AppSidebar account dropdown", () => {
     const ide = screen.getByRole("button", { name: "IDE" });
 
     expect(assistant.nextElementSibling).toBe(ide);
-  });
-
-  it("shows a recovery toast when sign out fails", async () => {
-    state.signOut.mockRejectedValue(new Error("network unavailable"));
-    const user = userEvent.setup();
-    clearToasts();
-    render(<><AppSidebar isOpen onToggle={vi.fn()} /><ToastViewportUI /></>);
-
-    await user.click(screen.getByText("Alice").closest("button")!);
-    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't sign out");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-    clearToasts();
   });
 
   it("shows responses loading while selected and detached, then marks a detached response complete until opened", async () => {

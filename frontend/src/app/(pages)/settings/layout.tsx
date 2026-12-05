@@ -19,7 +19,6 @@ import {
     ModelsSkeuoIcon,
     PersonalisationSkeuoIcon,
     PrivacySkeuoIcon,
-    SecuritySkeuoIcon,
 } from "@/app/components/shared/SettingsSkeuoIcons";
 import {
     ConnectorSkeuoIcon,
@@ -61,13 +60,6 @@ const GROUPS: SettingsSectionGroup[] = [
                 description: "Light or dark mode.",
                 href: "/settings/appearance",
                 icon: AppearanceSkeuoIcon,
-            },
-            {
-                id: "security",
-                label: "Security",
-                description: "Your password and multi-factor authentication.",
-                href: "/settings/security",
-                icon: SecuritySkeuoIcon,
             },
             {
                 id: "my-activity",

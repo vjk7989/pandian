@@ -14,14 +14,11 @@ const SYNTHETIC_SPECS = [
 
 export default defineConfig({
     testDir: "./e2e",
-    /* Every parallel worker signs in as its OWN user (worker 0 is the
-       historical e2e@pandian.local; see workerAccount() in e2e/users.ts and the
-       worker fixture in e2e/fixtures.ts), so workers never share project,
-       chat or workflow lists or a session. Files still run one test at a time
-       within a worker: several specs build on state created earlier in the
-       same file. Locally the default stays at one worker because `next dev`
-       compiles routes on demand; CI passes --workers against a production
-       build (.github/workflows/e2e.yml). E2E_WORKERS overrides both. */
+    /* Single-user local mode: every worker is the same local user, so workers
+       share project, chat and workflow lists. Keep the full-stack project at
+       one worker unless the specs you run create only uniquely named data;
+       E2E_WORKERS overrides. Files run one test at a time within a worker:
+       several specs build on state created earlier in the same file. */
     fullyParallel: false,
     workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 1,
     timeout: process.env.REACT_STRESS === "1" ? 90_000 : 30_000,
@@ -95,7 +92,7 @@ export default defineConfig({
                   // Failures a browser test provokes are not community bug
                   // reports; CI sets the same (see .github/workflows/e2e.yml).
                   env: { ...process.env, SENTRY_DISABLED: "true" },
-                  url: "http://localhost:3001/health",
+                  url: "http://127.0.0.1:3001/health",
                   reuseExistingServer: true,
                   timeout: 120_000,
               },

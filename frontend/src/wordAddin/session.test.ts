@@ -55,3 +55,22 @@ describe("initialize without the OfficeRuntime global", () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("retrySession", () => {
+    it("recovers once the backend answers with the local user", async () => {
+        const { retrySession } = await import("../../../word-addin/src/taskpane/auth/session");
+        const user = { id: "local", email: "local@pandian.local", pendingEmail: null, createdWithGoogle: false };
+        vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+        await retrySession();
+        expect(getSessionState().user).toBeNull();
+        expect(getSessionState().error).toMatch(/\S/);
+        expect(getSessionState().loading).toBe(false);
+
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response(JSON.stringify({ user }), { status: 200 })),
+        );
+        await retrySession();
+        expect(getSessionState()).toEqual({ user, loading: false, error: null });
+    });
+});

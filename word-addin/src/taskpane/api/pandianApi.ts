@@ -13,7 +13,6 @@ import { configurePandianApiClient, responseError } from "./client";
 import {
   notifySessionCheckFailed,
   notifySessionExpired,
-  notifySuccess,
 } from "../lib/notify";
 import {
   announceSessionRecovered,
@@ -54,7 +53,6 @@ async function recheckSession(): Promise<void> {
   if (outcome.kind === "refreshed") {
     // Screens that failed on the unchecked 401 load again by themselves.
     announceSessionRecovered();
-    notifySuccess("You're signed back in");
     return;
   }
   if (outcome.kind === "expired") {
@@ -76,8 +74,7 @@ const fetchWithRefresh = createRefreshingFetch({
   fetchImpl: (input, init) => fetch(input, init),
   refreshSession,
   onExpired: () => {
-    // Sign the pane out so the login gate is actually on screen: telling
-    // someone to sign in with nothing to click is what this replaces.
+    // End the pane's session so the retry screen is actually on screen.
     forgetSessionRecoveryRetries();
     markSessionEnded();
     notifySessionExpired();

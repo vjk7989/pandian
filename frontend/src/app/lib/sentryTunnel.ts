@@ -1,4 +1,4 @@
-import { eventBudget, eventBudgetLimits, PANDIAN_SENTRY_DSN } from "@pandian/client";
+import { eventBudget, eventBudgetLimits, SHARED_SENTRY_DSNS } from "@pandian/client";
 import { reportingDestination } from "./errorReporting";
 
 /** Envelopes are small (the privacy boundary strips attachments); refuse more. */
@@ -152,7 +152,7 @@ export function rewriteEnvelope(
 let browserBudget: { key: string; accepts: ReturnType<typeof eventBudget> } | undefined;
 export function browserReportBudget(env: NodeJS.ProcessEnv): ReturnType<typeof eventBudget> {
     const destination = reportingDestination(env);
-    const limits = eventBudgetLimits(env.SENTRY_MAX_REPEAT_EVENTS_PER_DAY, destination.dsn, Object.values(PANDIAN_SENTRY_DSN));
+    const limits = eventBudgetLimits(env.SENTRY_MAX_REPEAT_EVENTS_PER_DAY, destination.dsn, SHARED_SENTRY_DSNS);
     const key = `${destination.dsn}:${limits.repeatEventsPerDay}:${limits.eventsPerDay}`;
     if (browserBudget?.key !== key) browserBudget = { key, accepts: eventBudget(limits) };
     return browserBudget.accepts;

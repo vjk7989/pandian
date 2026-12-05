@@ -43,9 +43,11 @@ describe("searchSettings", () => {
         expect(ids(searchSettings("api key"))[0]).toBe("byok");
     });
 
-    it("finds Security from 2FA and authenticator jargon", () => {
-        for (const query of ["2fa", "two factor", "authenticator app", "totp"]) {
-            expect(ids(searchSettings(query))[0], query).toBe("security-mfa");
+    it("has no Security entries: single-user mode has no password or MFA", () => {
+        expect(SETTINGS_SEARCH_ENTRIES.filter((e) => e.tabId === "security")).toEqual([]);
+        for (const query of ["2fa", "authenticator app", "password"]) {
+            expect(ids(searchSettings(query)), query).not.toContain("security-mfa");
+            expect(ids(searchSettings(query)), query).not.toContain("security-password");
         }
     });
 
@@ -64,26 +66,17 @@ describe("searchSettings", () => {
         expect(lastExact).toBeGreaterThanOrEqual(0);
         if (firstRelated >= 0) expect(lastExact).toBeLessThan(firstRelated);
         expect(ids(results)).toEqual(
-            expect.arrayContaining(["account-delete", "privacy-delete"]),
+            expect.arrayContaining(["privacy-delete"]),
         );
     });
 
     it("survives a typo", () => {
-        expect(ids(searchSettings("pasword"))).toContain("security-password");
         expect(ids(searchSettings("apearance"))).toContain("appearance-dark-mode");
         expect(ids(searchSettings("conectors"))).toContain("connectors-installed");
     });
 
     it("does not treat a known word as a typo of another", () => {
         expect(ids(searchSettings("model"))).not.toContain("appearance-dark-mode");
-    });
-
-    it("orders exact keyword hits by how much of the keyword the query fills", () => {
-        // "google" is all of a API Keys keyword and part of
-        // Security's "google authenticator".
-        const results = ids(searchSettings("google"));
-        expect(results.indexOf("byok")).toBeLessThan(results.indexOf("security-mfa"));
-        expect(results.indexOf("connectors-discover")).toBeLessThan(results.indexOf("security-mfa"));
     });
 
     it("keeps a query with one unknown word", () => {
@@ -98,7 +91,7 @@ describe("searchSettings", () => {
     });
 
     it("matches a word typed only part way", () => {
-        expect(ids(searchSettings("pass"))).toContain("security-password");
+        expect(ids(searchSettings("conn"))).toContain("connectors-discover");
         expect(ids(searchSettings("expo"))).toContain("privacy-export");
     });
 

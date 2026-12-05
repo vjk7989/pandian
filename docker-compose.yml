@@ -324,6 +324,9 @@ services:
       # container it must listen on every interface, and the port above is
       # published on 127.0.0.1 only.
       - PANDIAN_ALLOW_REMOTE=1
+      # The frontend container reaches this service as http://backend:3001.
+      # Extra names from the root .env are appended; "backend" is always accepted.
+      - PANDIAN_ALLOWED_HOSTS=backend${PANDIAN_ALLOWED_HOSTS:+,${PANDIAN_ALLOWED_HOSTS}}
       - NODE_ENV=${NODE_ENV:-development}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
       - API_PUBLIC_URL=${API_PUBLIC_URL:-http://localhost:3000/api}

@@ -6,7 +6,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastViewportUI, clearToasts } from "@pandian/ui";
-import { PANDIAN_SENTRY_DSN, describeError } from "@pandian/client";
+import { describeError } from "@pandian/client";
 import {
     PandianApiError,
     parseApiErrorBody,
@@ -171,7 +171,7 @@ describe("add-in notify", () => {
             notifySessionExpired();
         });
         expect(screen.getAllByRole("alert")).toHaveLength(1);
-        expect(screen.getByRole("alert")).toHaveTextContent("session has expired");
+        expect(screen.getByRole("alert")).toHaveTextContent("Reload Pandian to continue.");
         expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     });
 
@@ -228,8 +228,10 @@ describe("an unreachable session check", () => {
 describe("addinSentryOptions for development builds", () => {
     it("is off by default, even with the example's REACT_APP_SENTRY_DISABLED=false", () => {
         expect(addinSentryOptions("taskpane", { nodeEnv: "development", disabled: "false" }).enabled).toBe(false);
-        const production = addinSentryOptions("taskpane", { nodeEnv: "production" });
-        expect(production).toMatchObject({ enabled: true, dsn: PANDIAN_SENTRY_DSN.wordAddin, environment: "self-hosted" });
+        // No DSN ships with the code: a production build without one is off too.
+        expect(addinSentryOptions("taskpane", { nodeEnv: "production" })).toMatchObject({ enabled: false });
+        const production = addinSentryOptions("taskpane", { nodeEnv: "production", dsn: "https://own@sentry.invalid/5" });
+        expect(production).toMatchObject({ enabled: true, dsn: "https://own@sentry.invalid/5", environment: "self-hosted" });
     });
 
     it("reports as development to a DSN set on purpose, unless an environment is set", () => {

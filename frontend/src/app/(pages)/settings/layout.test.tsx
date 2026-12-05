@@ -129,7 +129,6 @@ describe("SettingsLayout", () => {
             "Account",
             "Personalisation",
             "Appearance",
-            "Security",
             "My Activity",
             "Organizations",
         ]);

@@ -27,8 +27,6 @@ import {
     saveApiKey,
     setApiKeyEnabled,
     setUserProfilePhoto,
-    syncUserPasswordSet,
-    updateUserMfaOnLogin,
     updateUserProfile,
     updateChatModel,
     updateChatReasoningLevel,
@@ -70,7 +68,6 @@ interface UserProfile extends RouterProfileLists {
     practiceAreas: string[];
     onboardingVersion: number | null;
     onboardingComplete: boolean;
-    passwordSet: boolean;
     messageCreditsUsed: number;
     creditsResetDate: string;
     creditsRemaining: number;
@@ -82,7 +79,6 @@ interface UserProfile extends RouterProfileLists {
     subagentReasoning: NonNullable<Message["reasoning"]> | null;
     lastSelectedChatModel: string | null;
     lastSelectedReasoningLevel: NonNullable<Message["reasoning"]>;
-    mfaOnLogin: boolean;
     /**
      * The deployment answers Indian Kanoon lookups from its bulk index, so
      * the connector is installed for everyone without a token.
@@ -137,7 +133,6 @@ interface UserProfileContextType {
     updatePersonalisation: (
         details: PersonalisationDetails,
     ) => Promise<boolean>;
-    syncPasswordSet: () => Promise<boolean>;
     updateModelPreference: (
         field: PreferenceField,
         value: string | null,
@@ -150,7 +145,6 @@ interface UserProfileContextType {
         reasoningLevel: NonNullable<Message["reasoning"]>,
         chatId?: string | null,
     ) => Promise<boolean>;
-    updateMfaOnLogin: (enabled: boolean) => Promise<boolean>;
     updateQuickActionsVisible: (visible: boolean) => Promise<boolean>;
     updateResponseDetailsVisible: (visible: boolean) => Promise<boolean>;
     /** Save one router's Model Selections. */
@@ -213,14 +207,12 @@ function toProfile(data: ApiUserProfile): UserProfile {
             : [],
         onboardingVersion: profile.onboardingVersion ?? null,
         onboardingComplete: profile.onboardingComplete !== false,
-        passwordSet: profile.passwordSet === true,
         memoryCuratorModel: profile.memoryCuratorModel ?? null,
         subagentModel: profile.subagentModel ?? null,
         subagentReasoning: profile.subagentReasoning ?? null,
         lastSelectedChatModel: profile.lastSelectedChatModel ?? null,
         lastSelectedReasoningLevel:
             profile.lastSelectedReasoningLevel ?? "high",
-        mfaOnLogin: profile.mfaOnLogin === true,
         indianKanoonBulkData: profile.indianKanoonBulkData === true,
         responseDetailsVisible: profile.responseDetailsVisible === true,
         projectMemoryDefault: profile.projectMemoryDefault !== false,
@@ -337,7 +329,6 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
                 practiceAreas: [],
                 onboardingVersion: 0,
                 onboardingComplete: true,
-                passwordSet: false,
                 messageCreditsUsed: 0,
                 creditsResetDate: futureResetDate.toISOString(),
                 creditsRemaining: 999999, // temporarily unlimited
@@ -349,7 +340,6 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
                 subagentReasoning: null,
                 lastSelectedChatModel: null,
                 lastSelectedReasoningLevel: "high",
-                mfaOnLogin: false,
                 indianKanoonBulkData: false,
                 quickActionsVisible: true,
                 responseDetailsVisible: false,
@@ -479,20 +469,6 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
         [reportFailure, user, applyProfile],
     );
 
-    const syncPasswordSet = useCallback(async (): Promise<boolean> => {
-        if (!user) return false;
-        try {
-            const updated = await syncUserPasswordSet();
-            applyProfile(updated);
-            return true;
-        } catch (error) {
-            reportFailure(error, "refresh your password status", () => {
-                void retryRef.current?.syncPasswordSet();
-            });
-            return false;
-        }
-    }, [reportFailure, user, applyProfile]);
-
     const updateModelPreference = useCallback(
         async (
             field: PreferenceField,
@@ -609,29 +585,6 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
         [reportFailure, user],
     );
 
-    const updateMfaOnLogin = useCallback(
-        async (enabled: boolean): Promise<boolean> => {
-            if (!user) return false;
-            try {
-                const updated = await updateUserMfaOnLogin(enabled);
-                applyProfile(updated, true);
-                return true;
-            } catch (error) {
-                // An MFA challenge is a step in the flow, not a failure.
-                if (isMfaRequiredError(error)) throw error;
-                reportFailure(
-                    error,
-                    "update your login verification setting",
-                    () => {
-                        void retryRef.current?.updateMfaOnLogin(enabled);
-                    },
-                );
-                return false;
-            }
-        },
-        [reportFailure, user, applyProfile],
-    );
-
     const updateQuickActionsVisible = useCallback(
         async (visible: boolean): Promise<boolean> => {
             if (!user) return false;
@@ -691,7 +644,7 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
 
     const updateDarkMode = useCallback(
         async (enabled: boolean): Promise<void> => {
-            if (!user) throw new Error("Sign in to update Dark Mode.");
+            if (!user) throw new Error("Couldn't update Dark Mode right now.");
             const previous = profile?.darkMode === true;
             applyDarkMode(enabled);
             try {
@@ -708,7 +661,7 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
     const updateProjectMemoryDefault = useCallback(
         async (enabled: boolean): Promise<void> => {
             if (!user) {
-                throw new Error("Sign in to update memory settings.");
+                throw new Error("Couldn't update memory settings right now.");
             }
             const updated = await updateUserProfile({
                 projectMemoryDefault: enabled,
@@ -824,11 +777,9 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
             updateOrganisation,
             completeOnboarding,
             updatePersonalisation,
-            syncPasswordSet,
             updateModelPreference,
             persistChatModelSelection,
             persistChatReasoningSelection,
-            updateMfaOnLogin,
             updateQuickActionsVisible,
             updateResponseDetailsVisible,
             updateRouterModels,
@@ -849,11 +800,9 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
             updateOrganisation,
             completeOnboarding,
             updatePersonalisation,
-            syncPasswordSet,
             updateModelPreference,
             persistChatModelSelection,
             persistChatReasoningSelection,
-            updateMfaOnLogin,
             updateQuickActionsVisible,
             updateResponseDetailsVisible,
             updateRouterModels,

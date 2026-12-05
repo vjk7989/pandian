@@ -594,10 +594,6 @@ export async function createProject(
     });
 }
 
-export async function deleteAccount(): Promise<void> {
-    return apiRequest<void>("account.delete", "/user/account", { method: "DELETE" });
-}
-
 // Settings' "Delete all" actions clear one workspace: `workspace` is
 // "personal" or an organization id; omitted, the server deletes in Personal.
 
@@ -819,7 +815,6 @@ export interface UserProfile extends RouterProfileLists {
     practiceAreas: string[];
     onboardingVersion: number | null;
     onboardingComplete: boolean;
-    passwordSet: boolean;
     messageCreditsUsed: number;
     creditsResetDate: string;
     creditsRemaining: number;
@@ -831,7 +826,6 @@ export interface UserProfile extends RouterProfileLists {
     subagentReasoning: NonNullable<Message["reasoning"]> | null;
     lastSelectedChatModel: string | null;
     lastSelectedReasoningLevel: NonNullable<Message["reasoning"]>;
-    mfaOnLogin: boolean;
     /**
      * The deployment answers Indian Kanoon lookups from its bulk index, so
      * the connector is installed for everyone without a token.
@@ -1134,22 +1128,6 @@ export async function completeUserOnboarding(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-    });
-}
-
-export async function syncUserPasswordSet(): Promise<UserProfile> {
-    return apiRequest<UserProfile>("settings.profile", "/user/security/password-set", {
-        method: "POST",
-    });
-}
-
-export async function updateUserMfaOnLogin(
-    enabled: boolean,
-): Promise<UserProfile> {
-    return apiRequest<UserProfile>("settings.profile", "/user/security/mfa-login", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
     });
 }
 

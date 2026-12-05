@@ -123,7 +123,7 @@ describe("describeError", () => {
     });
 
     it.each([
-        [401, "unauthenticated", /session has expired/i],
+        [401, "unauthenticated", /reload pandian/i],
         [403, "forbidden", /permission/i],
         [404, "not_found", /no longer exists/i],
         [409, "conflict", /changed somewhere else/i],

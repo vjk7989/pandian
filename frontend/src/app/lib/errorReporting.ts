@@ -12,7 +12,7 @@ import {
     eventBudget,
     eventBudgetLimits,
     type Operation,
-    PANDIAN_SENTRY_DSN,
+    SHARED_SENTRY_DSNS,
     createEventScrubber,
     firstCommit,
     firstVersion,
@@ -391,9 +391,11 @@ export function browserSentryOptions(env: {
 }): Sentry.BrowserOptions {
     return {
         // The SDK requires a valid DSN even with a tunnel. This placeholder
-        // never chooses the destination: /monitoring rewrites it. Always
-        // initialize so a runtime override can enable a baked-off image.
-        dsn: PANDIAN_SENTRY_DSN.frontend,
+        // (a reserved .invalid host, never a real project) does not choose
+        // the destination: /monitoring rewrites it, and drops the envelope when
+        // the server has no DSN. Always initialize so a runtime DSN can enable
+        // a baked-off image.
+        dsn: TUNNEL_PLACEHOLDER_DSN,
         enabled: true,
         environment: sentryEnvironment(env.environment, env.nodeEnv === "development"),
         release: releaseName(env.release, env.version, env.gitSha),
@@ -433,10 +435,13 @@ export function browserSentryOptions(env: {
     };
 }
 
+/** Never reaches the network: the browser SDK sends to the same-origin tunnel. */
+export const TUNNEL_PLACEHOLDER_DSN = "https://public@sentry.invalid/1";
+
 export type ReportingDestination = {
     /** Empty when reporting is off. */
     dsn: string;
-    source: "disabled" | "runtime" | "build" | "default" | "development";
+    source: "disabled" | "runtime" | "build" | "unset" | "invalid" | "development";
     /** For `source: "disabled"`: which variable switched reporting off. */
     disabledBy?: "runtime" | "build";
     /** Runtime overrides for every report; absent means "as built". */
@@ -455,7 +460,7 @@ export type ReportingDestination = {
  *   SENTRY_DSN                    the deployment's project (FRONTEND_SENTRY_DSN in compose)
  *   NEXT_PUBLIC_SENTRY_DSN        the project baked in at image build, for images
  *                                 built with a DSN and run without the runtime one
- *   otherwise                     the built-in Pandian project (community default)
+ *   otherwise                     off: telemetry is opt-in, no DSN ships with the code
  *
  * The result is printed at boot (sentry.server.config.ts) and answered by
  * GET /monitoring, so an operator can see which rule applied.
@@ -475,7 +480,6 @@ export function reportingDestination(env: NodeJS.ProcessEnv): ReportingDestinati
     const resolved = resolveDsn({
         disabled: runtimeDisabled || env.NEXT_PUBLIC_SENTRY_DISABLED?.trim(),
         dsn: runtimeDsn || buildDsn,
-        fallback: PANDIAN_SENTRY_DSN.frontend,
         // `next dev` runs with NODE_ENV=development; `next build`/`next
         // start` (every image) with production.
         development: env.NODE_ENV === "development",
@@ -494,7 +498,10 @@ export function reportingDestination(env: NodeJS.ProcessEnv): ReportingDestinati
     if (resolved.source === "env") {
         return { dsn: resolved.dsn, source: runtimeDsn ? "runtime" : "build", ...overrides };
     }
-    return { dsn: resolved.dsn, source: "default", ...overrides };
+    if (resolved.source === "invalid") {
+        return { dsn: "", source: "invalid", ...overrides };
+    }
+    return { dsn: "", source: "unset", ...overrides };
 }
 
 /** One line for the boot log: which rule applied, never the DSN's key. */
@@ -517,8 +524,10 @@ export function describeReportingDestination(destination: ReportingDestination):
             return `[sentry] web app reports → SENTRY_DSN project ${project} (runtime), browser included`;
         case "build":
             return `[sentry] web app reports → NEXT_PUBLIC_SENTRY_DSN project ${project} (baked at build; set SENTRY_DSN to change it at runtime), browser included`;
+        case "invalid":
+            return "[sentry] SENTRY_DSN is set but not a valid DSN; telemetry stays off, browser included";
         default:
-            return "[sentry] web app reports → Pandian project Sentry (community default), browser included. Opt out with SENTRY_DISABLED=true or point SENTRY_DSN at your own project.";
+            return "[sentry] web app reports: off (no SENTRY_DSN set; telemetry is opt-in), browser included";
     }
 }
 
@@ -532,7 +541,7 @@ export function serverSentryOptions(
         dsn: dsn || undefined,
         enabled: dsn.length > 0,
         environment: sentryEnvironment(env.SENTRY_ENVIRONMENT, env.NODE_ENV === "development"),
-        integrations: [privacyBoundaryIntegration({ acceptEvent: eventBudget(eventBudgetLimits(env.SENTRY_MAX_REPEAT_EVENTS_PER_DAY, dsn, Object.values(PANDIAN_SENTRY_DSN))) })],
+        integrations: [privacyBoundaryIntegration({ acceptEvent: eventBudget(eventBudgetLimits(env.SENTRY_MAX_REPEAT_EVENTS_PER_DAY, dsn, SHARED_SENTRY_DSNS)) })],
         // Runtime PANDIAN_VERSION and GIT_SHA win over the identity next.config.ts
         // stamped into the build (the literal references are inlined).
         release: releaseName(

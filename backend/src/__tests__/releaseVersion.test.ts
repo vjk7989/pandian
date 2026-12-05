@@ -32,10 +32,11 @@ function runIdentity(overrides: Record<string, string> = {}) {
             env: {
                 PATH: process.env.PATH,
                 REF_TYPE: "branch", REF_NAME: "main", RUN_NUMBER: "42",
-                SHA: "0123456789abcdef", OWNER: "open-legal-products",
+                SHA: "0123456789abcdef", OWNER: "example-owner",
                 SENTRY_ORG: "test-org", SENTRY_PROJECT_FRONTEND: "test-frontend",
                 SENTRY_PROJECT_BACKEND: "test-backend", HAS_TOKEN: "true",
-                FORK_DSN_FRONTEND: "", FORK_DSN_BACKEND: "",
+                FORK_DSN_FRONTEND: "https://synthetic@sentry.example/1",
+                FORK_DSN_BACKEND: "https://synthetic@sentry.example/2",
                 ...overrides,
                 GITHUB_OUTPUT: output,
             },
@@ -114,31 +115,39 @@ describe("publication Sentry preflight", () => {
         SENTRY_ORG: "", SENTRY_PROJECT_FRONTEND: "", SENTRY_PROJECT_BACKEND: "", HAS_TOKEN: "false",
     };
 
-    describe.each([
+    it.each([
         ["branch", "main"],
         ["branch", "fix/example"],
         ["tag", `v${read("VERSION").trim()}`],
-    ])("upstream %s %s", (refType, refName) => {
-        it.each(Object.entries(noSentry))("refuses publication when %s is missing", (key, value) => {
-            const result = runIdentity({ REF_TYPE: refType, REF_NAME: refName, [key]: value });
-            expect(result.status).not.toBe(0);
-            expect(result.stdout).toContain("::error::Upstream image publication requires");
-            // Failed identity must expose no tags/digests for downstream jobs.
-            expect(result.outputs).toEqual([]);
-        });
+    ])("never refuses publication for missing Sentry configuration: %s %s", (refType, refName) => {
+        for (const owner of ["example-owner", "open-legal-products"]) {
+            const result = runIdentity({
+                REF_TYPE: refType, REF_NAME: refName, OWNER: owner,
+                FORK_DSN_FRONTEND: "", FORK_DSN_BACKEND: "", ...noSentry,
+            });
+            expect(result.status, result.stdout + result.stderr).toBe(0);
+            expect(result.outputs).toContain("reporting=off");
+            expect(result.outputs).toContain("upload_maps=false");
+        }
+    });
+
+    it("gives the original owner's name no special treatment", () => {
+        const result = runIdentity({ OWNER: "open-legal-products", FORK_DSN_FRONTEND: "", FORK_DSN_BACKEND: "" });
+        expect(result.outputs).toContain("reporting=off");
+        expect(result.outputs).toContain("upload_maps=false");
     });
 
     it.each(["SENTRY_ORG", "SENTRY_PROJECT_FRONTEND", "SENTRY_PROJECT_BACKEND"])(
-        "treats whitespace-only %s as missing",
+        "treats whitespace-only %s as missing: no upload",
         key => {
             const result = runIdentity({ [key]: " \t " });
-            expect(result.status).not.toBe(0);
-            expect(result.outputs).toEqual([]);
+            expect(result.status, result.stdout + result.stderr).toBe(0);
+            expect(result.outputs).toContain("upload_maps=false");
         },
     );
 
     it("allows a fork without Sentry to publish with reporting and uploads off", () => {
-        const result = runIdentity({ OWNER: "example-fork", ...noSentry });
+        const result = runIdentity({ OWNER: "example-fork", FORK_DSN_FRONTEND: "", FORK_DSN_BACKEND: "", ...noSentry });
         expect(result.status, result.stdout + result.stderr).toBe(0);
         expect(result.outputs).toContain("reporting=off");
         expect(result.outputs).toContain("upload_maps=false");

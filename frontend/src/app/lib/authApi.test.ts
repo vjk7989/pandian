@@ -4,23 +4,10 @@ import { isReported } from "@/app/lib/errorReporting";
 import {
     AuthApiError,
     challengeAndVerifyMfa,
-    challengeMfa,
     clearLegacyBrowserAuthStorage,
-    enrollMfa,
-    exchangeAuthCode,
     getAuthSession,
     getMfaAssurance,
     listMfaFactors,
-    login,
-    logout,
-    requestPasswordReset,
-    signup,
-    startGoogleOAuth,
-    startSso,
-    unenrollMfa,
-    updateAuthEmail,
-    updateAuthPassword,
-    verifyMfa,
 } from "./authApi";
 
 const reporting = vi.hoisted(() => ({
@@ -62,12 +49,12 @@ describe("cookie auth client", () => {
                 ),
             );
 
-            const error = await login(user.email, "nope").catch((e) => e);
+            const error = await getAuthSession().catch((e) => e);
 
             expect(reporting.reportApiFailure).toHaveBeenCalledWith({
-                operation: "auth.signin",
-                path: "/api/auth/login",
-                method: "POST",
+                operation: "auth.session",
+                path: "/api/auth/session",
+                method: "GET",
                 status: 500,
                 code: "internal_error",
                 requestId: "req-1",
@@ -113,7 +100,7 @@ describe("cookie auth client", () => {
                 }),
             );
 
-            await login(user.email, "nope").catch(() => undefined);
+            await getAuthSession().catch(() => undefined);
 
             expect(reporting.reportApiFailure).not.toHaveBeenCalled();
             expect(reporting.reportNetworkFailure).not.toHaveBeenCalled();
@@ -173,7 +160,7 @@ describe("cookie auth client", () => {
             ),
         );
 
-        const error = await login(user.email, "nope").catch((e) => e);
+        const error = await getAuthSession().catch((e) => e);
         expect(error).toBeInstanceOf(AuthApiError);
         expect((error as AuthApiError).requestId).toBe("req-body");
         // Without this, support has nothing to search the logs for: the
@@ -189,12 +176,12 @@ describe("cookie auth client", () => {
             }),
         );
 
-        const error = await login(user.email, "nope").catch((e) => e);
+        const error = await getAuthSession().catch((e) => e);
         expect((error as AuthApiError).requestId).toBe("req-header");
         expect(describeError(error).requestId).toBe("req-header");
     });
 
-    it("logs in through the same-origin gateway without an Authorization header", async () => {
+    it("reads the session through the same-origin gateway without an Authorization header", async () => {
         fetchMock.mockResolvedValue(
             new Response(JSON.stringify({ user }), {
                 status: 200,
@@ -202,25 +189,15 @@ describe("cookie auth client", () => {
             }),
         );
 
-        await expect(login(user.email, "correct horse")).resolves.toEqual({
-            user,
-        });
+        await expect(getAuthSession()).resolves.toEqual(user);
         expect(fetchMock).toHaveBeenCalledWith(
-            "/api/auth/login",
+            "/api/auth/session",
             expect.objectContaining({
-                method: "POST",
                 credentials: "include",
                 cache: "no-store",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    email: user.email,
-                    password: "correct horse",
-                }),
             }),
         );
-        expect(
-            (fetchMock.mock.calls[0][1] as RequestInit).headers,
-        ).not.toHaveProperty("Authorization");
+        expect((fetchMock.mock.calls[0][1] as RequestInit).headers).not.toHaveProperty("Authorization");
     });
 
     it("maps an expired cookie session to a signed-out state", async () => {
@@ -273,7 +250,7 @@ describe("cookie auth client", () => {
             ),
         );
 
-        const error = await login(user.email, "wrong").catch(
+        const error = await getAuthSession().catch(
             (caught) => caught,
         );
         expect(error).toBeInstanceOf(AuthApiError);
@@ -284,101 +261,13 @@ describe("cookie auth client", () => {
         });
     });
 
-    it("handles a bodyless logout response", async () => {
-        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-
-        await expect(logout()).resolves.toBeUndefined();
-    });
-
     it.each([
-        [
-            "SSO with company email",
-            () => startSso("/onboarding", "lawyer@example.com"),
-            "/api/auth/oauth",
-            "POST",
-            {
-                provider: "sso",
-                next: "/onboarding",
-                email: "lawyer@example.com",
-            },
-        ],
-        [
-            "signup",
-            () => signup("new@example.test", "long-password", "/onboarding"),
-            "/api/auth/signup",
-            "POST",
-            {
-                email: "new@example.test",
-                password: "long-password",
-                next: "/onboarding",
-            },
-        ],
-        [
-            "Google OAuth",
-            () => startGoogleOAuth("/onboarding"),
-            "/api/auth/oauth",
-            "POST",
-            { provider: "google", next: "/onboarding" },
-        ],
-        [
-            "code exchange",
-            () => exchangeAuthCode("oauth-code"),
-            "/api/auth/exchange",
-            "POST",
-            { code: "oauth-code" },
-        ],
-        [
-            "email update",
-            () => updateAuthEmail("next@example.test", "/settings"),
-            "/api/auth/email",
-            "PATCH",
-            { email: "next@example.test", next: "/settings" },
-        ],
-        [
-            "password update",
-            () => updateAuthPassword("new-password", true),
-            "/api/auth/password",
-            "PATCH",
-            { password: "new-password", signOut: true },
-        ],
-        [
-            "factor enrollment",
-            () => enrollMfa("Work phone"),
-            "/api/auth/mfa/enroll",
-            "POST",
-            { friendlyName: "Work phone" },
-        ],
-        [
-            "factor challenge",
-            () => challengeMfa("factor-1"),
-            "/api/auth/mfa/challenge",
-            "POST",
-            { factorId: "factor-1" },
-        ],
-        [
-            "factor verification",
-            () => verifyMfa("factor-1", "challenge-1", "123456"),
-            "/api/auth/mfa/verify",
-            "POST",
-            {
-                factorId: "factor-1",
-                challengeId: "challenge-1",
-                code: "123456",
-            },
-        ],
         [
             "combined factor verification",
             () => challengeAndVerifyMfa("factor-1", "123456"),
             "/api/auth/mfa/challenge-and-verify",
             "POST",
             { factorId: "factor-1", code: "123456" },
-        ],
-        [
-            "factor removal",
-            () => unenrollMfa("factor/with slash"),
-            "/api/auth/mfa/factors/factor%2Fwith%20slash",
-            "DELETE",
-            undefined,
         ],
         [
             "factor listing",
@@ -418,34 +307,10 @@ describe("cookie auth client", () => {
         },
     );
 
-    it("requests password reset and global logout without reading a response body", async () => {
-        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-
-        await requestPasswordReset("lawyer@example.test");
-        await logout("global");
-
-        expect(fetchMock).toHaveBeenNthCalledWith(
-            1,
-            "/api/auth/password-reset",
-            expect.objectContaining({
-                method: "POST",
-                body: JSON.stringify({ email: "lawyer@example.test" }),
-            }),
-        );
-        expect(fetchMock).toHaveBeenNthCalledWith(
-            2,
-            "/api/auth/logout",
-            expect.objectContaining({
-                method: "POST",
-                body: JSON.stringify({ scope: "global" }),
-            }),
-        );
-    });
-
     it("uses a safe fallback for malformed auth error responses", async () => {
         fetchMock.mockResolvedValue(new Response("not-json", { status: 500 }));
 
-        await expect(login(user.email, "wrong")).rejects.toMatchObject({
+        await expect(getAuthSession()).rejects.toMatchObject({
             status: 500,
             code: null,
             message: "Authentication could not be completed.",
@@ -475,6 +340,6 @@ describe("cookie auth client", () => {
 it("does not expose an unowned auth server's internal 5xx detail", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "PRIVATE_DATABASE_FAILURE" }), { status: 500 })));
     try {
-        await expect(login("test@example.test", "test")).rejects.toMatchObject({ message: "Authentication could not be completed.", reportingOwner: undefined });
+        await expect(getAuthSession()).rejects.toMatchObject({ message: "Authentication could not be completed.", reportingOwner: undefined });
     } finally { vi.unstubAllGlobals(); }
 });

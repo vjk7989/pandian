@@ -2,26 +2,23 @@ import { useCallback, useEffect, useState } from "react";
 import {
   getSessionState,
   initialize,
-  signIn,
-  signInWithGoogle,
-  signOut,
+  retrySession,
   subscribe,
   type AddinAuthUser,
 } from "./session";
 
 // ---------------------------------------------------------------------------
-// Thin React binding over the shared session store (auth/session.ts). All token
-// state — including refresh-token handling — lives in that module so the bare
-// API client can share it; this hook just subscribes mounted components to it.
+// Thin React binding over the shared session store (auth/session.ts), so the
+// bare API client can share it; this hook just subscribes mounted components
+// to it. There is no sign-in: the backend resolves every request to the local
+// user, and a failed session check is only ever retried.
 // ---------------------------------------------------------------------------
 
 interface AuthState {
   user: AddinAuthUser | null;
   loading: boolean;
   error: string | null;
-  login: (email: string, password: string) => Promise<void>;
-  loginWithGoogle: () => Promise<void>;
-  logout: () => Promise<void>;
+  retry: () => Promise<void>;
 }
 
 export function useAuth(): AuthState {
@@ -35,13 +32,8 @@ export function useAuth(): AuthState {
     return unsubscribe;
   }, []);
 
-  const login = useCallback(
-    (email: string, password: string) => signIn(email, password),
-    []
-  );
-  const loginWithGoogle = useCallback(() => signInWithGoogle(), []);
-  const logout = useCallback(() => signOut(), []);
+  const retry = useCallback(() => retrySession(), []);
 
   const { user, loading, error } = getSessionState();
-  return { user, loading, error, login, loginWithGoogle, logout };
+  return { user, loading, error, retry };
 }

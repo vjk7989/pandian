@@ -1,7 +1,7 @@
 /**
  * E2E tests for Workflows and Settings features.
  *
- * Test user: this worker's account (e2eAccount; e2e@pandian.local on worker 0)
+ * Test user: the single local account (local@pandian.local)
  *
  * Key source facts used by these selectors:
  *  - WorkflowList.tsx: h1 "Workflows"; Plus icon button (no aria-label) opens NewWorkflowModal
@@ -206,9 +206,8 @@ test.describe("Workflows", () => {
 test.describe("Settings", () => {
     /* ── Test 5: settings page loads with user info ────────────────────────── */
 
-    test("settings page loads and shows user email", async ({
+    test("settings page loads and shows the local account email", async ({
         page,
-        e2eAccount,
     }) => {
         await page.goto("/settings/account");
 
@@ -224,13 +223,12 @@ test.describe("Settings", () => {
             page.getByRole("heading", { name: "Profile" }),
         ).toBeVisible({ timeout: 10_000 });
 
-        // The email is rendered in the (editable) Email input, so assert its
-        // value rather than page text.
+        // The email is shown read-only: single-user mode has one local
+        // account whose address cannot be changed.
         // REGRESSION: fails if user auth context is not propagated to the settings page
-        await expect(page.getByPlaceholder("Enter your email")).toHaveValue(
-            e2eAccount.email,
-            { timeout: 10_000 },
-        );
+        await expect(page.getByText("local@pandian.local")).toBeVisible({
+            timeout: 10_000,
+        });
     });
 
     /* ── Test 6: update display name ─────────────────────────────────────── */
@@ -253,6 +251,22 @@ test.describe("Settings", () => {
 
         const newName = `E2E Test User ${Date.now()}`;
 
+        // Every spec shares the one local user: put its display name back
+        // afterwards, whether or not the assertions below pass.
+        const originalName = await page.evaluate(async () => {
+            const response = await fetch("/api/user/profile", {
+                credentials: "include",
+            });
+            if (!response.ok) return undefined;
+            const profile = (await response.json()) as {
+                displayName?: string | null;
+            };
+            return profile.displayName ?? null;
+        });
+        expect(originalName, "could not read the profile to restore").not.toBe(
+            undefined,
+        );
+
         const nameStatus = nameInput
             .locator("xpath=../..")
             .locator('[aria-live="polite"]');
@@ -270,36 +284,47 @@ test.describe("Settings", () => {
         //
         // REGRESSION: a broken profile PATCH / save handler never reaches "Saved" and never
         // persists newName, so every attempt fails and toPass exhausts → the test fails.
-        await expect(async () => {
-            // Reload at the START of each attempt so a failed or stale profile GET
-            // (which leaves the input empty via the null-displayName fallback, with no
-            // client-side refetch) is retried with a fresh fetch rather than looping on a
-            // permanently-empty page.
-            //
-            // Hydration signal: wait for the profile GET itself, not for a non-empty
-            // input. A fresh e2e user (fresh database) has displayName=null, so
-            // "input pre-filled with the stored name" can never happen on the
-            // first-ever run — the old not.toHaveValue("") wait deadlocked there.
-            const profileLoaded = page.waitForResponse(
-                (resp) =>
-                    resp.url().endsWith("/user/profile") &&
-                    resp.request().method() === "GET" &&
-                    resp.ok(),
-                { timeout: 10_000 },
-            );
-            await page.goto("/settings/account");
-            await profileLoaded;
-            await nameInput.fill(newName);
-            await expect(nameInput).toHaveValue(newName, { timeout: 2_000 });
+        try {
+            await expect(async () => {
+                // Reload at the START of each attempt so a failed or stale profile GET
+                // (which leaves the input empty via the null-displayName fallback, with no
+                // client-side refetch) is retried with a fresh fetch rather than looping on a
+                // permanently-empty page.
+                //
+                // Hydration signal: wait for the profile GET itself, not for a non-empty
+                // input. A fresh e2e user (fresh database) has displayName=null, so
+                // "input pre-filled with the stored name" can never happen on the
+                // first-ever run — the old not.toHaveValue("") wait deadlocked there.
+                const profileLoaded = page.waitForResponse(
+                    (resp) =>
+                        resp.url().endsWith("/user/profile") &&
+                        resp.request().method() === "GET" &&
+                        resp.ok(),
+                    { timeout: 10_000 },
+                );
+                await page.goto("/settings/account");
+                await profileLoaded;
+                await nameInput.fill(newName);
+                await expect(nameInput).toHaveValue(newName, { timeout: 2_000 });
 
-            await nameInput.press("Tab");
-            await expect(nameStatus).toHaveText("Saved", { timeout: 8_000 });
+                await nameInput.press("Tab");
+                await expect(nameStatus).toHaveText("Saved", { timeout: 8_000 });
 
-            // Navigate away and back; the freshly fetched profile must show newName.
-            await page.goto("/assistant");
-            await page.goto("/settings/account");
-            await expect(nameInput).toHaveValue(newName, { timeout: 8_000 });
-        }).toPass({ timeout: 90_000 });
+                // Navigate away and back; the freshly fetched profile must show newName.
+                await page.goto("/assistant");
+                await page.goto("/settings/account");
+                await expect(nameInput).toHaveValue(newName, { timeout: 8_000 });
+            }).toPass({ timeout: 90_000 });
+        } finally {
+            await page.evaluate(async (displayName) => {
+                await fetch("/api/user/profile", {
+                    method: "PATCH",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ displayName }),
+                });
+            }, originalName ?? null);
+        }
     });
 
     /* ── Test 7: BYOK provider cards and key dialogs ── */

@@ -3,18 +3,22 @@
  *
  * When an API call comes back 401 the pane asks the backend to refresh the
  * cookie session. That refresh can end three very different ways, and they
- * were previously collapsed into one: "Your session has expired. Sign in
- * again." A user on a dropped Wi-Fi link was told to sign in, while the pane
- * stayed signed in and offered nothing to click.
+ * were previously collapsed into one expiry message. A user on a dropped
+ * Wi-Fi link was told the session had ended, while it was still good.
  *
  * Pure, so each rule can be asserted without a network.
  */
-import { isNetworkError, isOffline, isTimeoutError } from "@pandian/client";
+import {
+  SESSION_UNAVAILABLE_MESSAGE,
+  isNetworkError,
+  isOffline,
+  isTimeoutError,
+} from "@pandian/client";
 
 export type SessionRefreshOutcome =
   /** The session came back. Re-run the request that got the 401. */
   | { kind: "refreshed" }
-  /** The refresh itself was rejected. Sign the pane out and show the gate. */
+  /** The refresh itself was rejected. End the pane's session and show the retry screen. */
   | { kind: "expired" }
   /** The refresh never got an answer. Nothing is known about the session. */
   | { kind: "unreachable" };
@@ -24,12 +28,11 @@ export const SESSION_CHECK_FAILED_MESSAGE =
   "Couldn't check your session. Check your connection and try again.";
 
 /** Shown for `expired`, by the toast and by any screen that failed on it. */
-export const SESSION_EXPIRED_MESSAGE =
-  "Your session has expired. Sign in again to continue.";
+export const SESSION_EXPIRED_MESSAGE = SESSION_UNAVAILABLE_MESSAGE;
 
 /**
  * Codes the API client gives the error for a 401 this layer has already
- * dealt with. The session toast (or the login gate) already told the user
+ * dealt with. The session toast (or the retry screen) already told the user
  * what happened, so the request's own `{"detail":"Not authenticated"}` must
  * not reach the screen as a second notice or as a screen's error text.
  */
@@ -129,7 +132,7 @@ function statusOf(error: unknown): number | null {
  * - Threw 401/403: same — the server answered, and its answer was "no".
  * - Threw anything else (transport, offline, timeout, a 5xx, a parse
  *   failure): the server never gave a verdict. Refusing to guess is the
- *   whole point; "sign in again" would be a fabrication.
+ *   whole point; "your session expired" would be a fabrication.
  */
 export function classifySessionRefresh(
   result:
@@ -164,8 +167,8 @@ function isReplayable(
  * - Refreshed: re-run the original request ONCE, so the caller gets the
  *   answer it asked for instead of a permission error the user never caused.
  *   Exactly once, so a backend that 401s everything cannot become a loop.
- * - Expired: hand back the original 401 and let the caller sign the pane out
- *   and say so — there is a login gate to click.
+ * - Expired: hand back the original 401 and let the caller end the pane's
+ *   session and say so — the retry screen is the way forward.
  * - Unreachable: hand back the original 401, but say the session could not
  *   be CHECKED. Claiming it expired would be a guess, and the pane is
  *   probably still signed in.

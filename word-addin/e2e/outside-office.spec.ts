@@ -30,7 +30,7 @@ test("outside Office the pane points to Word without signing in or reporting", a
   await page.goto("/taskpane.html");
 
   await expect(page.getByText("Open Pandian in Word")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Log in" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   // Let any deferred effect or report flush before asserting absence.
   await page.waitForTimeout(500);
   expect(sessionRequests).toEqual([]);

@@ -108,7 +108,7 @@ set_kv .env RATE_LIMIT_UPLOAD_SESSION_CREATE_MAX_PER_HOUR 100000
 
 touch "$FRONTEND/.env.local"
 [ -f "$FRONTEND/.env.local.hosted.bak" ] || cp "$FRONTEND/.env.local" "$FRONTEND/.env.local.hosted.bak"
-set_kv "$FRONTEND/.env.local" API_BASE_URL "http://localhost:3001"
+set_kv "$FRONTEND/.env.local" API_BASE_URL "http://127.0.0.1:3001"
 
 echo "Local stack ready: $API_URL (db: ${DB_URL%%\?*})"
 

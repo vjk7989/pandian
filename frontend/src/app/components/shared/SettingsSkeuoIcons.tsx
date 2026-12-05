@@ -11,7 +11,6 @@ import memory from "../../../../public/icons/settings/memory.svg";
 import models from "../../../../public/icons/settings/models.svg";
 import personalisation from "../../../../public/icons/settings/personalisation.svg";
 import privacy from "../../../../public/icons/settings/privacy.svg";
-import security from "../../../../public/icons/settings/security.svg";
 
 // The sections of a person's Settings and of an organization's, shown on
 // each area's overview page.
@@ -26,7 +25,6 @@ export const PrivacySkeuoIcon = (props: IconProps) => <SvgAssetIcon src={privacy
 export const AccountSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={account} {...props} />;
 export const PersonalisationSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={personalisation} {...props} />;
 export const AppearanceSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={appearance} {...props} />;
-export const SecuritySkeuoIcon = (props: IconProps) => <SvgAssetIcon src={security} {...props} />;
 export const ActivitySkeuoIcon = (props: IconProps) => <SvgAssetIcon src={activity} {...props} />;
 export const GeneralSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={general} {...props} />;
 export const MembersSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={members} {...props} />;

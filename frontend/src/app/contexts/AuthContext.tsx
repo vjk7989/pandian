@@ -13,9 +13,6 @@ import {
 import {
     clearLegacyBrowserAuthStorage,
     getAuthSession,
-    logout,
-    updateAuthEmail,
-    updateAuthPassword,
     type AuthUser,
 } from "@/app/lib/authApi";
 import { AUTH_SESSION_INVALIDATED_EVENT } from "@/app/lib/authEvents";
@@ -33,9 +30,6 @@ interface AuthContextType {
     isAuthenticated: boolean;
     authLoading: boolean;
     authError: string | null;
-    signOut: () => Promise<void>;
-    updateEmail: (email: string) => Promise<User>;
-    setPassword: (password: string) => Promise<void>;
     refreshSession: () => Promise<User | null>;
     retrySession: () => Promise<User | null>;
 }
@@ -47,7 +41,7 @@ const SESSION_ERROR_MESSAGE =
     "We could not check your session. Please try again.";
 /** One toast for the session, however many background checks fail. */
 const SESSION_TOAST_KEY = "auth-session";
-const EXPIRED_SESSION_MESSAGE = "Your session expired. Please log in again.";
+const EXPIRED_SESSION_MESSAGE = "Your session expired. Reload Pandian to continue.";
 /** Retry delays for a session check the server could not answer. */
 const SESSION_RETRY_BASE_MS = 1_000;
 const SESSION_RETRY_MAX_MS = 30_000;
@@ -325,32 +319,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }, [broadcastAuthState, fetchAndApplySession]);
 
-    const signOut = useCallback(async () => {
-        try {
-            await logout("local");
-            applySessionUser(null);
-            setAuthError(null);
-            broadcastAuthState("signed-out");
-        } catch (error) {
-            setAuthError("Unable to sign out. Please try again.");
-            throw error;
-        }
-    }, [applySessionUser, broadcastAuthState]);
-
-    const updateEmail = useCallback(async (email: string) => {
-        const { user: nextUser } = await updateAuthEmail(
-            email,
-            "/settings?emailChange=processed",
-        );
-        applySessionUser(nextUser);
-        return nextUser;
-    }, [applySessionUser]);
-
-    const setPassword = useCallback(async (password: string) => {
-        const { user: nextUser } = await updateAuthPassword(password);
-        applySessionUser(nextUser);
-    }, [applySessionUser]);
-
     // A fresh object here re-renders every consumer of this context on every
     // provider render, sign-in state change or not. Each callback above is
     // itself memoized, so this only changes when user/authLoading/authError do.
@@ -360,9 +328,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             isAuthenticated: !!user,
             authLoading,
             authError,
-            signOut,
-            updateEmail,
-            setPassword,
             refreshSession,
             retrySession: refreshSession,
         }),
@@ -370,9 +335,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             user,
             authLoading,
             authError,
-            signOut,
-            updateEmail,
-            setPassword,
             refreshSession,
         ],
     );

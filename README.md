@@ -78,15 +78,14 @@ the first account.
 
 ### Telemetry
 
-Pandian sends scrubbed error reports (no document content, user identities, or
-request data) to the project's Sentry by default. Development builds (`next dev`,
-the backend run from source, the add-in's dev server) send nothing unless you
-set a DSN yourself. Set `SENTRY_DISABLED=true` to
-opt out, or set `SENTRY_DSN` and `FRONTEND_SENTRY_DSN` to use your own. The
-backend's structured logs and counters are sent only if you set
-`SENTRY_LOGS=on`. Both
-take effect at runtime for the published images as well, because browser
-reports travel through the Next server. See the
+Telemetry is **off**: no Sentry project ships with Pandian, and nothing is
+sent anywhere unless you set a DSN yourself. Set `SENTRY_DSN` and
+`FRONTEND_SENTRY_DSN` to report scrubbed errors (no document content, user
+identities, or request data) to your own Sentry; `SENTRY_DISABLED=true` forces
+it off even then. The backend's structured logs and counters are sent only if
+you set `SENTRY_LOGS=on`. DSN and opt-out settings take effect at runtime for
+the published images as well, because browser reports travel through the Next
+server. See the
 [observability guide](docs/observability.md) for the exact policy, per-runtime
 variables, and the [Sentry data audit](docs/sentry-data-audit.md).
 

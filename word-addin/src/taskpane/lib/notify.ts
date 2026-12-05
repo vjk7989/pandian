@@ -16,6 +16,7 @@ import { BACKEND_REPORTING_OWNER, releaseName } from "@pandian/client";
  */
 import {
   buildSupportIssueUrl,
+  SESSION_UNAVAILABLE_TITLE,
   describeError,
   type DescribeErrorOptions,
   type UserFacingError,
@@ -182,11 +183,11 @@ async function handOffToSupport(error: SupportErrorFields): Promise<void> {
  * user caused and does not need to hear about.
  */
 export const notifyError = createErrorNotifier<NotifyErrorOptions>({
-  // A 401 the session layer already handled: its own toast (or the login
-  // gate) said what happened, so a second notice would only repeat it with
+  // A 401 the session layer already handled: its own toast (or the retry
+  // screen) said what happened, so a second notice would only repeat it with
   // the request's raw "Not authenticated". After an unreachable check the
   // screen's Retry runs once the check succeeds again; an expired session
-  // queues nothing, since the sign-out already dropped that session's work.
+  // queues nothing, since ending the session already dropped its work.
   beforeShow: (error, described, options) => {
     reportRealFault(error, described, options.operation);
     if (!isSessionHandledError(described)) return false;
@@ -212,13 +213,12 @@ export const notifyError = createErrorNotifier<NotifyErrorOptions>({
 
 /**
  * One deduped toast when the backend says the session is gone and a refresh
- * could not bring it back. No "Retry": there is nothing to retry until the
- * user signs in again.
+ * could not bring it back. No "Retry": the pane drops to its retry screen.
  */
 export function notifySessionExpired(): void {
   showToast({
     tone: "error",
-    title: "Sign in required",
+    title: SESSION_UNAVAILABLE_TITLE,
     message: SESSION_EXPIRED_MESSAGE,
     dedupeKey: "session-expired",
   });
@@ -226,8 +226,8 @@ export function notifySessionExpired(): void {
 
 /**
  * The refresh never reached the backend, so nothing is known about the
- * session. Do NOT say it expired: the pane is probably still signed in and
- * the user has a connection to fix, not a password to type. `onRetry`
+ * session. Do NOT say it expired: the session is probably still good and
+ * the user has a connection to fix. `onRetry`
  * re-checks the session.
  */
 export function notifySessionCheckFailed(

@@ -46,9 +46,9 @@ COPY --from=build /packages/contracts /packages/contracts
 # no .git), so the release is pandian@<version>.
 ARG PANDIAN_VERSION=
 ARG GIT_SHA=
-# Reporting defaults a fork's published image can bake in (both stay
-# overridable at runtime): SENTRY_DISABLED=true for a fork without its own
-# Sentry, or the fork's own backend DSN. Keep these separate from runtime
+# Reporting defaults a published image can bake in (both stay overridable at
+# runtime): the repository's own backend DSN, or SENTRY_DISABLED=true to force
+# reporting off. With neither, reporting is off. Keep these separate from runtime
 # variables so empty Compose env_file values cannot erase the baked defaults.
 ARG SENTRY_DISABLED=
 ARG SENTRY_DSN=

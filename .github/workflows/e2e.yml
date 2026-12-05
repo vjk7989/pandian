@@ -12,8 +12,9 @@
 # web gateway, backend, auth, database, storage and assistant streaming layers.
 # This verifies application flows, not the quality/availability of a live model.
 #
-# Each worker creates its own account through e2e/fixtures.ts and e2e/users.ts.
-# auth.setup.ts creates only the isolated logout account. No login secret is needed.
+# Single-user local mode: the backend signs every request in as its one local
+# user, so there are no accounts or login secrets. auth.setup.ts only finishes
+# that user's onboarding once.
 name: e2e
 
 on:
@@ -162,14 +163,16 @@ jobs:
         renderer: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'stress')) && '["production","development"]' || '["production"]') }}
     runs-on: ubuntu-latest
     env:
-      # Login credentials come from e2e/users.ts; pin only the browser origin.
+      # No login: single-user local mode. Pin only the browser origin.
       PLAYWRIGHT_BASE_URL: http://localhost:3000
       REACT_STRESS: ${{ matrix.renderer == 'development' && '1' || '0' }}
       # The 4-vCPU runner also hosts Postgres, the API and Next. Three
       # development browsers at 4x CPU throttle starved unrelated route commits
       # even after successful API/RSC responses. Keep per-browser stress and
       # zero retries; limit contention instead of extending assertion deadlines.
-      E2E_WORKERS: ${{ matrix.renderer == 'development' && '2' || '3' }}
+      # Every worker is the same local user, so workers would share project,
+      # chat and workflow lists: run the full-stack specs on one worker.
+      E2E_WORKERS: "1"
       # Dummy key enables model selection; the SDK's existing endpoint override
       # sends every Anthropic request to the loopback fixture, never a provider.
       ANTHROPIC_API_KEY: e2e-local-key
@@ -329,7 +332,7 @@ jobs:
       - name: Write web env
         run: |
           {
-            echo "API_BASE_URL=http://localhost:3001"
+            echo "API_BASE_URL=http://127.0.0.1:3001"
             echo "SENTRY_DISABLED=true"
             echo "NEXT_PUBLIC_SENTRY_DISABLED=true"
           } > frontend/.env.local
@@ -391,7 +394,7 @@ jobs:
             echo "PANDIAN_WORKFLOWS_REF=ce62e6a2d3f47e1d3567a4f2edc61898cfe9e78a"
             echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
             echo "ANTHROPIC_BASE_URL=$ANTHROPIC_BASE_URL"
-            # Error reporting is on by default; CI runs must not report.
+            # No DSN is set, so nothing reports; keep CI explicit anyway.
             echo "SENTRY_DISABLED=true"
           } >> backend/.env
 
@@ -411,7 +414,7 @@ jobs:
           fi
 
       - name: Wait for servers
-        run: npx wait-on http://localhost:3001/health http://localhost:3000 --timeout 120000
+        run: npx wait-on http://127.0.0.1:3001/health http://localhost:3000 --timeout 120000
 
       # Precompile static routes so cold Turbopack work does not consume UI
       # assertion budgets. Development overlays remain visible to the tests.
@@ -424,7 +427,7 @@ jobs:
       - name: Warm development routes
         if: matrix.renderer == 'development'
         run: |
-          for route in login onboarding/profile onboarding/practice assistant projects tabular-reviews workflows settings; do
+          for route in onboarding/profile onboarding/practice assistant projects tabular-reviews workflows settings; do
             curl --fail --silent --max-time 120 "http://localhost:3000/$route" > /dev/null
           done
           for route in assistant/chat/warm projects/warm projects/warm/assistant/chat/warm \
@@ -434,13 +437,13 @@ jobs:
           done
           wait
           # HTML warmup does not compile the catch-all API gateway. The first
-          # invalid-login test otherwise spends its warning assertion waiting
-          # for cold session/login requests. An anonymous 401 proves the Next
-          # gateway and backend have both answered before browser tests start.
+          # browser test otherwise spends its assertions waiting for cold
+          # session requests. A 200 with the local user proves the Next gateway
+          # and backend have both answered before browser tests start.
           status=$(curl --silent --show-error --max-time 120 --output /dev/null \
             --write-out '%{http_code}' http://localhost:3000/api/auth/session)
-          if [ "$status" != "401" ]; then
-            echo "Expected anonymous API session probe to return 401; received $status" >&2
+          if [ "$status" != "200" ]; then
+            echo "Expected the API session probe to return 200 (the local user); received $status" >&2
             exit 1
           fi
 
@@ -448,7 +451,7 @@ jobs:
       # is responsible for the servers above; Playwright just drives them.
       # `chromium` is every full-stack spec (plus its `setup` dependency); the
       # mocked-API specs run in the `synthetic` job above. E2E_WORKERS (job env)
-      # sets the parallel workers, each signed in as its own user.
+      # sets the parallel workers (one: they all share the local user).
       - name: Run Playwright
         run: npx playwright test --project=chromium
 

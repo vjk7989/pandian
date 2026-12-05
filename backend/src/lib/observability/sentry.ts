@@ -3,8 +3,8 @@
 //
 // Design rules, in priority order:
 //
-//   1. ON BY DEFAULT for community installs; SENTRY_DISABLED=true opts out.
-//      An explicit DSN overrides Pandian's project. Test processes stay disabled
+//   1. OFF unless SENTRY_DSN is set: no DSN ships with the code. SENTRY_DISABLED=true
+//      forces it off even with a DSN. Test processes stay disabled
 //      unless SENTRY_ALLOW_IN_TESTS=true is explicitly set.
 //   2. NEVER LEAK DOCUMENT CONTENT OR CREDENTIALS. This is a legal platform:
 //      request bodies carry privileged documents and chat transcripts, and
@@ -318,44 +318,39 @@ export function redactShaped(value: unknown, depth = 0): unknown {
 }
 
 /**
- * The Pandian project's own Sentry projects. A DSN is a write-only address:
- * it lets an SDK post events and nothing else, so it is public by design
- * (it ships in every browser bundle). Community installs report here by
- * default so the project learns what forks run into; the opt-out and the
- * override are one variable each (see resolveDsn).
+ * Shared Sentry projects whose daily quota the 50-events-a-day ceiling protects
+ * (see eventBudgetLimits). No project ships with the code: telemetry is off
+ * until the operator sets a DSN, so a DSN set on purpose is not ceilinged.
  */
-export const PANDIAN_SENTRY_DSN = {
-  backend:
-    "https://d0d66029ed783707289c965cd3d5c868@o4512288166510592.ingest.us.sentry.io/4512288204718080",
-  frontend:
-    "https://fa97921af9f387723a4bc3d42dd7bb44@o4512288166510592.ingest.us.sentry.io/4512288207798272",
-  wordAddin:
-    "https://2b90028876534676ea38580cfc61cdde@o4512288166510592.ingest.us.sentry.io/4512288210812928",
-} as const;
+export const SHARED_SENTRY_DSNS: readonly string[] = [];
 
 export type DsnResolution = {
   dsn: string;
   /**
-   * Where the DSN came from; "default" means the Pandian project's Sentry and
-   * "development" means off because this is a development build.
+   * Where the DSN came from: "env" is one the operator set; "unset" means none
+   * was given and "invalid" that the one given does not parse (reporting is off
+   * either way); "development" means off because this is a development build.
    */
-  source: "disabled" | "env" | "default" | "development";
+  source: "disabled" | "env" | "unset" | "invalid" | "development";
 };
 
+/** https?://<key>@<host>[/<path>]/<numeric project>, the shape Sentry itself requires. */
+const DSN_SHAPE = /^https?:\/\/[^\s:@/]+(?::[^\s@/]*)?@[^\s/@]+(?:\/[^\s?#]*)?\/\d+\/?$/;
+
 /**
- * Off if the runtime's *_SENTRY_DISABLED is "true"; the runtime's own DSN
- * when one is set (a self-hoster's own Sentry); otherwise the built-in Pandian
- * project DSN. Test processes are guarded separately by the caller.
+ * Off if the runtime's *_SENTRY_DISABLED is "true"; the runtime's own DSN when
+ * one is set and well-formed; otherwise off ("unset", or "invalid" for a value
+ * that does not parse as a DSN): telemetry is opt-in. Test processes are
+ * guarded separately by the caller.
  */
 export function resolveDsn(input: {
   disabled?: string;
   dsn?: string;
-  fallback: string;
   /**
    * A development build (`next dev`, `tsx watch`, the add-in's webpack dev
-   * server): a contributor's laptop, not an install. It never falls back to
-   * the Pandian project; only a DSN set on purpose (your own project, or the
-   * local sink in scripts/sentry-sink.mjs) turns it on.
+   * server): a contributor's laptop, not an install. Only a DSN set on
+   * purpose (your own project, or the local sink in scripts/sentry-sink.mjs)
+   * turns it on.
    */
   development?: boolean;
 }): DsnResolution {
@@ -363,9 +358,13 @@ export function resolveDsn(input: {
     return { dsn: "", source: "disabled" };
   }
   const explicit = input.dsn?.trim();
-  if (explicit) return { dsn: explicit, source: "env" };
+  if (explicit) {
+    return DSN_SHAPE.test(explicit)
+      ? { dsn: explicit, source: "env" }
+      : { dsn: "", source: "invalid" };
+  }
   if (input.development) return { dsn: "", source: "development" };
-  return { dsn: input.fallback, source: "default" };
+  return { dsn: "", source: "unset" };
 }
 
 /**
@@ -721,7 +720,7 @@ export function backendBuildMode(
 /**
  * SENTRY_SOURCE_RUN_IS_INSTALL=true: a self-hoster who runs the backend from
  * its TypeScript source in production says "this source run is an install".
- * It then reports like the compiled image (Pandian project by default,
+ * It then reports like the compiled image (to the DSN set on purpose,
  * environment self-hosted, build_mode production). Off unless exactly "true"
  * (any case), and absent from every example value, so a contributor's
  * checkout never turns it on by copying a file.
@@ -735,15 +734,12 @@ export function sentryConfiguration(
   sourceRun: boolean = isDevelopmentBuild(),
   stamp: BuildIdentity = stampedBuildIdentity(),
 ) {
-  // ON BY DEFAULT for installs: without SENTRY_DISABLED or a DSN of your own,
-  // errors go to the Pandian project's Sentry as a community install (see the
-  // README's Telemetry section). A development build stays off unless a DSN
-  // is set on purpose. Only Pandian's own deployment sets SENTRY_INSTALL.
+  // OFF unless SENTRY_DSN is set: no DSN ships with the code, so nothing is
+  // initialised and nothing leaves the machine until the operator opts in.
   const development = sourceRun && !sourceRunIsInstall(env);
   const resolved = resolveDsn({
     disabled: env.SENTRY_DISABLED?.trim() || env.PANDIAN_BUILD_SENTRY_DISABLED,
     dsn: env.SENTRY_DSN?.trim() || env.PANDIAN_BUILD_SENTRY_DSN,
-    fallback: PANDIAN_SENTRY_DSN.backend,
     development,
   });
   const dsn = resolved.dsn;
@@ -778,7 +774,7 @@ export function sentryConfiguration(
     // sending transactions.
     tracesSampleRate: parseRate(env.SENTRY_TRACES_SAMPLE_RATE, 0),
     debug: env.SENTRY_DEBUG === "true",
-    ...eventBudgetLimits(env.SENTRY_MAX_REPEAT_EVENTS_PER_DAY, dsn, Object.values(PANDIAN_SENTRY_DSN)),
+    ...eventBudgetLimits(env.SENTRY_MAX_REPEAT_EVENTS_PER_DAY, dsn, SHARED_SENTRY_DSNS),
   };
 }
 
@@ -1027,6 +1023,14 @@ export function initSentry(
 ): boolean {
   if (initialized) return true;
   const config = sentryConfiguration(env, sourceRun);
+  if (config.dsnSource === "invalid") {
+    // Never echo the value: it is operator input that may hold a key.
+    console.warn("[sentry] SENTRY_DSN is set but not a valid DSN; telemetry stays off");
+    return false;
+  }
+  // No DSN is the default (telemetry is opt-in): nothing is initialised and
+  // nothing is printed.
+  if (config.dsnSource === "unset") return false;
   if (!config.enabled) {
     if (env.NODE_ENV !== "test") {
       console.log(
@@ -1093,18 +1097,10 @@ export function initSentry(
     });
   }
   installProcessWarningReporter(env);
-  if (config.dsnSource === "default") {
-    console.log(
-      `[sentry] enabled for ${role} → Pandian project Sentry (${config.install} install, ` +
-        `release ${config.release}). ` +
-        "Opt out with SENTRY_DISABLED=true or point SENTRY_DSN at your own project.",
-    );
-  } else {
-    console.log(
-      `[sentry] enabled for ${role} (environment ${config.environment}` +
-        `, release ${config.release})`,
-    );
-  }
+  console.log(
+    `[sentry] enabled for ${role} (environment ${config.environment}` +
+      `, release ${config.release})`,
+  );
   if (config.release.startsWith(`pandian@${UNVERSIONED}`) && env.NODE_ENV === "production") {
     // Only a build that found neither PANDIAN_VERSION nor the VERSION file gets
     // here (docs/observability.md); its events cannot be told apart.

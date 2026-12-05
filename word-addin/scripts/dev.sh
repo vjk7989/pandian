@@ -172,7 +172,7 @@ if [ "$BACKEND_OK" != 1 ]; then
     echo "    The add-in needs Pandian running before it does anything useful. Start it:"
     echo "      (backend/)    npm run dev        # the Pandian API on :3001"
     echo "    and make sure backend/.env contains the Supabase server configuration."
-    echo "    Then re-run this script. To launch anyway, set FORCE=1 (sign-in will fail until Pandian is up)."
+    echo "    Then re-run this script. To launch anyway, set FORCE=1 (the pane cannot reach Pandian until it is up)."
     [ "${FORCE:-0}" = 1 ] || exit 1
     warn "FORCE=1 set — launching despite the backend being down."
 fi

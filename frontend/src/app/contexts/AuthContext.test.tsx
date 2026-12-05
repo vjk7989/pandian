@@ -11,23 +11,14 @@ import {
 const {
     clearLegacyBrowserAuthStorage,
     getAuthSession,
-    logout,
-    updateAuthEmail,
-    updateAuthPassword,
 } = vi.hoisted(() => ({
     clearLegacyBrowserAuthStorage: vi.fn(),
     getAuthSession: vi.fn(),
-    logout: vi.fn(),
-    updateAuthEmail: vi.fn(),
-    updateAuthPassword: vi.fn(),
 }));
 
 vi.mock("@/app/lib/authApi", () => ({
     clearLegacyBrowserAuthStorage,
     getAuthSession,
-    logout,
-    updateAuthEmail,
-    updateAuthPassword,
 }));
 
 const user = {
@@ -38,18 +29,12 @@ const user = {
 };
 
 function Consumer() {
-    const { user: currentUser, authLoading, authError, signOut } = useAuth();
+    const { user: currentUser, authLoading, authError } = useAuth();
     return (
         <>
             <span data-testid="user">{currentUser?.email ?? "signed-out"}</span>
             <span data-testid="loading">{String(authLoading)}</span>
             <span data-testid="error">{authError ?? ""}</span>
-            <button
-                type="button"
-                onClick={() => void signOut().catch(() => {})}
-            >
-                Sign out
-            </button>
         </>
     );
 }
@@ -59,10 +44,7 @@ describe("AuthProvider", () => {
     beforeEach(() => {
         clearToasts();
         getAuthSession.mockReset();
-        logout.mockReset();
         clearLegacyBrowserAuthStorage.mockReset();
-        updateAuthEmail.mockReset();
-        updateAuthPassword.mockReset();
         window.localStorage.clear();
     });
 
@@ -134,26 +116,6 @@ describe("AuthProvider", () => {
         );
     });
 
-    it("keeps the user signed in and exposes an error when logout fails", async () => {
-        getAuthSession.mockResolvedValue(user);
-        logout.mockRejectedValue(new Error("network failure"));
-        render(
-            <AuthProvider>
-                <Consumer />
-            </AuthProvider>,
-        );
-        await screen.findByText(user.email);
-
-        fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-
-        await waitFor(() =>
-            expect(screen.getByTestId("error")).toHaveTextContent(
-                "Unable to sign out",
-            ),
-        );
-        expect(screen.getByTestId("user")).toHaveTextContent(user.email);
-    });
-
     it("applies a sign-out broadcast from another tab", async () => {
         getAuthSession.mockResolvedValue(user);
         render(
@@ -180,9 +142,8 @@ describe("AuthProvider", () => {
         );
     });
 
-    it("clears leftover toasts when the user signs out", async () => {
+    it("clears leftover toasts when another tab signs out", async () => {
         getAuthSession.mockResolvedValue(user);
-        logout.mockResolvedValue(undefined);
 
         render(
             <AuthProvider>
@@ -204,7 +165,12 @@ describe("AuthProvider", () => {
         });
         expect(await screen.findByRole("alert")).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+        const event = new Event("storage") as StorageEvent;
+        Object.defineProperties(event, {
+            key: { value: "pandian-auth-state-change" },
+            newValue: { value: JSON.stringify({ state: "signed-out", nonce: "another-tab" }) },
+        });
+        window.dispatchEvent(event);
 
         await waitFor(() =>
             expect(screen.getByTestId("user")).toHaveTextContent("signed-out"),

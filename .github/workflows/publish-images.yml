@@ -24,13 +24,13 @@
 # cache key). Secret contents are not part of BuildKit's cache key, so the
 # frontend's `app` stage bypasses the cache for new builds (no-cache-filters).
 # Saved builds are reused on retries; their maps are checked via Sentry's API.
-# Upstream publication requires complete Sentry configuration before any
-# registry lookup or build, so a missing secret cannot create a mapless release.
+# Publication never requires Sentry: with no SENTRY_* secrets or variables set,
+# images are built with reporting off and no upload or release is attempted.
 #
 # Forks. The image owner is the repository owner, so a fork publishes to its
 # own namespace with no setup. Where events go is decided together with where
-# maps go, never silently upstream: the upstream repository bakes the built-in
-# Pandian DSNs; a fork that sets FORK_SENTRY_DSN_* variables bakes its own DSNs
+# maps go, and no project's DSN is built into the code: a repository that sets
+# FORK_SENTRY_DSN_* variables bakes its own DSNs
 # (and uploads maps when SENTRY_ORG/SENTRY_PROJECT_*/SENTRY_AUTH_TOKEN are set
 # too); a fork that sets nothing publishes images with reporting off.
 #
@@ -64,7 +64,6 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  UPSTREAM_OWNER: open-legal-products
 
 jobs:
   identity:
@@ -121,9 +120,9 @@ jobs:
           release="pandian@${version}+${SHA:0:12}"
 
           # Where events go (baked into the images) and whether maps are uploaded.
-          if [[ "$owner" == "open-legal-products" ]]; then
-            reporting=upstream
-          elif [[ -n "$FORK_DSN_FRONTEND" && -n "$FORK_DSN_BACKEND" ]]; then
+          # No project's DSN is built in: reporting is on only when this
+          # repository sets its own DSN variables.
+          if [[ -n "${FORK_DSN_FRONTEND//[[:space:]]/}" && -n "${FORK_DSN_BACKEND//[[:space:]]/}" ]]; then
             reporting=fork
           else
             reporting=off
@@ -133,12 +132,6 @@ jobs:
                 && -n "${SENTRY_PROJECT_FRONTEND//[[:space:]]/}" \
                 && -n "${SENTRY_PROJECT_BACKEND//[[:space:]]/}" && "$HAS_TOKEN" == "true" ]]; then
             upload_maps=true
-          fi
-          # Saved images are never rebuilt on retry. Refuse an upstream run
-          # before creating one without maps, even for main or manual builds.
-          if [[ "$reporting" == "upstream" && "$upload_maps" != "true" ]]; then
-            echo "::error::Upstream image publication requires secret SENTRY_AUTH_TOKEN and variables SENTRY_ORG, SENTRY_PROJECT_FRONTEND, SENTRY_PROJECT_BACKEND; refusing to publish without source maps"
-            exit 1
           fi
 
           {
