@@ -471,8 +471,8 @@ describe("AssistantMessage timeline", () => {
                 <AssistantMessage events={[delegation({ status: "failed" }), { type: "content", text: "Done." }]} />,
             );
             openTimeline();
-            const fill = container.querySelector('[data-slot="subagent-icon"] linearGradient[id$="-m-glassFill"] stop');
-            expect((fill as SVGStopElement).style.stopColor.replace(/\s/g, "")).toBe("rgb(248,113,113)");
+            const arc = container.querySelector('[data-slot="subagent-icon"] [data-part="arc"]');
+            expect(arc?.getAttribute("stroke")).toBe("#DC2626");
         });
 
         it("keeps a subagent's colour when Pandian resumes it later in the answer", () => {

@@ -1,78 +1,62 @@
 "use client";
 
-import React, { useId, useSyncExternalStore } from "react";
+import React, { useSyncExternalStore } from "react";
 
-const DEGREES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
-const STOP_TRANSITION = "stop-color 220ms ease, stop-opacity 220ms ease";
-
+/**
+ * The Pandian mark: a navy ring with a 270-degree arc whose ends are saffron,
+ * a 24-spoke wheel and a saffron hub. The geometry is that of
+ * frontend/src/app/icon.svg (512 x 512), which is the single source of the
+ * logo; keep the two in step.
+ */
 type IconPalette = {
-    fillStops: [string, string, string, string];
-    fillOpacities: [number, number, number, number];
-    specularStops: [number, number, number, number];
-    borderStops: [string, string, string];
-    borderOpacities: [number, number, number];
-    innerStops: [string, string, string, string];
-    innerOpacities: [number, number, number, number];
+    /** The arc, the ring and the spokes. */
+    primary: string;
+    /** The arc's end segments and the hub. */
+    accent: string;
+    /** The dot at the hub's centre. */
+    hub: string;
 };
 
-const DEFAULT_PALETTE: IconPalette = {
-    fillStops: ["#0a0a0a", "#151515", "#080808", "#111111"],
-    fillOpacities: [0.9, 0.8, 0.85, 0.9],
-    specularStops: [0.5, 0.2, 0, 0],
-    borderStops: ["#ffffff", "#666666", "#ffffff"],
-    borderOpacities: [0.3, 0.1, 0.2],
-    innerStops: ["#ffffff", "#777777", "#222222", "#ffffff"],
-    innerOpacities: [0, 0.08, 0.05, 0],
+const BRAND_PALETTE: IconPalette = {
+    primary: "#1F2A5A",
+    accent: "#F28C28",
+    hub: "#1F2A5A",
+};
+
+// The navy parts would vanish on a dark surface, so they lighten; the saffron
+// stays. The hub dot is a near-black slate, so it reads as a hole in the wheel.
+const DARK_BRAND_PALETTE: IconPalette = {
+    primary: "#E2E8F0",
+    accent: "#F28C28",
+    hub: "#0F172A",
 };
 
 const DONE_PALETTE: IconPalette = {
-    fillStops: ["#4ade80", "#86efac", "#22c55e", "#bbf7d0"],
-    fillOpacities: [0.95, 0.88, 0.9, 0.94],
-    specularStops: [0.68, 0.32, 0.03, 0],
-    borderStops: ["#f0fdf4", "#86efac", "#dcfce7"],
-    borderOpacities: [0.42, 0.24, 0.3],
-    innerStops: ["#ffffff", "#dcfce7", "#4ade80", "#ffffff"],
-    innerOpacities: [0, 0.16, 0.08, 0],
+    primary: "#16A34A",
+    accent: "#86EFAC",
+    hub: "#14532D",
 };
 
 const ERROR_PALETTE: IconPalette = {
-    fillStops: ["#f87171", "#fca5a5", "#ef4444", "#fecaca"],
-    fillOpacities: [0.95, 0.88, 0.9, 0.94],
-    specularStops: [0.68, 0.32, 0.03, 0],
-    borderStops: ["#fef2f2", "#fca5a5", "#fee2e2"],
-    borderOpacities: [0.42, 0.24, 0.3],
-    innerStops: ["#ffffff", "#fee2e2", "#f87171", "#ffffff"],
-    innerOpacities: [0, 0.16, 0.08, 0],
+    primary: "#DC2626",
+    accent: "#FCA5A5",
+    hub: "#7F1D1D",
 };
 
 // Tints that tell several marks apart, such as subagents working side by
-// side. Each follows the status palettes' recipe one step darker on one
-// Tailwind hue (fill 500/400/600/300, border 100/400/200, inner
-// white/200/500/white), so a small mark keeps its colour against a light
-// surface. Red and green are left out so a tint never reads as an error or
-// as done.
-type TintScale = [string, string, string, string, string, string];
-
-function tintPalette([c100, c200, c300, c400, c500, c600]: TintScale): IconPalette {
-    return {
-        fillStops: [c500, c400, c600, c300],
-        fillOpacities: [0.95, 0.88, 0.9, 0.94],
-        specularStops: [0.68, 0.32, 0.03, 0],
-        borderStops: [c100, c400, c200],
-        borderOpacities: [0.42, 0.24, 0.3],
-        innerStops: ["#ffffff", c200, c500, "#ffffff"],
-        innerOpacities: [0, 0.16, 0.08, 0],
-    };
+// side: Tailwind's 600 for the navy parts and 300 for the saffron ones. Red
+// and green are left out so a tint never reads as an error or as done.
+function tint(c300: string, c600: string): IconPalette {
+    return { primary: c600, accent: c300, hub: c600 };
 }
 
-// Tailwind 100–600 for each hue.
 const TINT_PALETTES = {
-    sky: tintPalette(["#e0f2fe", "#bae6fd", "#7dd3fc", "#38bdf8", "#0ea5e9", "#0284c7"]),
-    violet: tintPalette(["#ede9fe", "#ddd6fe", "#c4b5fd", "#a78bfa", "#8b5cf6", "#7c3aed"]),
-    amber: tintPalette(["#fef3c7", "#fde68a", "#fcd34d", "#fbbf24", "#f59e0b", "#d97706"]),
-    pink: tintPalette(["#fce7f3", "#fbcfe8", "#f9a8d4", "#f472b6", "#ec4899", "#db2777"]),
-    teal: tintPalette(["#ccfbf1", "#99f6e4", "#5eead4", "#2dd4bf", "#14b8a6", "#0d9488"]),
-    indigo: tintPalette(["#e0e7ff", "#c7d2fe", "#a5b4fc", "#818cf8", "#6366f1", "#4f46e5"]),
+    sky: tint("#7dd3fc", "#0284c7"),
+    violet: tint("#c4b5fd", "#7c3aed"),
+    amber: tint("#fcd34d", "#d97706"),
+    pink: tint("#f9a8d4", "#db2777"),
+    teal: tint("#5eead4", "#0d9488"),
+    indigo: tint("#a5b4fc", "#4f46e5"),
 } satisfies Record<string, IconPalette>;
 
 export type PandianIconTint = keyof typeof TINT_PALETTES;
@@ -80,23 +64,27 @@ export type PandianIconTint = keyof typeof TINT_PALETTES;
 /** The tints in the order a list of marks should take them. */
 export const PANDIAN_ICON_TINTS = Object.keys(TINT_PALETTES) as PandianIconTint[];
 
-// The dark mark, inverted for dark surfaces: white glass blades, with the
-// depth cues (inner shading, hairline border) darkened instead of lightened
-// so overlapping blades stay readable against a dark background.
-const WHITE_PALETTE: IconPalette = {
-    fillStops: ["#ffffff", "#eef2f7", "#f8fafc", "#ffffff"],
-    fillOpacities: [0.95, 0.85, 0.9, 0.95],
-    specularStops: [0.7, 0.3, 0, 0],
-    borderStops: ["#0f172a", "#475569", "#0f172a"],
-    borderOpacities: [0.28, 0.12, 0.18],
-    innerStops: ["#0f172a", "#334155", "#e2e8f0", "#0f172a"],
-    innerOpacities: [0, 0.1, 0.06, 0],
-};
+const CENTRE = 256;
+const SPOKE_COUNT = 24;
+const SPOKE_INNER = 34;
+const SPOKE_OUTER = 146;
+
+const round = (value: number) => Math.round(value * 10) / 10;
+
+/** The wheel's spokes, 15 degrees apart from the hub to the ring. */
+const SPOKES = Array.from({ length: SPOKE_COUNT }, (_, index) => {
+    const angle = (index * 2 * Math.PI) / SPOKE_COUNT;
+    const at = (radius: number) => ({
+        x: round(CENTRE + radius * Math.cos(angle)),
+        y: round(CENTRE + radius * Math.sin(angle)),
+    });
+    return { from: at(SPOKE_INNER), to: at(SPOKE_OUTER) };
+});
 
 // The mark is inline SVG, so the neutral-palette dark remapping in
 // globals.css cannot reach it; it watches the document theme class itself.
 // One observer serves every icon on the page. Targets that never set the
-// class (the Word add-in) always read false and keep the dark mark.
+// class (the Word add-in) always read false and keep the brand colours.
 const themeListeners = new Set<() => void>();
 let themeObserver: MutationObserver | null = null;
 
@@ -140,105 +128,46 @@ function useDarkTheme(): boolean {
     );
 }
 
-function GlassGradient({
-    offsets,
-    colors,
-    opacities,
-    ...props
-}: React.SVGProps<SVGLinearGradientElement> & {
-    offsets: number[];
-    colors: string | string[];
-    opacities: number[];
-}) {
-    return (
-        <linearGradient {...props}>
-            {offsets.map((offset, index) => (
-                <stop
-                    key={offset}
-                    offset={`${offset}%`}
-                    style={{
-                        stopColor: typeof colors === "string" ? colors : colors[index],
-                        stopOpacity: opacities[index],
-                        transition: STOP_TRANSITION,
-                    }}
-                />
-            ))}
-        </linearGradient>
-    );
-}
-
-function Blades({ ids }: { ids: Record<string, string> }) {
-    return (
-        <g transform="translate(250, 250)">
-            {DEGREES.map((deg) => (
-                <g key={deg} transform={`rotate(${deg})`}>
-                    <use
-                        href={`#${ids.blade}`}
-                        fill={`url(#${ids.glassFill})`}
-                    />
-                    <use
-                        href={`#${ids.blade}`}
-                        fill={`url(#${ids.innerLight})`}
-                    />
-                    <use
-                        href={`#${ids.blade}`}
-                        fill={`url(#${ids.specular})`}
-                        clipPath={`url(#${ids.topClip})`}
-                    />
-                    <use
-                        href={`#${ids.blade}`}
-                        fill="none"
-                        stroke={`url(#${ids.glassBorder})`}
-                        strokeWidth="0.8"
-                    />
-                </g>
-            ))}
-        </g>
-    );
-}
-
 export function PandianIcon({
     spin = false,
     done = false,
     error = false,
-    pandian = false,
-    tint,
+    tint: tintName,
     size = 24,
     style,
+    label,
 }: {
     spin?: boolean;
     done?: boolean;
     error?: boolean;
-    pandian?: boolean;
     /** A colour for the mark; the status palettes take precedence. */
     tint?: PandianIconTint;
     size?: number;
     style?: React.CSSProperties;
+    /**
+     * The mark's accessible name, for when it stands alone ("Pandian").
+     * Left out, the mark is decorative: beside the wordmark or other text
+     * that already names it.
+     */
+    label?: string;
 }) {
-    void pandian;
-    const id = useId().replace(/:/g, "");
     const darkTheme = useDarkTheme();
     const palette = error
         ? ERROR_PALETTE
         : done
           ? DONE_PALETTE
-          : tint
-            ? TINT_PALETTES[tint]
+          : tintName
+            ? TINT_PALETTES[tintName]
             : darkTheme
-              ? WHITE_PALETTE
-              : DEFAULT_PALETTE;
-    const m = {
-        glassFill: `${id}-m-glassFill`,
-        specular: `${id}-m-specular`,
-        glassBorder: `${id}-m-glassBorder`,
-        innerLight: `${id}-m-innerLight`,
-        topClip: `${id}-m-topClip`,
-        blade: `${id}-m-blade`,
-    };
+              ? DARK_BRAND_PALETTE
+              : BRAND_PALETTE;
+    const named = label
+        ? ({ role: "img", "aria-label": label } as const)
+        : ({ "aria-hidden": true, focusable: false } as const);
 
     return (
         <span
-            className="shrink-0 inline-block animate-[spin_3s_linear_infinite]"
+            className="shrink-0 inline-block animate-[spin_3s_linear_infinite] motion-reduce:animate-none"
             style={{
                 animationPlayState: spin ? "running" : "paused",
                 ...style,
@@ -246,50 +175,49 @@ export function PandianIcon({
         >
             <svg
                 xmlns="http://www.w3.org/2000/svg"
-                viewBox="100 100 300 300"
+                viewBox="0 0 512 512"
                 width={size}
                 height={size}
                 style={{ display: "block" }}
+                {...named}
             >
-                <defs>
-                    <GlassGradient
-                        id={m.glassFill}
-                        x1="0%" y1="0%" x2="100%" y2="100%"
-                        offsets={[0, 30, 70, 100]}
-                        colors={palette.fillStops}
-                        opacities={palette.fillOpacities}
-                    />
-                    <GlassGradient
-                        id={m.specular}
-                        x1="0%" y1="0%" x2="0%" y2="100%"
-                        offsets={[0, 15, 35, 100]}
-                        colors="#ffffff"
-                        opacities={palette.specularStops}
-                    />
-                    <GlassGradient
-                        id={m.glassBorder}
-                        x1="0%" y1="0%" x2="0%" y2="100%"
-                        offsets={[0, 50, 100]}
-                        colors={palette.borderStops}
-                        opacities={palette.borderOpacities}
-                    />
-                    <GlassGradient
-                        id={m.innerLight}
-                        x1="100%" y1="0%" x2="0%" y2="100%"
-                        offsets={[0, 40, 60, 100]}
-                        colors={palette.innerStops}
-                        opacities={palette.innerOpacities}
-                    />
-                    <clipPath id={m.topClip}>
-                        <rect x="30" y="-25" width="130" height="23" />
-                    </clipPath>
+                <g fill="none">
                     <path
-                        id={m.blade}
-                        d="M 40,0 A 4,4 0 0 1 43,-3 Q 95,-22 147,-3 A 4,4 0 0 1 150,0 A 4,4 0 0 1 147,3 Q 95,22 43,3 A 4,4 0 0 1 40,0 Z"
+                        data-part="arc"
+                        stroke={palette.primary}
+                        d="M479.17 311.64A230 230 0 1 1 200.36 32.87"
+                        strokeWidth="28"
                     />
-                </defs>
-
-                <Blades ids={m} />
+                    <circle
+                        data-part="ring"
+                        stroke={palette.primary}
+                        cx={CENTRE}
+                        cy={CENTRE}
+                        r="146"
+                        strokeWidth="12"
+                    />
+                    {SPOKES.map(({ from, to }, index) => (
+                        <line
+                            key={index}
+                            data-part="spoke"
+                            stroke={palette.primary}
+                            x1={from.x}
+                            y1={from.y}
+                            x2={to.x}
+                            y2={to.y}
+                            strokeWidth="6"
+                        />
+                    ))}
+                </g>
+                <path
+                    data-part="ends"
+                    d="M486 256A230 230 0 0 1 479.17 311.64M200.36 32.87A230 230 0 0 1 256 26"
+                    fill="none"
+                    stroke={palette.accent}
+                    strokeWidth="28"
+                />
+                <circle data-part="hub" cx={CENTRE} cy={CENTRE} r="30" fill={palette.accent} />
+                <circle data-part="hub-dot" cx={CENTRE} cy={CENTRE} r="12" fill={palette.hub} />
             </svg>
         </span>
     );
