@@ -657,7 +657,7 @@ $$;
 create table if not exists public.user_api_keys (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  provider text not null check (provider in ('claude', 'gemini', 'openai', 'mistral', 'openrouter', 'vercel', 'opencode-go', 'bedrock', 'azure', 'azure-foundry', 'vertex', 'xai', 'custom', 'indiankanoon', 'brave', 'tavily', 'deepseek')),
+  provider text not null check (provider in ('claude', 'gemini', 'openai', 'mistral', 'openrouter', 'vercel', 'opencode-go', 'bedrock', 'azure', 'azure-foundry', 'vertex', 'xai', 'custom', 'indiankanoon', 'brave', 'tavily', 'deepseek', 'firecrawl')),
   encrypted_key text not null,
   iv text not null,
   auth_tag text not null,
@@ -693,7 +693,7 @@ create table if not exists public.org_api_keys (
   org_id uuid not null references public.organizations(id) on delete cascade,
   provider text not null
     constraint org_api_keys_provider_check
-    check (provider in ('claude', 'gemini', 'openai', 'mistral', 'openrouter', 'vercel', 'opencode-go', 'bedrock', 'azure', 'azure-foundry', 'vertex', 'xai', 'custom', 'indiankanoon', 'brave', 'tavily', 'deepseek')),
+    check (provider in ('claude', 'gemini', 'openai', 'mistral', 'openrouter', 'vercel', 'opencode-go', 'bedrock', 'azure', 'azure-foundry', 'vertex', 'xai', 'custom', 'indiankanoon', 'brave', 'tavily', 'deepseek', 'firecrawl')),
   encrypted_key text not null,
   iv text not null,
   auth_tag text not null,
@@ -12598,5 +12598,6 @@ insert into public.schema_migrations (filename) values
   ('20261124_01_word_chat_workspaces.sql'),
   ('20261201_40_member_removal_auth_probe.sql'),
   ('20261205_01_rename_pandian_workflows.sql'),
-  ('20261205_02_indiankanoon_connector.sql')
+  ('20261205_02_indiankanoon_connector.sql'),
+  ('20261205_03_firecrawl_provider.sql')
 on conflict (filename) do nothing;

@@ -1,5 +1,6 @@
 import { isDesktopBackend } from "../desktop";
 import { providerForModel } from "../llm/models";
+import { firecrawlSelfHosted } from "./firecrawl";
 import { defaultWebSearchSettings } from "./settings";
 import type {
     WebSearchBackend,
@@ -28,6 +29,17 @@ function familyOf(model: string): WebSearchFamily {
     return "other";
 }
 
+/**
+ * The key a service runs on, or null when it cannot run. A self-hosted
+ * Firecrawl runs without one, as "".
+ */
+function keyFor(
+    keys: WebSearchKeys | null | undefined,
+    backend: WebSearchBackend,
+): string | null {
+    return keys?.[backend] || (backend === "firecrawl" && firecrawlSelfHosted() ? "" : null);
+}
+
 export function webSearchPlanFor(
     settings: WebSearchSettings,
     model: string,
@@ -40,7 +52,7 @@ export function webSearchPlanFor(
     if (isDesktopBackend()) return desktopPlanFor(choice, keys);
     if (choice === "provider") return "provider";
     if (choice === "duckduckgo") return null;
-    return keys?.[choice] ? choice : null;
+    return keyFor(keys, choice) !== null ? choice : null;
 }
 
 /**
@@ -54,7 +66,7 @@ function desktopPlanFor(
 ): WebSearchPlan {
     if (choice === "provider") return "provider";
     if (choice === "duckduckgo") return "duckduckgo";
-    return keys?.[choice] ? choice : "duckduckgo";
+    return keyFor(keys, choice) !== null ? choice : "duckduckgo";
 }
 
 // Tried in this order when DuckDuckGo fails.
@@ -78,6 +90,6 @@ export function webSearchAccountFor(
             ? { backend: plan, apiKey: null, fallback }
             : { backend: plan, apiKey: null };
     }
-    const apiKey = keys?.[plan];
-    return apiKey ? { backend: plan, apiKey } : null;
+    const apiKey = keyFor(keys, plan);
+    return apiKey !== null ? { backend: plan, apiKey } : null;
 }

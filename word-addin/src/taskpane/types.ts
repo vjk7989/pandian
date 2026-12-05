@@ -242,7 +242,8 @@ export type ApiKeyProvider =
   | "indiankanoon"
   | "brave"
   | "tavily"
-  | "deepseek";
+  | "deepseek"
+  | "firecrawl";
 
 /**
  * GET /user/api-keys: whether each provider has a usable key (false for a

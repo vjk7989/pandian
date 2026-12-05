@@ -10,6 +10,7 @@ import { reportSchemaOutOfDateOnce } from "../lib/schemaOutOfDate";
 import { requestOriginIsTrusted } from "../lib/origins";
 import { devLog, isDev } from "../lib/log";
 import { AppError } from "../lib/appError";
+import { ensureLocalUser, isSingleUser } from "../lib/localUser";
 import {
   reportError,
   requestRoutePattern,
@@ -180,6 +181,30 @@ export async function requireAuth(
   const admin = getAdminClient(res);
   if (!admin) return;
 
+  if (isSingleUser()) {
+    // Single-user local mode: no login, no token, no MFA. The local account
+    // is trusted by construction, so it carries the same locals a verified
+    // session would.
+    let local;
+    try {
+      local = await ensureLocalUser(admin);
+    } catch (error) {
+      sendInternalError(
+        res,
+        new AppError("auth.supabase_unavailable", "local user lookup failed", {
+          cause: error,
+        }),
+      );
+      return;
+    }
+    res.locals.userId = local.id;
+    res.locals.userEmail = local.email?.toLowerCase() ?? "";
+    res.locals.token = "";
+    setCurrentUser(local.id);
+    next();
+    return;
+  }
+
   let token = "";
   let user: Awaited<ReturnType<typeof admin.auth.getUser>>["data"]["user"] =
     null;
@@ -333,6 +358,10 @@ export async function requireMfaIfEnrolled(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
+  if (isSingleUser()) {
+    next();
+    return;
+  }
   const token = typeof res.locals.token === "string" ? res.locals.token : "";
   if (!token) {
     devLog("[auth/mfa] missing auth session", {

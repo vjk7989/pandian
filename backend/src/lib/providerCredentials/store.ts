@@ -170,6 +170,8 @@ function envApiKey(provider: ApiKeyProvider): string | null {
             return process.env.BRAVE_SEARCH_API_KEY?.trim() || null;
         case "tavily":
             return process.env.TAVILY_API_KEY?.trim() || null;
+        case "firecrawl":
+            return process.env.FIRECRAWL_API_KEY?.trim() || null;
         case "deepseek":
             return process.env.DEEPSEEK_SEARCH_API_KEY?.trim() || null;
         default:
@@ -333,6 +335,7 @@ function envApiKeyStatus(): ApiKeyStatus {
         brave: false,
         tavily: false,
         deepseek: false,
+        firecrawl: false,
         sources: {
             claude: null,
             gemini: null,
@@ -351,6 +354,7 @@ function envApiKeyStatus(): ApiKeyStatus {
             brave: null,
             tavily: null,
             deepseek: null,
+            firecrawl: null,
         },
         settings: {},
         enabled: {},
@@ -422,6 +426,7 @@ function envApiKeys(): UserApiKeys {
         brave: envApiKey("brave"),
         tavily: envApiKey("tavily"),
         deepseek: envApiKey("deepseek"),
+        firecrawl: envApiKey("firecrawl"),
     };
     const envBedrock = envBedrockCredentials();
     const envAzure = envAzureCredentials();
