@@ -84,7 +84,6 @@ function apiProfile(darkMode: boolean) {
         subagentReasoning: null,
         lastSelectedChatModel: null,
         lastSelectedReasoningLevel: "high",
-        mfaOnLogin: false,
         emailIntegrationEnabled: false,
         darkMode,
         featureFlags: {},

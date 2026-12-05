@@ -9,6 +9,7 @@ const REMOVED = [
     "/reset-password",
     "/verify-mfa",
     "/auth/callback",
+    "/settings/security",
 ];
 
 it("sends every removed sign-in path and its sub-paths to / without a permanent redirect", async () => {

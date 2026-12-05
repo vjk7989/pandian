@@ -5,7 +5,6 @@ import { listProjectsPage } from "@/app/lib/pandianApi";
 import { ToastViewportUI, clearToasts } from "@pandian/ui";
 import { AppSidebar } from "./AppSidebar";
 
-const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: vi.fn() }),
@@ -23,7 +22,6 @@ vi.mock("@/app/lib/pandianApi", () => ({
 vi.mock("@/app/contexts/AuthContext", () => ({
     useAuth: () => ({
         user: { id: "sidebar-user", email: "alice@example.com" },
-        signOut,
     }),
 }));
 
@@ -60,7 +58,6 @@ describe("AppSidebar failures", () => {
         vi.clearAllMocks();
         clearToasts();
         vi.mocked(listProjectsPage).mockResolvedValue([]);
-        signOut.mockResolvedValue(undefined);
     });
 
     afterEach(() => {
@@ -97,24 +94,14 @@ describe("AppSidebar failures", () => {
         );
     });
 
-    // A failed sign-out leaves the session live; signing out again is safe,
-    // so the notice offers Retry rather than only "try again".
-    it("reports a failed sign-out with a Retry", async () => {
+    // Single-user local mode: there is no session to end.
+    it("has no sign-out item in the user menu", async () => {
         const user = userEvent.setup();
-        signOut.mockRejectedValue(new TypeError("Failed to fetch"));
 
         renderSidebar();
 
         await user.click(screen.getByText("Alice").closest("button")!);
-        await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
-
-        await waitFor(() =>
-            expect(screen.getByRole("alert")).toHaveTextContent(
-                "Couldn't sign out",
-            ),
-        );
-        expect(
-            screen.getByRole("button", { name: "Retry" }),
-        ).toBeInTheDocument();
+        expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+        expect(screen.queryByRole("menuitem", { name: /sign out|log out/i })).not.toBeInTheDocument();
     });
 });

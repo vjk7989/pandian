@@ -13,7 +13,6 @@ import playbook from "../../../../public/icons/features/playbook.svg";
 import connector from "../../../../public/icons/features/connector.svg";
 import organization from "../../../../public/icons/features/organization.svg";
 import settings from "../../../../public/icons/settings.svg";
-import signOut from "../../../../public/icons/sign-out.svg";
 
 type IconProps = Omit<SvgAssetIconProps, "width" | "height">;
 
@@ -30,14 +29,13 @@ const icons = {
   "features/connector": connector,
   "features/organization": organization,
   settings,
-  "sign-out": signOut,
 };
 
 /** Warm navigation and account-menu icons before authentication finishes. */
 export function preloadSidebarIcons() {
   for (const src of [
     chat, chatComplete, ide, project, library, tabularReview, tabularReviewComplete, workflow,
-    playbook, settings, organization, signOut,
+    playbook, settings, organization,
   ]) {
     const { props } = getImageProps({
       src, alt: "", width: 64, height: 64, unoptimized: true,
@@ -107,8 +105,4 @@ export function OrganizationSkeuoIcon(props: IconProps) {
 
 export function SettingsSkeuoIcon(props: IconProps) {
   return <AppSidebarIcon name="settings" {...props} />;
-}
-
-export function SignOutSkeuoIcon(props: IconProps) {
-  return <AppSidebarIcon name="sign-out" {...props} />;
 }

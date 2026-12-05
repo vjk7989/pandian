@@ -50,7 +50,6 @@ import {
     PlaybookSkeuoIcon,
     OrganizationSkeuoIcon,
     SettingsSkeuoIcon,
-    SignOutSkeuoIcon,
 } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { listProjectsPage } from "@/app/lib/pandianApi";
 import { notifyError } from "@/app/lib/userFacingError";
@@ -115,7 +114,7 @@ interface AppSidebarProps {
 
 /** Renders workspace navigation, recent content, and the current account menu with its photo or monogram. */
 export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
-    const { user, signOut } = useAuth();
+    const { user } = useAuth();
     const { profile } = useUserProfile();
     const {
         chats,
@@ -428,21 +427,6 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
     const handleToggle = () => {
         onToggle();
     };
-
-    // A failed sign-out leaves the session live, which the user must know
-    // about — on a shared machine especially. Signing out again is safe, so
-    // the notice carries a real Retry.
-    function handleSignOut() {
-        void signOut()
-            .then(() => router.push("/"))
-            .catch((error) => {
-                notifyError(error, {
-                    action: "sign out",
-                    dedupeKey: "sign-out",
-                    onRetry: handleSignOut,
-                });
-            });
-    }
 
     useEffect(() => {
         setCurrentChatId(routeChatId);
@@ -1051,15 +1035,6 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                       )}
                                   </DropdownItem>
                               ) : null}
-                              <DropdownItem
-                                  onSelect={() => {
-                                      void handleSignOut();
-                                  }}
-                                  className="h-8 gap-2 rounded-md px-2 py-2 text-sm font-medium text-gray-700 hover:text-gray-700 focus:text-gray-700 data-[selected=true]:text-gray-900 data-[selected=true]:hover:text-gray-900 data-[selected=true]:focus:text-gray-900"
-                              >
-                                  <SignOutSkeuoIcon className="h-4 w-4 text-black" />
-                                  Sign out
-                              </DropdownItem>
                           </DropdownContent>
                         </Dropdown>
                     )}

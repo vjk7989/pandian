@@ -145,72 +145,6 @@ export async function getAuthSession(
     }
 }
 
-export async function login(email: string, password: string) {
-    return authRequest<{ user: AuthUser }>("auth.signin", "/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-    });
-}
-
-export async function signup(email: string, password: string, next: string) {
-    return authRequest<{
-        user: AuthUser;
-        requiresEmailConfirmation: boolean;
-    }>("auth.signup", "/signup", {
-        method: "POST",
-        body: JSON.stringify({ email, password, next }),
-    });
-}
-
-export async function startGoogleOAuth(next: string) {
-    return authRequest<{ url: string }>("auth.signin", "/oauth", {
-        method: "POST",
-        body: JSON.stringify({ provider: "google", next }),
-    });
-}
-
-export function startSso(next: string, email: string) {
-    return authRequest<{ url: string }>("auth.signin", "/oauth", {
-        method: "POST",
-        body: JSON.stringify({ provider: "sso", next, email }),
-    });
-}
-
-export async function exchangeAuthCode(code: string) {
-    return authRequest<{ user: AuthUser }>("auth.signin", "/exchange", {
-        method: "POST",
-        body: JSON.stringify({ code }),
-    });
-}
-
-export async function requestPasswordReset(email: string) {
-    return authRequest<void>("auth.signin", "/password-reset", {
-        method: "POST",
-        body: JSON.stringify({ email }),
-    });
-}
-
-export async function logout(scope: "local" | "global" = "local") {
-    return authRequest<void>("auth.session", "/logout", {
-        method: "POST",
-        body: JSON.stringify({ scope }),
-    });
-}
-
-export async function updateAuthEmail(email: string, next: string) {
-    return authRequest<{ user: AuthUser }>("auth.session", "/email", {
-        method: "PATCH",
-        body: JSON.stringify({ email, next }),
-    });
-}
-
-export async function updateAuthPassword(password: string, signOut = false) {
-    return authRequest<{ user: AuthUser }>("auth.session", "/password", {
-        method: "PATCH",
-        body: JSON.stringify({ password, signOut }),
-    });
-}
-
 export function listMfaFactors() {
     return authRequest<{ all: MfaFactor[]; totp: MfaFactor[] }>("auth.mfa", "/mfa/factors");
 }
@@ -222,45 +156,11 @@ export function getMfaAssurance() {
     }>("auth.mfa", "/mfa/assurance");
 }
 
-export function enrollMfa(friendlyName: string) {
-    return authRequest<{
-        id: string;
-        totp: { qr_code: string; secret: string };
-    }>("auth.mfa", "/mfa/enroll", {
-        method: "POST",
-        body: JSON.stringify({ friendlyName }),
-    });
-}
-
-export function challengeMfa(factorId: string) {
-    return authRequest<{ id: string }>("auth.mfa", "/mfa/challenge", {
-        method: "POST",
-        body: JSON.stringify({ factorId }),
-    });
-}
-
-export function verifyMfa(factorId: string, challengeId: string, code: string) {
-    return authRequest<unknown>("auth.mfa", "/mfa/verify", {
-        method: "POST",
-        body: JSON.stringify({ factorId, challengeId, code }),
-    });
-}
-
 export function challengeAndVerifyMfa(factorId: string, code: string) {
     return authRequest<unknown>("auth.mfa", "/mfa/challenge-and-verify", {
         method: "POST",
         body: JSON.stringify({ factorId, code }),
     });
-}
-
-export function unenrollMfa(factorId: string) {
-    return authRequest<unknown>(
-        "auth.mfa",
-        `/mfa/factors/${encodeURIComponent(factorId)}`,
-        {
-            method: "DELETE",
-        },
-    );
 }
 
 export function clearLegacyBrowserAuthStorage() {

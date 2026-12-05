@@ -24,7 +24,7 @@ it("preloads account-menu icons in the server loading shell before the menu moun
     expect(container).not.toHaveTextContent("Sidebar");
     const images = Array.from(container.querySelectorAll('link[rel="preload"][as="image"]'))
         .map((link) => link.getAttribute("href"));
-    for (const path of ["/icons/settings.svg", "/icons/features/organization.svg", "/icons/sign-out.svg"]) {
+    for (const path of ["/icons/settings.svg", "/icons/features/organization.svg"]) {
         expect(images).toContainEqual(expect.stringContaining(path));
     }
 });

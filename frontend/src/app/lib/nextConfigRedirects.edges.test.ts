@@ -10,7 +10,7 @@ import nextConfig from "../../../next.config";
 
 type Redirect = { source: string; destination: string; permanent?: boolean; statusCode?: number };
 
-const REMOVED = ["/login", "/signup", "/setup", "/forgot-password", "/reset-password", "/verify-mfa", "/auth/callback"];
+const REMOVED = ["/login", "/signup", "/setup", "/forgot-password", "/reset-password", "/verify-mfa", "/auth/callback", "/settings/security"];
 
 let redirects: Redirect[] = [];
 beforeAll(async () => {
@@ -72,7 +72,6 @@ describe("redirects for removed sign-in pages", () => {
         "/",
         "/assistant",
         "/settings",
-        "/settings/security",
         "/settings-x",
         "/loginx",
         "/signups",
