@@ -534,6 +534,25 @@ describe("reportingDestination", () => {
         ).toContain("set SENTRY_DISABLED=false to override");
     });
 
+    it("keeps telemetry off for a SENTRY_DSN that is set but malformed, and says so without echoing it", () => {
+        for (const value of ["not a dsn", "https://host.example/no-project", "ftp://k@host.example/1"]) {
+            const env = { SENTRY_DSN: value, NEXT_PUBLIC_SENTRY_DSN: baked } as unknown as NodeJS.ProcessEnv;
+            const destination = reportingDestination(env);
+            // A malformed runtime DSN never falls back to the baked one.
+            expect(destination).toEqual({ dsn: "", source: "invalid" });
+            expect(serverSentryOptions("server", env)).toMatchObject({ dsn: undefined, enabled: false });
+            const line = describeReportingDestination(destination);
+            expect(line).toBe("[sentry] SENTRY_DSN is set but not a valid DSN; telemetry stays off, browser included");
+            expect(line).not.toContain(value);
+        }
+    });
+
+    it("treats a whitespace-only SENTRY_DSN as unset, not invalid", () => {
+        const destination = reportingDestination({ SENTRY_DSN: "   " } as unknown as NodeJS.ProcessEnv);
+        expect(destination).toEqual({ dsn: "", source: "unset" });
+        expect(describeReportingDestination(destination)).toContain("no SENTRY_DSN set");
+    });
+
     it("shows ? for the project when the DSN has no path", () => {
         expect(describeReportingDestination({ dsn: "https://k@host.example", source: "runtime" })).toContain("project ? (runtime)");
     });

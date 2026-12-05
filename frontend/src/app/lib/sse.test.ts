@@ -267,3 +267,24 @@ describe("readSseFrames", () => {
         await expect(iterate()).rejects.toThrow("No response body");
     });
 });
+
+describe("readSseFrames id lines without a value", () => {
+    it("clears the pending id on an empty id line, so the record reports no id", async () => {
+        const ids: string[] = [];
+        const frames: unknown[] = [];
+        const response = sseResponse([
+            'id: 3\nid:\ndata: {"a":1}\n\n',
+            'id:   \r\ndata: {"b":2}\n\n',
+            'id: 4\ndata: {"c":3}\n\n',
+            "data: [DONE]\n\n",
+        ]);
+        for await (const frame of readSseFrames(response, {
+            onEventId: (id) => ids.push(id),
+        })) {
+            frames.push(frame);
+        }
+        expect(frames).toEqual([{ a: 1 }, { b: 2 }, { c: 3 }]);
+        // The blank id lines reset the id instead of reporting "".
+        expect(ids).toEqual(["4"]);
+    });
+});

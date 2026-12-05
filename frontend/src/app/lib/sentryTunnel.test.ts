@@ -97,6 +97,31 @@ describe("tunnelDecision", () => {
     });
 });
 
+describe("tunnelDecision for DSNs that pass the shape check but not the URL parser", () => {
+    it("drops a DSN whose port is not a number (URL parsing throws)", () => {
+        // The shared DSN shape accepts any host:port text; WHATWG URL rejects it.
+        expect(() => new URL("https://k@sentry.example:notaport/1")).toThrow();
+        expect(tunnelDecision({ SENTRY_DSN: "https://k@sentry.example:notaport/1" } as unknown as NodeJS.ProcessEnv)).toEqual({
+            kind: "drop",
+        });
+    });
+
+    it("drops a DSN whose key holds a query or fragment marker, which leaves the URL without a username", () => {
+        for (const dsn of ["https://a?b@host.example/1", "https://a#b@host.example/1"]) {
+            expect(new URL(dsn).username).toBe("");
+            expect(tunnelDecision({ SENTRY_DSN: dsn } as unknown as NodeJS.ProcessEnv)).toEqual({ kind: "drop" });
+        }
+    });
+
+    it("forwards the same DSN shape once the key and port are well-formed", () => {
+        expect(tunnelDecision({ SENTRY_DSN: "https://ab@host.example:9000/1" } as unknown as NodeJS.ProcessEnv)).toEqual({
+            kind: "forward",
+            url: "https://host.example:9000/api/1/envelope/",
+            dsn: "https://ab@host.example:9000/1",
+        });
+    });
+});
+
 describe("rewriteEnvelope", () => {
     const event = { event_id: "a".repeat(32), environment: "self-hosted", tags: { install: "community", runtime: "browser" } };
 

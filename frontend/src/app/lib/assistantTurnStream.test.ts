@@ -2307,3 +2307,151 @@ describe("delegation", () => {
     ]);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Sparse Indian Kanoon payloads and edit replays                     */
+/* ------------------------------------------------------------------ */
+
+describe("sparse Indian Kanoon and edit frames", () => {
+  it("keeps the last numeric sequence when a frame carries a non-numeric id", async () => {
+    const turn = begin();
+    const cursor = createTurnCursor("chat-a");
+    await consumeAssistantTurnStream(
+      sseResponse([
+        frame(5, { type: "content_delta", text: "Hi" }),
+        'id: not-a-number\ndata: {"type":"content_delta","text":"!"}\n\n',
+        "data: [DONE]\n\n",
+      ]),
+      { turn, sink: createTurnEventSink(turn, []), cursor },
+    );
+    expect(cursor.lastSeq).toBe(5);
+    expect(text(turn.turn.assistant)).toBe("Hi!");
+    turn.finish();
+  });
+
+  it("fills nulls for the optional fields of search, verification and repeal rows, and drops non-object rows", async () => {
+    const events = await eventsOf([
+      { type: "indiankanoon_search_case_law_start", query: "bail" },
+      {
+        type: "indiankanoon_search_case_law",
+        query: "bail",
+        result_count: 1,
+        results: [{ cluster_id: 9, url: "https://indiankanoon.org/doc/9/" }, ["not", "a", "row"]],
+      },
+      { type: "indiankanoon_verify_citations_start", citation_count: 3 },
+      {
+        type: "indiankanoon_verify_citations",
+        citation_count: 3,
+        match_count: 1,
+        source: "web_search",
+        results: [
+          { citation: "AIR 1950 SC 27", status: "web_match", court: "Supreme Court of India", date: "19/05/1950" },
+          null,
+          [],
+        ],
+        repealed_sections: [{ text: "Section 420 IPC", act: "IPC", section: "420" }, null, "s. 302"],
+      },
+    ]);
+
+    const search = (events ?? []).find((e) => e.type === "indiankanoon_search_case_law");
+    expect(search).toMatchObject({
+      results: [{ cluster_id: 9, case_name: null, court: null, date: null, citation_count: null, url: "https://indiankanoon.org/doc/9/" }],
+    });
+    expect(search).not.toHaveProperty("source");
+    const verify = (events ?? []).find((e) => e.type === "indiankanoon_verify_citations");
+    expect(verify).toMatchObject({
+      source: "web_search",
+      results: [
+        { citation: "AIR 1950 SC 27", status: "web_match", case_name: null, court: "Supreme Court of India", date: "19/05/1950", url: null },
+      ],
+      repealed_sections: [{ text: "Section 420 IPC", act: "IPC", section: "420", new_act: null, new_section: null }],
+    });
+    expect(verify).not.toHaveProperty("document_name");
+    expect(verify && "results" in verify ? verify.results : []).toHaveLength(1);
+    expect(verify && "repealed_sections" in verify ? verify.repealed_sections : []).toHaveLength(1);
+  });
+
+  it("keeps a fetched case's court and resolves each passage outcome with its message", async () => {
+    const cases = await eventsOf([
+      { type: "indiankanoon_get_cases_start", cluster_ids: [4] },
+      {
+        type: "indiankanoon_get_cases",
+        cluster_ids: [4],
+        case_count: 1,
+        cases: [{ cluster_id: 4, case_name: "C v D", court: "Delhi High Court" }],
+      },
+    ]);
+    expect(cases?.[0]).toMatchObject({ cases: [{ cluster_id: 4, court: "Delhi High Court" }] });
+
+    for (const found of ["exact", "not_found"] as const) {
+      const events = await eventsOf([
+        { type: "indiankanoon_compare_passage_start" },
+        { type: "indiankanoon_compare_passage", found, message: `The passage was ${found}.` },
+      ]);
+      expect(events?.[0]).toMatchObject({
+        type: "indiankanoon_compare_passage",
+        found,
+        case_name: null,
+        court: null,
+        date: null,
+        message: `The passage was ${found}.`,
+        isStreaming: false,
+      });
+    }
+  });
+
+  it("offers a replay without a version number or annotations as an edit with no revisions", async () => {
+    vi.mocked(offerDocEdit).mockClear();
+    const replay = { base_sha256: "a", result_sha256: "b", author: "Reader", text_digest: "d", steps: [] };
+    await eventsOf([
+      { type: "doc_edited_start", filename: "brief.docx" },
+      {
+        type: "doc_edited",
+        filename: "brief.docx",
+        document_id: "doc-1",
+        version_id: "ver-3",
+        version_number: "3",
+        annotations: "none",
+        replay,
+      },
+    ]);
+
+    expect(offerDocEdit).toHaveBeenCalledExactlyOnceWith({
+      documentId: "doc-1",
+      versionId: "ver-3",
+      versionNumber: null,
+      replay,
+      revisionIds: [],
+    });
+  });
+});
+
+describe("a stop that lands while the last read is in flight", () => {
+  it("does not report the body's end as a cut-off when the reader stopped the turn", async () => {
+    const controller = new AbortController();
+    const encoder = new TextEncoder();
+    let pulls = 0;
+    // The first chunk arrives, then the user presses Stop and the body ends
+    // during the very read that would have looked for [DONE]. A zero
+    // high-water mark makes each pull answer exactly one read.
+    const body = new ReadableStream<Uint8Array>({
+      pull(stream) {
+        pulls += 1;
+        if (pulls === 1) {
+          stream.enqueue(encoder.encode(frame(1, { type: "content_delta", text: "Partial" })));
+          return;
+        }
+        controller.abort();
+        stream.close();
+      },
+    }, { highWaterMark: 0 });
+    const turn = begin();
+    await consumeAssistantTurnStream(new Response(body), {
+      turn, sink: createTurnEventSink(turn, []), cursor: createTurnCursor("chat-a"), signal: controller.signal,
+    });
+    expect(controller.signal.aborted).toBe(true);
+    expect(reportGatewayLimitMock).not.toHaveBeenCalled();
+    expect(text(turn.turn.assistant)).toBe("Partial");
+    turn.finish();
+  });
+});

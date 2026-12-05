@@ -343,3 +343,67 @@ it("does not expose an unowned auth server's internal 5xx detail", async () => {
         await expect(getAuthSession()).rejects.toMatchObject({ message: "Authentication could not be completed.", reportingOwner: undefined });
     } finally { vi.unstubAllGlobals(); }
 });
+
+describe("cookie auth client edge responses", () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal("fetch", fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.clearAllMocks();
+    });
+
+    it("resolves a 204 without reading a body", async () => {
+        const response = new Response(null, { status: 204 });
+        const json = vi.spyOn(response, "json");
+        fetchMock.mockResolvedValue(response);
+
+        await expect(challengeAndVerifyMfa("factor-1", "123456")).resolves.toBeUndefined();
+        expect(json).not.toHaveBeenCalled();
+    });
+
+    it("reports a POST that never got a response with its method", async () => {
+        const failure = new TypeError("Failed to fetch");
+        fetchMock.mockRejectedValue(failure);
+
+        await expect(challengeAndVerifyMfa("factor-1", "123456")).rejects.toBe(failure);
+
+        expect(reporting.reportNetworkFailure).toHaveBeenCalledExactlyOnceWith(failure, {
+            method: "POST",
+            url: "/api/auth/mfa/challenge-and-verify",
+        });
+    });
+
+    it("only marks a 5xx on an unreported retry", async () => {
+        fetchMock.mockResolvedValue(new Response("{}", { status: 502 }));
+
+        const error = await getAuthSession({ report: false }).catch((caught) => caught);
+
+        expect(error).toBeInstanceOf(AuthApiError);
+        expect(reporting.reportApiFailure).not.toHaveBeenCalled();
+        expect(isReported(error)).toBe(true);
+    });
+
+    it("never shows a 5xx body's detail, and falls back for a 4xx without one", async () => {
+        fetchMock.mockResolvedValueOnce(
+            new Response(JSON.stringify({ detail: "stack trace at line 4" }), { status: 500 }),
+        );
+        await expect(getMfaAssurance()).rejects.toMatchObject({
+            status: 500,
+            code: null,
+            requestId: null,
+            message: "Authentication could not be completed.",
+        });
+
+        fetchMock.mockResolvedValueOnce(
+            new Response(JSON.stringify({ detail: 42, code: 7 }), { status: 400 }),
+        );
+        await expect(getMfaAssurance()).rejects.toMatchObject({
+            status: 400,
+            code: null,
+            message: "Authentication could not be completed.",
+        });
+    });
+});

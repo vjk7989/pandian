@@ -51,3 +51,37 @@ describe("textLayerNotice", () => {
         });
     });
 });
+
+describe("textLayerWarning and textLayerNotice without a page count", () => {
+    it("counts the textless pages alone when the page total was never measured", () => {
+        expect(textLayerWarning(null, 1)).toBe(
+            "1 page has no text layer (likely scanned), so the assistant cannot read it.",
+        );
+        expect(textLayerWarning(undefined, 4)).toBe(
+            "4 pages have no text layer (likely scanned), so the assistant cannot read them.",
+        );
+        expect(textLayerNotice(null, 1)).toEqual({
+            title: "A page has no text layer",
+            message: "1 page looks scanned, so the assistant cannot read it.",
+        });
+        expect(textLayerNotice(undefined, 4)).toEqual({
+            title: "Some pages have no text layer",
+            message: "4 pages look scanned, so the assistant cannot read them.",
+        });
+    });
+
+    it("never calls an unknown total fully scanned, and ignores a negative count", () => {
+        expect(textLayerWarning(null, 200)).not.toMatch(/^No text layer/);
+        expect(textLayerNotice(null, 200)?.title).toBe("Some pages have no text layer");
+        expect(textLayerWarning(5, -1)).toBeNull();
+        expect(textLayerNotice(5, -1)).toBeNull();
+    });
+
+    it("treats more textless pages than pages as fully scanned (boundary above the total)", () => {
+        expect(textLayerWarning(2, 3)).toMatch(/^No text layer/);
+        expect(textLayerNotice(2, 3)?.title).toBe("No text layer");
+        expect(textLayerWarning(3, 2)).toBe(
+            "2 of 3 pages have no text layer (likely scanned), so the assistant cannot read them.",
+        );
+    });
+});

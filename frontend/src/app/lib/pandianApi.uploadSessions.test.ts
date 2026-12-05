@@ -524,6 +524,28 @@ describe("direct upload sessions", () => {
         ).toBe(false);
     });
 
+    it("retries a completion call that never got a response, then completes the file", async () => {
+        // A network failure is not a PandianApiError: the retry policy has no
+        // status to judge it by and retries it like a 5xx.
+        let completionAttempts = 0;
+        installSuccessfulSessionServer({
+            fileCompletion: () => {
+                completionAttempts += 1;
+                if (completionAttempts === 1) throw new TypeError("Failed to fetch");
+                return null;
+            },
+        });
+
+        const outcomes = await uploadFilesWithSession<{ id: string }>({
+            purpose: "document_create",
+            destination: { scope: "standalone" },
+            files: [{ clientId: "flaky", file: new File(["a"], "a.pdf") }],
+        });
+
+        expect(completionAttempts).toBe(2);
+        expect(outcomes).toMatchObject([{ filename: "a.pdf", status: "completed" }]);
+    });
+
     it("reports only the file the server never accounted for as unconfirmed", async () => {
         // The confirmed file completes; the unconfirmed one is still
         // pending_upload when the session reaches a terminal state.

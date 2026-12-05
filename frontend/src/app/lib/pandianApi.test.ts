@@ -3885,3 +3885,35 @@ describe("organization preferences", () => {
         expect(lastFetchCall().init.signal).toBe(controller.signal);
     });
 });
+
+describe("explicit reporting ownership on an error response", () => {
+    it("carries a backend ownership claim onto the error and its report", async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse(
+                { code: "internal_error", reporting_owner: "backend", request_id: "req-owned" },
+                { status: 500 },
+            ),
+        );
+
+        const error = await getUserProfile().catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(PandianApiError);
+        expect(error).toMatchObject({ status: 500, requestId: "req-owned", reportingOwner: "backend" });
+        expect(reportApiFailure).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ status: 500, reportingOwner: "backend", error }),
+        );
+    });
+
+    it("ignores any other reporting_owner value, so the browser still owns the report", async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse({ code: "internal_error", reporting_owner: "gateway-ish" }, { status: 500 }),
+        );
+
+        const error = await getUserProfile().catch((caught: unknown) => caught);
+
+        expect((error as PandianApiError).reportingOwner).toBeUndefined();
+        expect(reportApiFailure).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ status: 500, reportingOwner: undefined }),
+        );
+    });
+});
