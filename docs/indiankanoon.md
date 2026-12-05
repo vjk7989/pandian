@@ -34,37 +34,17 @@ migration from `backend/migrations/` before enabling the integration.
 
 Live requests remain subject to Indian Kanoon's API limits.
 
-## Optional bulk data
+## Web-search fallback
 
-Set `COURTLISTENER_BULK_DATA_ENABLED=true` to make Pandian try local Supabase and
-R2 data before falling back to Indian Kanoon's API. Indian Kanoon is then
-installed for every user without a token, and while it is switched on its
-**Manage** dialog reads "Bulk data installed and in use". Switched off without
-a token of the user's own, it moves back to **Discover**, where **Add** turns
-it on again (as it does when the organization supplies the token). A user's
-own token still adds the live API fallback and opinion search, and keeps the
-connector under **Installed** while it is off:
-
-- Citation metadata is read from `public.courtlistener_citation_index`.
-- Case-cluster metadata is read from
-  `public.courtlistener_opinion_cluster_index`.
-- Cached opinion JSON is read from
-  `courtlistener/opinions/by-cluster/{clusterId}/{opinionId}.json` in R2.
-
-If bulk data has not been imported, leave
-`COURTLISTENER_BULK_DATA_ENABLED=false`. Live Indian Kanoon tools still work
-with a user's or organization's token.
+Without an Indian Kanoon token, or when Indian Kanoon rejects it, Pandian can
+search indiankanoon.org through Firecrawl (a saved Firecrawl key or a
+self-hosted `FIRECRAWL_BASE_URL`). Those results are marked as web search and
+are less authoritative; reading a full judgment needs the Indian Kanoon token.
 
 ## Troubleshooting
 
 If tools report a missing token, add Indian Kanoon with a token under
 **Settings > Connectors**. A token in `backend/.env` is ignored.
 
-If bulk lookup does not return local results, confirm that:
-
-- `COURTLISTENER_BULK_DATA_ENABLED=true`;
-- both Indian Kanoon index tables contain data; and
-- opinion JSON exists beneath `courtlistener/opinions/by-cluster/` in R2.
-
-Pandian falls back to the live API when local bulk data is unavailable and the
-user or their organization has saved a token.
+If tools report that Indian Kanoon rejected the token, replace it under
+**Settings > Connectors**.

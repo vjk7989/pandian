@@ -1330,6 +1330,7 @@ export async function runToolCalls(
             typeof args.filedBefore === "string" ? args.filedBefore : undefined,
           limit: typeof args.limit === "number" ? args.limit : undefined,
           apiToken: apiKeys?.indiankanoon,
+          firecrawlKey: apiKeys?.firecrawl,
         });
         const resultCount =
           result &&
@@ -1399,7 +1400,6 @@ export async function runToolCalls(
       try {
         const result = await getIndianKanoonCases({
           clusterIds,
-          db,
           apiToken: apiKeys?.indiankanoon,
         });
         const fetchedCases =
@@ -1771,8 +1771,8 @@ export async function runToolCalls(
       try {
         const result = (await verifyIndianKanoonCitations({
           citations,
-          db,
           apiToken: apiKeys?.indiankanoon,
+          firecrawlKey: apiKeys?.firecrawl,
         })) as {
           citationLinks?: {
             clusterId?: number | null;

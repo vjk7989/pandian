@@ -4,7 +4,6 @@
 
 import type { IndianKanoonConnectorStatus } from "@pandian/contracts";
 import type { ConnectorOwner } from "../../lib/connectorOwner";
-import { indianKanoonBulkDataEnabled } from "../../lib/indiankanoon";
 import {
     getEffectiveApiKeyStatus,
     getUserApiKeyStatus,
@@ -25,19 +24,19 @@ export async function indianKanoonConnectorStatus(
     ]);
     const source = keys.indiankanoon ? keys.sources.indiankanoon : null;
     const tokenSource = source === "user" || source === "org" ? source : null;
-    const bulkData = indianKanoonBulkDataEnabled();
     const ownToken = !!connection.token;
     return {
         enabled: connection.enabled,
         // Listed under Installed while it is on and lookups can run, or while
         // the user has a token of their own here to manage. Switched off with
-        // nothing of theirs saved, it goes back to Discover: the bulk index or
-        // the organization's token was never something they added.
+        // nothing of theirs saved, it goes back to Discover: the
+        // organization's token was never something they added.
         installed:
-            ownToken || (connection.enabled && (!!tokenSource || bulkData)),
+            ownToken || (connection.enabled && !!tokenSource),
         ownToken,
         tokenSource,
-        bulkData,
+        // Retired wire field: the web UI still reads it until it drops it.
+        bulkData: false,
     };
 }
 

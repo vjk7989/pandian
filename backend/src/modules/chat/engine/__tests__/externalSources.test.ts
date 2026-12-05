@@ -185,7 +185,7 @@ describe("createCitation for an external source", () => {
       clusterId: 77,
       caseName: "A v B",
       citations: ["1 U.S. 1"],
-      url: "https://www.courtlistener.com/opinion/77/a-v-b/",
+      url: "https://indiankanoon.org/doc/77/",
       pdfUrl: null,
       dateFiled: null,
       opinions: [],
