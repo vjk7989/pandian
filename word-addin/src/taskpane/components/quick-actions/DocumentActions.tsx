@@ -74,7 +74,6 @@ export function DocumentActions({
         notifyError(reason, {
           action: "load your quick actions",
           dedupeKey: "quick-actions",
-          page: "Quick actions",
           operation: "quick_actions.run",
           onRetry: () => setWorkflowsAttempt((count) => count + 1),
         });

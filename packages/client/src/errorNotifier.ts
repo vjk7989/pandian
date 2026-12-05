@@ -28,8 +28,6 @@ export interface NotifyErrorOptions extends DescribeErrorOptions {
     support?: boolean;
     /** Extra actions beyond Retry. */
     actions?: ToastAction[];
-    /** Extra text for the support email body, e.g. which document. */
-    supportNote?: string;
 }
 
 /** What one client adds to the shared error toast. */

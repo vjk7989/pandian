@@ -320,8 +320,7 @@ export function OpenSourceWorkflowModal({
                                             htmlFor="open-source-disclosure-consent"
                                             className="cursor-pointer"
                                         >
-                                            GitHub repository and on the
-                                            pandian.example website.
+                                            GitHub repository.
                                         </label>
                                     </p>
                                 </div>

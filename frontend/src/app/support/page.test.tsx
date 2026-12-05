@@ -1,73 +1,43 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SUPPORT_URL } from "@pandian/client";
 import SupportPage from "./page";
 
-const { authenticatedFetch, router, auth } = vi.hoisted(() => ({
-    authenticatedFetch: vi.fn(),
-    router: { push: vi.fn() },
-    auth: {
-        user: { id: "user-1", email: "alex@example.com" },
-        isAuthenticated: true,
-        authLoading: false,
-    },
-}));
-
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
-
-vi.mock("@/app/contexts/AuthContext", () => ({ useAuth: () => auth }));
-
-vi.mock("@/app/lib/authEvents", () => ({ authenticatedFetch }));
-
-async function submitFeedback() {
-    const user = userEvent.setup();
-    render(<SupportPage />);
-    await user.type(screen.getByLabelText(/Subject/), "Cannot upload");
-    await user.type(screen.getByLabelText(/Message/), "It fails every time.");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
-    return user;
-}
-
 describe("SupportPage", () => {
+    const fetchMock = vi.fn();
+
     beforeEach(() => {
-        authenticatedFetch.mockReset();
-        router.push.mockReset();
-        vi.spyOn(console, "error").mockImplementation(() => {});
+        fetchMock.mockReset();
+        vi.stubGlobal("fetch", fetchMock);
     });
 
-    it("says the message did not send, and Submit sends it again", async () => {
-        authenticatedFetch
-            .mockResolvedValueOnce(
-                new Response(JSON.stringify({ detail: "no" }), { status: 503 }),
-            )
-            .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    it("says issues are public, and names what not to put in one", () => {
+        render(<SupportPage />);
 
-        const user = await submitFeedback();
-
-        const alert = await screen.findByRole("alert");
-        expect(alert).toHaveTextContent(
-            "Pandian is temporarily unavailable. Try again in a moment.",
-        );
+        expect(screen.getByRole("heading", { name: "Support" })).toBeInTheDocument();
         expect(
-            screen.getByRole("link", { name: "Email support directly" }),
-        ).toHaveAttribute("href", expect.stringContaining("support@pandian.example"));
-
-        // The form keeps what was typed, so Submit is the retry.
-        await user.click(screen.getByRole("button", { name: "Submit" }));
-
-        expect(authenticatedFetch).toHaveBeenCalledTimes(2);
-        expect(
-            await screen.findByText("Thank you for helping us improve."),
+            screen.getByText(
+                /Issues are public: don.t include client names, case details or other confidential information\./,
+            ),
         ).toBeInTheDocument();
     });
 
-    it("blames the connection when the request never lands", async () => {
-        authenticatedFetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    it("links to a new GitHub issue in a new tab, without the opener", () => {
+        render(<SupportPage />);
 
-        await submitFeedback();
-
-        expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Pandian couldn't reach the server. Check your connection and try again.",
+        const link = screen.getByRole("link", { name: "Open a GitHub issue" });
+        expect(link).toHaveAttribute("href", `${SUPPORT_URL}/new`);
+        expect(link).toHaveAttribute("target", "_blank");
+        expect(link.getAttribute("rel")?.split(/\s+/)).toEqual(
+            expect.arrayContaining(["noopener", "noreferrer"]),
         );
+    });
+
+    it("has no form, input or submit button, and sends nothing", () => {
+        const { container } = render(<SupportPage />);
+
+        expect(container.querySelector("form, input, textarea")).toBeNull();
+        expect(screen.queryByRole("button")).toBeNull();
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

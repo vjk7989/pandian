@@ -428,7 +428,7 @@ describe("useAssistantChat retry", () => {
         );
         // Re-sending a refusal fails identically, so Retry would be dishonest.
         expect(retryAction(toast)).toBeUndefined();
-        expect(toast?.supportHref).toMatch(/^mailto:/);
+        expect(toast?.supportHref).toMatch(/^https:\/\/github\.com\/vjk7989\/pandian\/issues\/new/);
     });
 
     it("offers neither retry nor support when the user's own provider account refused", async () => {
@@ -491,7 +491,7 @@ describe("useAssistantChat retry", () => {
             "Pandian couldn't finish this answer. Try again.",
         );
         expect(retryAction(toast)).toBeDefined();
-        expect(toast?.supportHref).toMatch(/^mailto:/);
+        expect(toast?.supportHref).toMatch(/^https:\/\/github\.com\/vjk7989\/pandian\/issues\/new/);
     });
 
     it("shows the backend's 4xx detail and carries its request id", async () => {

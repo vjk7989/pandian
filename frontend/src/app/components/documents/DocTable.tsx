@@ -634,7 +634,6 @@ export function DocTable({
         } catch (e) {
             notifyError(e, {
                 action: "download this version",
-                supportNote: `Document ${docId}, version ${versionId}`,
                 onRetry: () => {
                     void downloadDocVersion(docId, versionId, filename);
                 },
@@ -721,7 +720,6 @@ export function DocTable({
         } catch (e) {
             notifyError(e, {
                 action: "upload the new version",
-                supportNote: `Document ${doc.filename}`,
                 onRetry: () => {
                     void submitNewVersion(doc, file, filename);
                 },
@@ -1293,7 +1291,6 @@ export function DocTable({
             notifyError(err, {
                 action: "delete the folder",
                 fallback: "This folder could not be deleted. Please try again.",
-                supportNote: `Folder ${pending.folder.name}`,
             });
         }
     }
@@ -1521,7 +1518,6 @@ export function DocTable({
                     action: "delete the document",
                     fallback:
                         "This file could not be deleted. Please try again.",
-                    supportNote: `Document ${doc.filename}`,
                     // Through the same entry point, so a failed retry is
                     // reported again and a document that has gained versions
                     // since goes through its confirmation.
@@ -1551,7 +1547,6 @@ export function DocTable({
             notifyError(err, {
                 action: "delete the document",
                 fallback: "This file could not be deleted. Please try again.",
-                supportNote: `Document ${pending.filename}`,
             });
         }
     }
@@ -2066,7 +2061,6 @@ export function DocTable({
                 notifyError(err, {
                     action: "upload the new version",
                     fallback: "This version could not be uploaded. Try again.",
-                    supportNote: `Document ${doc.filename}`,
                     onRetry: () => {
                         void handleDropDocumentVersions(doc, remaining);
                     },
@@ -2107,7 +2101,6 @@ export function DocTable({
                     action: "save this document as a new version",
                     fallback:
                         "This document could not be saved as a new version.",
-                    supportNote: `${sourceDoc.filename} onto ${targetDoc.filename}`,
                     onRetry: () => {
                         void saveExistingDocumentAsNewVersion(targetDoc, sourceDoc);
                     },

@@ -46,7 +46,6 @@ export async function saveWordMessageOrNotify(args: {
       {
         action: "save this conversation on this device",
         dedupeKey: `local-word-chat-save:${args.chatId}`,
-        page: "Assistant",
         onRetry: () => saveWordMessageOrNotify(args),
       },
     );

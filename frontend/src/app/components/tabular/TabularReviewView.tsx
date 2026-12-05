@@ -1681,7 +1681,6 @@ export function TRView({ reviewId, projectId }: Props) {
             setCells(previousCells);
             notifyError(err, {
                 action: "apply the workflow",
-                supportNote: `Workflow ${workflow.metadata.title}`,
                 onRetry: () => {
                     void handleApplyWorkflow(workflow);
                 },

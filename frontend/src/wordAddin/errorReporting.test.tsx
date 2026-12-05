@@ -113,12 +113,12 @@ describe("add-in notify", () => {
         vi.restoreAllMocks();
     });
 
-    it("shows Retry and opens a word-addin support email, details on the clipboard", async () => {
-        // "Contact support" is an ACTION now, not a `mailto:` anchor: desktop
-        // Word refuses to follow a link out of the pane, so the old anchor
-        // did nothing there and took the request id with it. The destination
-        // is still the support mailbox — the web app's /support form posts to
-        // a route the backend does not mount.
+    it("shows Retry and opens a word-addin support issue, details on the clipboard", async () => {
+        // "Contact support" is an ACTION, not an anchor: desktop Word refuses
+        // to follow a link out of the pane, so an anchor did nothing there and
+        // took the request id with it. The destination is the public GitHub
+        // issue tracker; the web app's /support page has no form, only a link
+        // to the same tracker.
         const writeText = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, "clipboard", {
             value: { writeText },
@@ -132,7 +132,7 @@ describe("add-in notify", () => {
         act(() => {
             notifyError(
                 new PandianApiError({ status: 500, message: "x", requestId: "req-7" }),
-                { action: "apply the edit", onRetry, page: "Chat" },
+                { action: "apply the edit", onRetry },
             );
         });
         const alert = screen.getByRole("alert");
@@ -146,16 +146,17 @@ describe("add-in notify", () => {
 
         const details = writeText.mock.calls[0]?.[0] as string;
         expect(details).toContain("Client: word-addin");
-        expect(details).toContain("Page: Chat");
         expect(details).toContain("Request ID: req-7");
+        // The block goes on a public tracker: no page, message or browser.
+        expect(details).not.toMatch(/Page:|Browser:|Couldn't apply the edit/);
 
         const opened = open.mock.calls[0]?.[0] as string;
-        expect(opened.startsWith("mailto:support@pandian.example?")).toBe(true);
+        expect(opened.startsWith("https://github.com/vjk7989/pandian/issues/new?")).toBe(true);
         expect(opened).not.toContain("/support");
         const draft = decodeURIComponent(opened);
         expect(draft).toContain("Client: word-addin");
-        expect(draft).toContain("Page: Chat");
         expect(draft).toContain("Request ID: req-7");
+        expect(draft).not.toMatch(/Page:|Browser:/);
         // Opened without the `noopener` feature (which hides the result);
         // the opener is severed by hand instead.
         expect(open.mock.calls[0]?.slice(1)).toEqual(["_blank"]);

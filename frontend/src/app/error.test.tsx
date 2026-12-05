@@ -84,8 +84,11 @@ describe("app error boundary", () => {
         const href = decodeURIComponent(
             support.getAttribute("href") ?? "",
         ).replace(/%20/g, " ");
-        expect(href).toContain("mailto:support@pandian.example");
-        expect(href).toContain("Error reference: abc123");
+        expect(href).toContain("https://github.com/vjk7989/pandian/issues/new");
+        // The reference is on the page; the public issue carries only the
+        // fixed technical lines, never the digest or the raw message.
+        expect(href).not.toContain("abc123");
+        expect(href).not.toContain("undefined is not a function");
         expect(
             screen.queryByText(/undefined is not a function/),
         ).not.toBeInTheDocument();

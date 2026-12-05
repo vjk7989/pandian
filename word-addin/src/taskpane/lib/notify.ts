@@ -1,4 +1,4 @@
-import { BACKEND_REPORTING_OWNER } from "@pandian/client";
+import { BACKEND_REPORTING_OWNER, releaseName } from "@pandian/client";
 /**
  * How the task pane tells the user something failed.
  *
@@ -15,7 +15,7 @@ import { BACKEND_REPORTING_OWNER } from "@pandian/client";
  * never render a raw `error.message` from the API, a stream, or Office.js.
  */
 import {
-  buildSupportMailto,
+  buildSupportIssueUrl,
   describeError,
   type DescribeErrorOptions,
   type UserFacingError,
@@ -53,12 +53,17 @@ export {
 } from "@pandian/client";
 export { notifyInfo, notifySuccess } from "@pandian/client";
 
-/** Which client the support email came from. */
+/** Which client a support issue came from. */
 const SUPPORT_PRODUCT = "word-addin";
 
+/** This build, as a support issue reports it. */
+const SUPPORT_VERSION = releaseName(
+  undefined,
+  process.env.REACT_APP_PANDIAN_VERSION,
+  process.env.REACT_APP_GIT_SHA,
+);
+
 export interface NotifyErrorOptions extends SharedNotifyErrorOptions {
-  /** Short screen name, e.g. "Workflows". Falls back to the pane URL. */
-  page?: string;
   /**
    * Static label for the user-level flow, used in the Sentry title and
    * grouping of a reported fault. New labels need no registration.
@@ -110,46 +115,31 @@ export function reportFault(
   return described;
 }
 
-/** Where a failure was seen: the screen name, else the pane URL. */
-function supportPage(page?: string): string | undefined {
-  return page ?? (typeof window !== "undefined" ? window.location.href : undefined);
-}
-
-/** The pre-filled support email for a failure seen in the task pane. */
-export function supportMailtoFor(
-  error: Pick<
-    UserFacingError,
-    "title" | "message" | "kind" | "status" | "code" | "requestId"
-  >,
-  options: { note?: string; page?: string } = {},
+/** The pre-filled GitHub issue link for a failure seen in the task pane. */
+export function supportIssueUrlFor(
+  error: Pick<UserFacingError, "kind" | "status" | "code" | "requestId">,
 ): string {
-  return buildSupportMailto(error, {
-    page: supportPage(options.page),
+  return buildSupportIssueUrl(error, {
     product: SUPPORT_PRODUCT,
-    note: options.note,
+    version: SUPPORT_VERSION,
   });
 }
 
 /**
- * Hand a failure to a human: copy the diagnostics, open the pre-filled email.
+ * Hand a failure to a human: copy the diagnostics, open the pre-filled issue.
  *
- * The mailbox is the destination, not the web app's /support form — that form
- * posts to a route the backend does not mount, so every submission fails.
+ * The public issue tracker is the destination: the pre-filled issue carries
+ * only the technical details, and the user adds the rest on GitHub.
  *
  * Both steps can be refused inside a Word webview (a clipboard without
  * permission, a host that blocks navigation), so each is attempted
  * independently and the user is told what actually happened. If neither
- * worked they still get the address and the block, on screen, to copy by hand.
+ * worked they still get the tracker link and the block, on screen, to copy by hand.
  */
-async function handOffToSupport(
-  error: SupportErrorFields,
-  options: { note?: string; page?: string } = {},
-): Promise<void> {
-  const page = supportPage(options.page);
+async function handOffToSupport(error: SupportErrorFields): Promise<void> {
   const details = buildSupportDiagnostics(error, {
-    note: options.note,
-    page,
     product: SUPPORT_PRODUCT,
+    version: SUPPORT_VERSION,
   });
 
   let copied = false;
@@ -163,9 +153,7 @@ async function handOffToSupport(
 
   // `openExternalUrl` rather than an anchor: desktop Word ignores a link out
   // of the pane but honours Office's openBrowserWindow.
-  const opened = openExternalUrl(
-    supportMailtoFor(error, { note: options.note, page }),
-  );
+  const opened = openExternalUrl(supportIssueUrlFor(error));
 
   const outcome = supportHandoffResult({ copied, opened, details });
   if (outcome.details) {
@@ -207,19 +195,15 @@ export const notifyError = createErrorNotifier<NotifyErrorOptions>({
     }
     return true;
   },
-  // An ACTION, not a link: desktop Word refuses to follow a `mailto:`
-  // anchor out of the pane, so the old link did nothing at all there.
-  present: (described, options, wantsSupport) => ({
+  // An ACTION, not a link: desktop Word refuses to follow an anchor out of
+  // the pane, so a link would do nothing there.
+  present: (described, _options, wantsSupport) => ({
     actions: wantsSupport
       ? [
           {
             label: "Contact support",
             keepOpen: true,
-            onClick: () =>
-              handOffToSupport(described, {
-                note: options.supportNote,
-                page: options.page,
-              }),
+            onClick: () => handOffToSupport(described),
           },
         ]
       : [],

@@ -54,6 +54,8 @@ export function CrashScreen({
                 <p className="mt-6 text-sm text-gray-500">
                     <a
                         href={supportHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className={textButtonUIClassName({
                             size: "normal",
                             className: "px-0",

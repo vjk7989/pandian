@@ -135,7 +135,6 @@ export default function SettingsPage() {
         // button in a notice must never be the only thing between a stray
         // click and an irreversible account deletion.
         onRetry: () => setDeleteConfirm(true),
-        supportNote: "Account deletion failed.",
       });
     }
   };

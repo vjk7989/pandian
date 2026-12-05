@@ -88,7 +88,7 @@ describe("SecurityPage", () => {
         ).toBeInTheDocument();
         expect(
             screen.getByRole("link", { name: "Contact support" }),
-        ).toHaveAttribute("href", expect.stringContaining("support@pandian.example"));
+        ).toHaveAttribute("href", expect.stringContaining("github.com/vjk7989/pandian/issues"));
     });
 
     it("retries enrollment on the provider's name-conflict code", async () => {

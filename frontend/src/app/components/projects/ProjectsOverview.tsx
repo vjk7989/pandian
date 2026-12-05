@@ -506,7 +506,6 @@ export function ProjectsOverview() {
                 action: `delete “${project.name}”`,
                 dedupeKey: `project-delete:${project.id}`,
                 onRetry: () => void handleDeleteProjectRow(project),
-                supportNote: `Project: ${project.name} (${project.id})`,
             });
         }
     }

@@ -38,11 +38,11 @@ describe("GlobalError", () => {
         expect(reset).toHaveBeenCalledTimes(1);
     });
 
-    it("offers support by email, the one channel a broken layout still has", () => {
+    it("offers support through the issue tracker, the one channel a broken layout still has", () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         renderError();
         const support = screen.getByRole("link", { name: "Contact support" });
-        expect(support.getAttribute("href")).toMatch(/^mailto:/);
+        expect(support.getAttribute("href")).toMatch(/^https:\/\/github\.com\/vjk7989\/pandian\/issues\/new/);
         expect(screen.getByText(/d1gest/)).toBeTruthy();
     });
 });

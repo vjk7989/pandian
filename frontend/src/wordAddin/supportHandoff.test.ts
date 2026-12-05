@@ -7,16 +7,15 @@
  * so), so that link did nothing there — and the request id the user needed
  * existed only inside the draft that never opened.
  *
- * The destination is the support mailbox, NOT the web app's /support form:
- * that form posts to a route the backend does not mount, so every submission
- * fails. These tests pin the address to the shared constant so the two can
- * never drift.
+ * The destination is the project's public GitHub issue tracker (SUPPORT_URL),
+ * not the web app's /support page, which only explains where to report. These
+ * tests pin the address to the shared constant so the two can never drift.
  */
 import { describe, expect, it } from "vitest";
 import {
     SUPPORT_CLIPBOARD_TOO_MESSAGE,
     SUPPORT_DRAFT_TITLE,
-    SUPPORT_EMAIL,
+    SUPPORT_URL,
     buildSupportDiagnostics,
     supportHandoffResult,
     type SupportErrorFields,
@@ -24,7 +23,7 @@ import {
 
 const WHEN = new Date("2026-09-17T10:20:30.000Z");
 
-const SERVER_FAILURE: SupportErrorFields = {
+const SERVER_FAILURE: SupportErrorFields & { title: string; message: string } = {
     title: "Couldn't save the document",
     message: "Something went wrong on our side. Try again.",
     kind: "server",
@@ -34,62 +33,49 @@ const SERVER_FAILURE: SupportErrorFields = {
 };
 
 describe("buildSupportDiagnostics", () => {
-    it("carries everything support needs to find the failure in the logs", () => {
+    it("carries the public notice and the technical lines only", () => {
         expect(
             buildSupportDiagnostics(SERVER_FAILURE, {
-                page: "Assistant",
-                note: "Applying a tracked change.",
                 product: "word-addin",
+                version: "2.1.0+abc1234",
                 when: WHEN,
-                userAgent: "Word/16.89 (Macintosh)",
             }),
         ).toBe(
             [
+                "This issue is public. Don't include client names, case details or other confidential information.",
+                "",
                 "Pandian support details",
-                "What happened: Couldn't save the document",
-                "Message shown: Something went wrong on our side. Try again.",
-                "Details: Applying a tracked change.",
                 "Request ID: req-abc123",
                 "Error code: internal_error",
                 "HTTP status: 500",
                 "Category: server",
-                "Page: Assistant",
+                "Version: 2.1.0+abc1234",
                 "Client: word-addin",
                 "Time: 2026-09-17T10:20:30.000Z",
-                "Browser: Word/16.89 (Macintosh)",
             ].join("\n"),
         );
     });
 
     it("omits the lines it has nothing for", () => {
         const block = buildSupportDiagnostics(
-            {
-                title: "Connection problem",
-                message: "Pandian couldn't reach the server.",
-                kind: "network",
-                status: null,
-                code: null,
-                requestId: null,
-            },
-            { when: WHEN, userAgent: "" },
-        );
-        expect(block).toBe(
-            [
-                "Pandian support details",
-                "What happened: Connection problem",
-                "Message shown: Pandian couldn't reach the server.",
-                "Category: network",
-                "Time: 2026-09-17T10:20:30.000Z",
-            ].join("\n"),
+            { kind: "network", status: null, code: null, requestId: null },
+            { when: WHEN },
         );
         expect(block).not.toContain("Request ID");
         expect(block).not.toContain("HTTP status");
+        expect(block).toContain("Category: network");
+    });
+
+    it("carries no message text, page or user agent", () => {
+        const block = buildSupportDiagnostics(SERVER_FAILURE, { when: WHEN });
+        expect(block).not.toContain(SERVER_FAILURE.title);
+        expect(block).not.toContain(SERVER_FAILURE.message);
+        expect(block).not.toMatch(/Page:|Browser:|What happened|Message shown/);
     });
 
     it("is pasteable as-is: plain lines, no URL encoding", () => {
         const block = buildSupportDiagnostics(SERVER_FAILURE, { when: WHEN });
         expect(block).not.toContain("%20");
-        expect(block).not.toContain("mailto:");
     });
 });
 
@@ -105,7 +91,7 @@ describe("supportHandoffResult", () => {
             message: SUPPORT_CLIPBOARD_TOO_MESSAGE,
         });
         // A short headline, with the second fact as its message.
-        expect(SUPPORT_DRAFT_TITLE).toBe("Email draft opened");
+        expect(SUPPORT_DRAFT_TITLE).toBe("Issue draft opened");
         expect(SUPPORT_CLIPBOARD_TOO_MESSAGE).toBe(
             "The support details are also on your clipboard.",
         );
@@ -117,7 +103,7 @@ describe("supportHandoffResult", () => {
         ).toEqual({ tone: "success", title: SUPPORT_DRAFT_TITLE });
     });
 
-    it("names the mailbox when the host would not open the draft", () => {
+    it("names the tracker when the host would not open the draft", () => {
         const result = supportHandoffResult({
             copied: true,
             opened: false,
@@ -126,10 +112,10 @@ describe("supportHandoffResult", () => {
         expect(result).toEqual({
             tone: "info",
             title: "Details copied",
-            message: `Paste them into an email to ${SUPPORT_EMAIL}.`,
+            message: `Paste them into a new issue at ${SUPPORT_URL}.`,
         });
         // The address comes from the shared constant, never a literal.
-        expect(result.message).toContain("support@pandian.example");
+        expect(result.message).toContain("github.com/vjk7989/pandian/issues");
         expect(result.details).toBeUndefined();
     });
 
@@ -139,13 +125,13 @@ describe("supportHandoffResult", () => {
             supportHandoffResult({ copied: false, opened: false, details }),
         ).toEqual({
             tone: "info",
-            title: `Email ${SUPPORT_EMAIL}`,
+            title: `Report at ${SUPPORT_URL}`,
             details,
         });
     });
 
     it("never sends the user to the web support form", () => {
-        // That form posts to a route the backend does not mount.
+        // The /support page is a static explanation, not a hand-off.
         for (const copied of [true, false]) {
             for (const opened of [true, false]) {
                 const result = supportHandoffResult({ copied, opened, details });
@@ -156,12 +142,4 @@ describe("supportHandoffResult", () => {
             }
         }
     });
-});
-
-it("does not put credentials or URL tokens on the clipboard", () => {
-    const block = buildSupportDiagnostics(SERVER_FAILURE, {
-        page: "https://user:password@word.example/taskpane.html?code=secret#access_token=hidden",
-    });
-    expect(block).toContain("Page: https://word.example/taskpane.html");
-    expect(block).not.toMatch(/password|secret|hidden|user@/);
 });
