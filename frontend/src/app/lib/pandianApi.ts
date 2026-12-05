@@ -1193,6 +1193,8 @@ export type ApiKeyState = Record<
         configured: boolean;
         source: ApiKeySource;
         enabled?: boolean;
+        /** Firecrawl only: a self-hosted one is configured and needs no key. */
+        selfHosted?: boolean;
     }
 >;
 
@@ -1206,6 +1208,8 @@ export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
      * every one.
      */
     providers?: ApiKeyProvider[];
+    /** A self-hosted Firecrawl is configured and no Firecrawl key exists. */
+    selfHostedFirecrawl?: boolean;
 };
 
 export interface OllamaModelOption {

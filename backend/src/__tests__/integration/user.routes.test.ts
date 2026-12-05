@@ -1038,6 +1038,20 @@ describe("user.routes", () => {
         });
     });
 
+    describe("GET /user/api-keys with a self-hosted Firecrawl", () => {
+        it("passes the no-key-needed flag through, and omits it otherwise", async () => {
+            vi.mocked(getUserApiKeyStatus).mockResolvedValueOnce({
+                ...STATUS,
+                selfHostedFirecrawl: true,
+            } as never);
+            const flagged = await request(app).get("/user/api-keys").set(...AUTH);
+            expect(flagged.body.selfHostedFirecrawl).toBe(true);
+
+            const plain = await request(app).get("/user/api-keys").set(...AUTH);
+            expect(plain.body).not.toHaveProperty("selfHostedFirecrawl");
+        });
+    });
+
     describe("PATCH /user/api-keys/:provider", () => {
         it.each([false, true])("sets enabled=%s without rewriting the encrypted key", async (enabled) => {
             supabaseState.tables.user_api_keys = { data: [{ provider: "openai" }], error: null };

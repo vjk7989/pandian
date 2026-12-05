@@ -9,11 +9,26 @@ const MAX_PAGE_CHARS = 2 * 1024 * 1024;
 
 type FirecrawlResult = { url?: unknown; title?: unknown; description?: unknown };
 
-/** Whether a self-hosted Firecrawl (FIRECRAWL_BASE_URL) is configured; it may run without a key. */
-export const firecrawlSelfHosted = () => !!process.env.FIRECRAWL_BASE_URL?.trim();
+/** The self-hosted Firecrawl's base URL: a valid http(s) FIRECRAWL_BASE_URL, or null. */
+function selfHostedBase(): string | null {
+    const value = process.env.FIRECRAWL_BASE_URL?.trim();
+    if (!value) return null;
+    try {
+        const { protocol } = new URL(value);
+        return protocol === "http:" || protocol === "https:" ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Whether a self-hosted Firecrawl (a valid http(s) FIRECRAWL_BASE_URL) is
+ * configured; it may run without a key. Anything else is treated as unset.
+ */
+export const firecrawlSelfHosted = () => selfHostedBase() !== null;
 
 function firecrawlBase(): string {
-    return (process.env.FIRECRAWL_BASE_URL?.trim() || FIRECRAWL_CLOUD_URL).replace(/\/+$/, "");
+    return (selfHostedBase() ?? FIRECRAWL_CLOUD_URL).replace(/\/+$/, "");
 }
 
 function post(

@@ -108,6 +108,31 @@ describe("Firecrawl key storage", () => {
         });
     });
 
+    it("says a self-hosted Firecrawl needs no key, only while no key exists", async () => {
+        const { db } = memoryDb();
+        // Hosted Firecrawl, no key: the flag stays off.
+        expect(await getUserApiKeyStatus("user-1", db)).not.toHaveProperty("selfHostedFirecrawl");
+
+        process.env.FIRECRAWL_BASE_URL = "http://fc.local:3002";
+        await expect(getUserApiKeyStatus("user-1", db)).resolves.toMatchObject({
+            firecrawl: false,
+            selfHostedFirecrawl: true,
+        });
+
+        await saveUserApiKey("user-1", "firecrawl", "fc-user", db);
+        expect(await getUserApiKeyStatus("user-1", db)).not.toHaveProperty("selfHostedFirecrawl");
+        await saveUserApiKey("user-1", "firecrawl", null, db);
+
+        process.env.FIRECRAWL_API_KEY = "fc-env";
+        expect(await getUserApiKeyStatus("user-1", db)).not.toHaveProperty("selfHostedFirecrawl");
+    });
+
+    it("ignores a blank FIRECRAWL_BASE_URL", async () => {
+        process.env.FIRECRAWL_BASE_URL = "   ";
+        const { db } = memoryDb();
+        expect(await getUserApiKeyStatus("user-1", db)).not.toHaveProperty("selfHostedFirecrawl");
+    });
+
     it("reports no key and no source when nothing is configured", async () => {
         const { db } = memoryDb();
 

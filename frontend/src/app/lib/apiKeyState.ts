@@ -48,6 +48,9 @@ export function apiKeyStateFromStatus(
             source:
                 status.sources?.[provider] ??
                 (status[provider] ? "user" : null),
+            ...(provider === "firecrawl" && status.selfHostedFirecrawl === true
+                ? { selfHosted: true }
+                : {}),
         };
     }
     return state;
