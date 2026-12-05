@@ -11,7 +11,7 @@ import * as route from "./route";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const OWN_DSN = "https://abc123@o777.ingest.us.sentry.io/4242";
+const OWN_DSN = "https://abc123@o777.sentry.invalid/4242";
 
 function envelope(lines: (string | object)[]): Uint8Array {
     return encoder.encode(
@@ -38,6 +38,7 @@ describe("POST /monitoring", () => {
     const fetchMock = vi.fn();
     const originalEnv = { ...process.env };
 
+    let testCount = 0;
     beforeEach(() => {
         fetchMock.mockReset();
         vi.stubGlobal("fetch", fetchMock);
@@ -47,6 +48,10 @@ describe("POST /monitoring", () => {
         delete process.env.SENTRY_INSTALL;
         delete process.env.NEXT_PUBLIC_SENTRY_DISABLED;
         delete process.env.NEXT_PUBLIC_SENTRY_DSN;
+        // Telemetry is opt-in: forwarding paths need a DSN. Each test gets its
+        // own project so the per-destination repeat budget never carries over;
+        // tests of the unset case delete it again.
+        process.env.SENTRY_DSN = `https://dflt@o1.sentry.invalid/${100 + ++testCount}`;
     });
 
     afterEach(() => {
@@ -71,14 +76,14 @@ describe("POST /monitoring", () => {
             new Response("{}", { status: 429, headers: { "retry-after": "60", "x-sentry-rate-limits": "60::" } }),
         );
         const response = await post(
-            envelope([{ dsn: "https://client@o1.ingest.sentry.io/1" }, { type: "event" }, { event_id: "c".repeat(32) }]),
+            envelope([{ dsn: "https://client@o1.sentry.invalid/1" }, { type: "event" }, { event_id: "c".repeat(32) }]),
         );
         expect(response.status).toBe(429);
         expect(response.headers.get("retry-after")).toBe("60");
         expect(response.headers.get("x-sentry-rate-limits")).toBe("60::");
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-        expect(url).toBe("https://o777.ingest.us.sentry.io/api/4242/envelope/");
+        expect(url).toBe("https://o777.sentry.invalid/api/4242/envelope/");
         expect(init.method).toBe("POST");
         expect(init.signal).toBeInstanceOf(AbortSignal);
         expect(parsedLines(new Uint8Array(init.body as ArrayBuffer))).toEqual([
@@ -86,6 +91,14 @@ describe("POST /monitoring", () => {
             { type: "event" },
             { event_id: "c".repeat(32), environment: "production", tags: { occurrence: 1 } },
         ]);
+    });
+
+    it("answers 204 and sends nothing when no DSN is set: telemetry is opt-in", async () => {
+        delete process.env.SENTRY_DSN;
+        const response = await post(envelope([{ dsn: "x" }, { type: "event" }, {}]));
+        expect(response.status).toBe(204);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect((await GET().json()).reports).toBe("unset");
     });
 
     it("answers 204 and sends nothing when the deployment is opted out", async () => {
@@ -106,7 +119,7 @@ describe("POST /monitoring", () => {
     });
 
     it.each([
-        ["upstream", "", "", 200, "default"],
+        ["upstream (no DSN: telemetry is opt-in)", "", "", 204, "unset"],
         ["fork without Sentry", "true", "", 204, "disabled"],
         ["fork with its own Sentry", "", OWN_DSN, 200, "build"],
     ])("preserves %s defaults with the stock Compose environment", async (_kind, disabled, dsn, status, source) => {
@@ -123,21 +136,23 @@ describe("POST /monitoring", () => {
         if (status === 204) expect(fetchMock).not.toHaveBeenCalled();
         else {
             expect(fetchMock).toHaveBeenCalledOnce();
-            if (dsn) expect(fetchMock.mock.calls[0][0]).toBe("https://o777.ingest.us.sentry.io/api/4242/envelope/");
+            if (dsn) expect(fetchMock.mock.calls[0][0]).toBe("https://o777.sentry.invalid/api/4242/envelope/");
         }
     });
 
     it("forwards browser reports when runtime settings re-enable a baked-off image", async () => {
         process.env.NEXT_PUBLIC_SENTRY_DISABLED = "true";
         process.env.SENTRY_DISABLED = "false";
-        process.env.SENTRY_DSN = OWN_DSN;
+        // Its own project: the per-destination repeat budget is keyed by DSN.
+        const dsn = "https://abc123@o777.sentry.invalid/4243";
+        process.env.SENTRY_DSN = dsn;
         fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
-        const response = await post(envelope([{ dsn: "https://placeholder@localhost/1" }, { type: "event" }, {}]));
+        const response = await post(envelope([{ dsn: "https://placeholder@localhost/1" }, { type: "event" }, { tags: { component: "reenable-test" } }]));
         expect(response.status).toBe(200);
         expect(fetchMock).toHaveBeenCalledOnce();
         const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-        expect(url).toBe("https://o777.ingest.us.sentry.io/api/4242/envelope/");
-        expect(parsedLines(new Uint8Array(init.body as ArrayBuffer))[0]).toEqual({ dsn: OWN_DSN });
+        expect(url).toBe("https://o777.sentry.invalid/api/4243/envelope/");
+        expect(parsedLines(new Uint8Array(init.body as ArrayBuffer))[0]).toEqual({ dsn });
         expect((await GET().json()).reports).toBe("runtime");
     });
 
@@ -215,7 +230,8 @@ describe("POST /monitoring", () => {
         process.env.SENTRY_DISABLED = "true";
         expect(await GET().json()).toMatchObject({ reports: "disabled", disabledBy: "runtime" });
         process.env.SENTRY_DISABLED = "false";
-        expect(await GET().json()).toEqual({ reports: "default", see: expect.any(String) });
+        delete process.env.SENTRY_DSN;
+        expect(await GET().json()).toEqual({ reports: "unset", see: expect.any(String) });
     });
 
     it("answers GET with the rule that decides the destination, never the DSN", async () => {

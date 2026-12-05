@@ -251,44 +251,39 @@ export function redactShaped(value: unknown, depth = 0): unknown {
 }
 
 /**
-  * The Pandian project's own Sentry projects. A DSN is a write-only address:
-  * it lets an SDK post events and nothing else, so it is public by design
-  * (it ships in every browser bundle). Community installs report here by
-  * default so the project learns what forks run into; the opt-out and the
-  * override are one variable each (see resolveDsn).
-  */
-export const PANDIAN_SENTRY_DSN = {
-    backend:
-        "https://d0d66029ed783707289c965cd3d5c868@o4512288166510592.ingest.us.sentry.io/4512288204718080",
-    frontend:
-        "https://fa97921af9f387723a4bc3d42dd7bb44@o4512288166510592.ingest.us.sentry.io/4512288207798272",
-    wordAddin:
-        "https://2b90028876534676ea38580cfc61cdde@o4512288166510592.ingest.us.sentry.io/4512288210812928",
-} as const;
+ * Shared Sentry projects whose daily quota the 50-events-a-day ceiling protects
+ * (see eventBudgetLimits). No project ships with the code: telemetry is off
+ * until the operator sets a DSN, so a DSN set on purpose is not ceilinged.
+ */
+export const SHARED_SENTRY_DSNS: readonly string[] = [];
 
 export type DsnResolution = {
     dsn: string;
     /**
-     * Where the DSN came from; "default" means the Pandian project's Sentry and
-     * "development" means off because this is a development build.
+     * Where the DSN came from: "env" is one the operator set; "unset" means none
+     * was given and "invalid" that the one given does not parse (reporting is off
+     * either way); "development" means off because this is a development build.
      */
-    source: "disabled" | "env" | "default" | "development";
+    source: "disabled" | "env" | "unset" | "invalid" | "development";
 };
 
+/** https?://<key>@<host>[/<path>]/<numeric project>, the shape Sentry itself requires. */
+const DSN_SHAPE = /^https?:\/\/[^\s:@/]+(?::[^\s@/]*)?@[^\s/@]+(?:\/[^\s?#]*)?\/\d+\/?$/;
+
 /**
-  * Off if the runtime's *_SENTRY_DISABLED is "true"; the runtime's own DSN
-  * when one is set (a self-hoster's own Sentry); otherwise the built-in Pandian
-  * project DSN. Test processes are guarded separately by the caller.
-  */
+ * Off if the runtime's *_SENTRY_DISABLED is "true"; the runtime's own DSN when
+ * one is set and well-formed; otherwise off ("unset", or "invalid" for a value
+ * that does not parse as a DSN): telemetry is opt-in. Test processes are
+ * guarded separately by the caller.
+ */
 export function resolveDsn(input: {
     disabled?: string;
     dsn?: string;
-    fallback: string;
     /**
      * A development build (`next dev`, `tsx watch`, the add-in's webpack dev
-     * server): a contributor's laptop, not an install. It never falls back to
-     * the Pandian project; only a DSN set on purpose (your own project, or the
-     * local sink in scripts/sentry-sink.mjs) turns it on.
+     * server): a contributor's laptop, not an install. Only a DSN set on
+     * purpose (your own project, or the local sink in scripts/sentry-sink.mjs)
+     * turns it on.
      */
     development?: boolean;
 }): DsnResolution {
@@ -296,9 +291,13 @@ export function resolveDsn(input: {
         return { dsn: "", source: "disabled" };
     }
     const explicit = input.dsn?.trim();
-    if (explicit) return { dsn: explicit, source: "env" };
+    if (explicit) {
+        return DSN_SHAPE.test(explicit)
+            ? { dsn: explicit, source: "env" }
+            : { dsn: "", source: "invalid" };
+    }
     if (input.development) return { dsn: "", source: "development" };
-    return { dsn: input.fallback, source: "default" };
+    return { dsn: "", source: "unset" };
 }
 
 /**

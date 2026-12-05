@@ -2,7 +2,7 @@ import { BACKEND_REPORTING_OWNER } from "@pandian/client";
 /**
  * Error reporting for the Word add-in. Same policy as the web app (see
  * frontend/src/app/lib/errorReporting.ts and the shared scrubber it uses):
- * on by default with a community privacy policy, every console.error bridged,
+ * off unless a DSN is baked in, then a community privacy policy, every console.error bridged,
  * explicit reports deduplicated against the bridge.
  *
  * The add-in adds one thing the web app does not have: the Office host. A
@@ -15,7 +15,7 @@ import {
   privacyBoundaryIntegration,
   eventBudget,
   eventBudgetLimits,
-  PANDIAN_SENTRY_DSN,
+  SHARED_SENTRY_DSNS,
   createEventScrubber,
   installKind,
   normalizeApiPath,
@@ -52,6 +52,8 @@ export const markErrorHandled = scrubber.markReported;
 /** `service`/`surface` distinguish the pane from its ribbon. */
 export type AddinSurface = "taskpane" | "commands";
 
+let invalidDsnWarned = false;
+
 export function addinSentryOptions(
   surface: AddinSurface,
   env: {
@@ -67,17 +69,20 @@ export function addinSentryOptions(
     maxRepeatEventsPerDay?: string;
   },
 ): Sentry.BrowserOptions {
-  // ON BY DEFAULT: the Pandian project's own DSN unless REACT_APP_SENTRY_DISABLED
-  // or a DSN of your own is baked in at build time (README, "Telemetry").
+  // OFF unless a DSN is baked in at build time (REACT_APP_SENTRY_DSN): none
+  // ships with the code (README, "Telemetry").
   // webpack sets NODE_ENV from --mode: the dev server is "development",
   // `npm run build` (every image) is "production".
   const development = env.nodeEnv === "development";
-  const { dsn } = resolveDsn({
+  const { dsn, source } = resolveDsn({
     disabled: env.disabled,
     dsn: env.dsn,
-    fallback: PANDIAN_SENTRY_DSN.wordAddin,
     development,
   });
+  if (source === "invalid" && !invalidDsnWarned) {
+    invalidDsnWarned = true;
+    console.warn("[sentry] REACT_APP_SENTRY_DSN is set but not a valid DSN; telemetry stays off");
+  }
   const dataCollection = {
             userInfo: false,
             cookies: false,
@@ -100,7 +105,7 @@ export function addinSentryOptions(
     // No session replay: the pane sits next to a privileged document.
     dataCollection,
     attachStacktrace: true,
-    integrations: [privacyBoundaryIntegration({ acceptEvent: eventBudget(eventBudgetLimits(env.maxRepeatEventsPerDay, dsn, Object.values(PANDIAN_SENTRY_DSN))) }), Sentry.captureConsoleIntegration({ levels: ["error"] })],
+    integrations: [privacyBoundaryIntegration({ acceptEvent: eventBudget(eventBudgetLimits(env.maxRepeatEventsPerDay, dsn, SHARED_SENTRY_DSNS)) }), Sentry.captureConsoleIntegration({ levels: ["error"] })],
     initialScope: {
       tags: {
         service: "pandian-word-addin",

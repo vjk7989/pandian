@@ -394,7 +394,7 @@ jobs:
             echo "PANDIAN_WORKFLOWS_REF=ce62e6a2d3f47e1d3567a4f2edc61898cfe9e78a"
             echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
             echo "ANTHROPIC_BASE_URL=$ANTHROPIC_BASE_URL"
-            # Error reporting is on by default; CI runs must not report.
+            # No DSN is set, so nothing reports; keep CI explicit anyway.
             echo "SENTRY_DISABLED=true"
           } >> backend/.env
 

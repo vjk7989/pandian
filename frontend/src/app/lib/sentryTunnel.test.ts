@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { PANDIAN_SENTRY_DSN, diagnosticEvent } from "@pandian/client";
+import { diagnosticEvent } from "@pandian/client";
 import { rewriteEnvelope, tunnelDecision, browserReportBudget } from "./sentryTunnel";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const OWN_DSN = "https://abc123@o777.ingest.us.sentry.io/4242";
+const OWN_DSN = "https://abc123@o777.sentry.invalid/4242";
 
 function envelope(lines: (string | object)[]): Uint8Array {
     return encoder.encode(
@@ -39,38 +39,36 @@ describe("tunnelDecision", () => {
     it("forwards to the operator's own project when a DSN is set at runtime", () => {
         expect(tunnelDecision({ SENTRY_DSN: ` ${OWN_DSN} ` } as unknown as NodeJS.ProcessEnv)).toEqual({
             kind: "forward",
-            url: "https://o777.ingest.us.sentry.io/api/4242/envelope/",
+            url: "https://o777.sentry.invalid/api/4242/envelope/",
             dsn: OWN_DSN,
         });
     });
 
-    it("forwards to the built-in Pandian project otherwise, with runtime tags", () => {
+    it("drops every envelope when no DSN is set: telemetry is opt-in", () => {
+        expect(tunnelDecision({} as unknown as NodeJS.ProcessEnv)).toEqual({ kind: "drop" });
+        expect(tunnelDecision({ SENTRY_DSN: "  " } as unknown as NodeJS.ProcessEnv)).toEqual({ kind: "drop" });
+    });
+
+    it("forwards to the configured DSN with runtime tags", () => {
         const decision = tunnelDecision({
+            SENTRY_DSN: OWN_DSN,
             SENTRY_ENVIRONMENT: "production",
             SENTRY_INSTALL: "official",
         } as unknown as NodeJS.ProcessEnv);
-        expect(decision).toMatchObject({
-            kind: "forward",
-            dsn: PANDIAN_SENTRY_DSN.frontend,
-            environment: "production",
-            install: "official",
-        });
-        expect((decision as { url: string }).url).toMatch(
-            /^https:\/\/o\d+\.ingest\.us\.sentry\.io\/api\/\d+\/envelope\/$/,
-        );
-        expect(tunnelDecision({ SENTRY_INSTALL: "anything-else" } as unknown as NodeJS.ProcessEnv)).toMatchObject({
+        expect(decision).toMatchObject({ kind: "forward", dsn: OWN_DSN, environment: "production", install: "official" });
+        expect(tunnelDecision({ SENTRY_DSN: OWN_DSN, SENTRY_INSTALL: "anything-else" } as unknown as NodeJS.ProcessEnv)).toMatchObject({
             install: "community",
         });
     });
 
-    it("falls back to the DSN baked at build before the built-in one", () => {
+    it("falls back to the DSN baked at build", () => {
         expect(
             tunnelDecision({ NEXT_PUBLIC_SENTRY_DSN: OWN_DSN } as unknown as NodeJS.ProcessEnv),
         ).toMatchObject({ kind: "forward", dsn: OWN_DSN });
         // The runtime variable is the single source of truth and wins.
         expect(
             tunnelDecision({
-                NEXT_PUBLIC_SENTRY_DSN: "https://baked@o1.ingest.sentry.io/1",
+                NEXT_PUBLIC_SENTRY_DSN: "https://baked@o1.sentry.invalid/1",
                 SENTRY_DSN: OWN_DSN,
             } as unknown as NodeJS.ProcessEnv),
         ).toMatchObject({ dsn: OWN_DSN });
@@ -104,7 +102,7 @@ describe("rewriteEnvelope", () => {
 
     it("replaces the header DSN and leaves items alone without overrides", () => {
         const out = rewriteEnvelope(
-            envelope([{ dsn: "https://client@o1.ingest.sentry.io/1", event_id: event.event_id }, { type: "event" }, event]),
+            envelope([{ dsn: "https://client@o1.sentry.invalid/1", event_id: event.event_id }, { type: "event" }, event]),
             { dsn: OWN_DSN },
         );
         expect(parsedLines(out)).toEqual([{ dsn: OWN_DSN, event_id: event.event_id }, { type: "event" }, event]);
@@ -207,12 +205,8 @@ it("applies the runtime destination's repeat policy in the tunnel", () => {
     expect(rewriteEnvelope(raw, { dsn: OWN_DSN }, own)!.byteLength).toBeGreaterThan(0);
 });
 
-it("caps explicitly configured Pandian destinations after final envelope reconstruction", () => {
-    for (const env of [
-        { SENTRY_DSN: PANDIAN_SENTRY_DSN.frontend },
-        { NEXT_PUBLIC_SENTRY_DSN: PANDIAN_SENTRY_DSN.backend },
-        { SENTRY_DSN: "https://custom@sentry.invalid/73" },
-    ]) {
+it("leaves a configured destination uncapped, keyed to the resolved destination, after final envelope reconstruction", () => {
+    for (const env of [{ SENTRY_DSN: "https://custom@sentry.invalid/73" }, { NEXT_PUBLIC_SENTRY_DSN: "https://baked@sentry.invalid/74" }]) {
         const accepts = browserReportBudget({ NODE_ENV: "production", ...env });
         const raw = envelope([{}, { type: "event" }, diagnosticEvent({ message: "PRIVATE_QUOTA_CANARY", tags: { diagnostic_test: "true" } })]);
         let sent = 0;
@@ -221,6 +215,9 @@ it("caps explicitly configured Pandian destinations after final envelope reconst
             if (out.byteLength) sent++;
             expect(new TextDecoder().decode(out)).not.toContain("PRIVATE_QUOTA_CANARY");
         }
-        expect(sent).toBe(env.SENTRY_DSN?.includes("custom@") ? 60 : 50);
+        // No shared project ships with the code, so nothing is ceilinged here;
+        // eventBudgetLimits keeps the 50-a-day ceiling for a listed shared DSN.
+        expect(sent).toBe(60);
     }
+
 });

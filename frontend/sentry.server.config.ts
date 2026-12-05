@@ -11,5 +11,6 @@ Sentry.init(serverSentryOptions("server", process.env));
 // Say once where this deployment's reports go (server and browser alike), so
 // the answer is in the container log rather than inferred from the bundle.
 if (process.env.NODE_ENV !== "test") {
-    console.log(describeReportingDestination(reportingDestination(process.env)));
+    const destination = reportingDestination(process.env);
+    (destination.source === "invalid" ? console.warn : console.log)(describeReportingDestination(destination));
 }

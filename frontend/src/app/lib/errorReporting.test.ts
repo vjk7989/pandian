@@ -49,10 +49,10 @@ import {
     resetApiUnreachableWindow,
     scrubEvent,
     serverSentryOptions,
+    TUNNEL_PLACEHOLDER_DSN,
     setReportingUser,
     trackPendingRequest,
 } from "./errorReporting";
-import { PANDIAN_SENTRY_DSN } from "@pandian/client";
 import { diagnosticEvent } from "@pandian/client";
 import { PandianApiError, downloadDocumentsZip, updateWorkflow } from "./pandianApi";
 import { notifyError } from "./userFacingError";
@@ -328,10 +328,10 @@ describe("setReportingUser", () => {
 });
 
 describe("browserSentryOptions", () => {
-    it("is ON BY DEFAULT with the Pandian project DSN and never turns on PII or replay", () => {
+    it("always initialises against the same-origin tunnel with a placeholder DSN, and never turns on PII or replay", () => {
         const options = browserSentryOptions({ nodeEnv: "test" });
         expect(options.enabled).toBe(true);
-        expect(options.dsn).toBe(PANDIAN_SENTRY_DSN.frontend);
+        expect(options.dsn).toBe(TUNNEL_PLACEHOLDER_DSN);
         expect(options.environment).toBe("self-hosted");
         expect(options.release).toBe("pandian@0.0.0");
         expect(options.dataCollection).toEqual({
@@ -362,7 +362,7 @@ describe("browserSentryOptions", () => {
             tracesSampleRate: "0.25",
         });
         expect(options.enabled).toBe(true);
-        expect(options.dsn).toBe(PANDIAN_SENTRY_DSN.frontend);
+        expect(options.dsn).toBe(TUNNEL_PLACEHOLDER_DSN);
         expect(options.environment).toBe("staging");
         expect(options.release).toBe("pandian@1.0.0");
         expect(options.tracesSampleRate).toBe(0.25);
@@ -393,7 +393,7 @@ describe("browserSentryOptions", () => {
 // PANDIAN-FRONTEND-2, 9, N, S: `next dev` checkouts reported to the Pandian
 // project as environment=self-hosted, indistinguishable from installs.
 describe("development builds", () => {
-    const own = "https://k@o9.ingest.sentry.io/9";
+    const own = "https://k@o9.sentry.invalid/9";
     const dev = (env: Record<string, string>) => ({ NODE_ENV: "development", ...env }) as unknown as NodeJS.ProcessEnv;
 
     it("do not fall back to the Pandian project; a DSN set on purpose still reports", () => {
@@ -423,7 +423,7 @@ describe("release tagging", () => {
         const server = (env: Record<string, string>) =>
             serverSentryOptions("server", {
                 NODE_ENV: "test",
-                SENTRY_DSN: "https://k@o.ingest.sentry.io/1",
+                SENTRY_DSN: "https://k@o.sentry.invalid/1",
                 ...env,
             } as NodeJS.ProcessEnv).release;
         vi.stubEnv("NEXT_PUBLIC_PANDIAN_VERSION", "2.1.0");
@@ -454,7 +454,7 @@ describe("release tagging", () => {
         expect(
             serverSentryOptions("server", {
                 NODE_ENV: "test",
-                SENTRY_DSN: "https://k@o.ingest.sentry.io/1",
+                SENTRY_DSN: "https://k@o.sentry.invalid/1",
                 PANDIAN_VERSION: "2.1.0",
                 GIT_SHA: "abcdef1234567890",
             } as NodeJS.ProcessEnv).release,
@@ -470,8 +470,8 @@ describe("release tagging", () => {
 });
 
 describe("reportingDestination", () => {
-    const own = "https://k@o9.ingest.sentry.io/9";
-    const baked = "https://b@o8.ingest.sentry.io/8";
+    const own = "https://k@o9.sentry.invalid/9";
+    const baked = "https://b@o8.sentry.invalid/8";
 
     it("honours the fork image's baked opt-out for server and edge reporting", () => {
         for (const runtime of ["server", "edge"] as const) {
@@ -486,7 +486,7 @@ describe("reportingDestination", () => {
         } as NodeJS.ProcessEnv)).toMatchObject({ source: "runtime", dsn: own });
     });
 
-    it("is one rule for server and browser: disabled, runtime, build, default", () => {
+    it("is one rule for server and browser: disabled, runtime, build, unset", () => {
         expect(reportingDestination({ SENTRY_DISABLED: "true", SENTRY_DSN: own } as unknown as NodeJS.ProcessEnv)).toEqual({
             dsn: "",
             source: "disabled",
@@ -501,8 +501,8 @@ describe("reportingDestination", () => {
             source: "build",
         });
         expect(reportingDestination({} as unknown as NodeJS.ProcessEnv)).toEqual({
-            dsn: PANDIAN_SENTRY_DSN.frontend,
-            source: "default",
+            dsn: "",
+            source: "unset",
         });
     });
 
@@ -546,7 +546,7 @@ describe("reportingDestination", () => {
             "baked at build",
         );
         expect(describeReportingDestination(reportingDestination({ SENTRY_DISABLED: "true" } as unknown as NodeJS.ProcessEnv))).toContain("off");
-        expect(describeReportingDestination(reportingDestination({} as unknown as NodeJS.ProcessEnv))).toContain("community default");
+        expect(describeReportingDestination(reportingDestination({} as unknown as NodeJS.ProcessEnv))).toContain("no SENTRY_DSN set");
     });
 
     it("drives the Next server's own SDK, so a baked DSN is honoured there too", () => {
@@ -560,7 +560,7 @@ describe("reportingDestination", () => {
 describe("serverSentryOptions", () => {
     it("reads runtime env and tags the runtime", () => {
         const options = serverSentryOptions("edge", {
-            SENTRY_DSN: "https://k@o1.ingest.sentry.io/3",
+            SENTRY_DSN: "https://k@o1.sentry.invalid/3",
             SENTRY_ENVIRONMENT: "prod",
             SENTRY_RELEASE: "r1",
             SENTRY_TRACES_SAMPLE_RATE: "0.1",
@@ -575,13 +575,13 @@ describe("serverSentryOptions", () => {
         expect(options.beforeSend).toBe(scrubEvent);
     });
 
-    it("is ON BY DEFAULT without config, off with SENTRY_DISABLED, official only when marked", () => {
+    it("is OFF BY DEFAULT without a DSN, on with SENTRY_DSN, off with SENTRY_DISABLED, official only when marked", () => {
         const options = serverSentryOptions(
             "server",
             {} as unknown as NodeJS.ProcessEnv,
         );
-        expect(options.enabled).toBe(true);
-        expect(options.dsn).toBe(PANDIAN_SENTRY_DSN.frontend);
+        expect(options.enabled).toBe(false);
+        expect(options.dsn).toBeUndefined();
         expect(options.release).toBe("pandian@0.0.0");
         expect(options.environment).toBe("self-hosted");
         const withNodeEnv = serverSentryOptions("server", {

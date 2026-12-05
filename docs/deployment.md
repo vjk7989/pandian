@@ -587,9 +587,8 @@ and otherwise on the globally configured key.
 
 ### Error tracking
 
-Error reports are sent to the Pandian project's own Sentry by default, so the
-maintainers can fix failures encountered by forks and self-hosted installs.
-Before network transmission, every runtime rebuilds reports from an explicit
+Error reporting is off unless you set a DSN; no Sentry project ships with
+Pandian. Once you do, before network transmission, every runtime rebuilds reports from an explicit
 allowlist: code locations and line numbers, controlled operation labels,
 HTTP method/status and normalized routes, validated correlation IDs, release,
 and environment. Client document filenames, document text, raw error and

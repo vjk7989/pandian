@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse } from "dotenv";
+import { eventBudgetLimits } from "./sentryVolume";
 
 // A fake scope records what reportError() sets so the assertions can check
 // tags/extra/level land on the event rather than on a global scope.
@@ -60,7 +61,7 @@ vi.mock("@sentry/node", () => ({
 import * as Sentry from "@sentry/node";
 import {
   bestEffort,
-  PANDIAN_SENTRY_DSN,
+  SHARED_SENTRY_DSNS,
   flushSentry,
   initSentry,
   markStage,
@@ -100,9 +101,25 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe("telemetry is opt-in", () => {
+  it("initialises nothing and sends nothing without a DSN", () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(initSentry("api", { NODE_ENV: "production" } as NodeJS.ProcessEnv, false)).toBe(false);
+    expect(Sentry.init).not.toHaveBeenCalled();
+    expect(isSentryEnabled()).toBe(false);
+  });
+
+  it("initialises with exactly the DSN the operator set", () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const dsn = "https://own-key@sentry.invalid/42";
+    expect(initSentry("api", { NODE_ENV: "production", SENTRY_DSN: dsn } as NodeJS.ProcessEnv, false)).toBe(true);
+    expect(vi.mocked(Sentry.init).mock.calls[0][0]).toMatchObject({ dsn });
+  });
+});
+
 describe("sentryConfiguration", () => {
   it.each([
-    ["upstream", "", "", true, PANDIAN_SENTRY_DSN.backend],
+    ["upstream (no DSN: telemetry is opt-in)", "", "", false, ""],
     ["fork without Sentry", "true", "", false, ""],
     ["fork with its own Sentry", "", "https://fork@self.example/9", true, "https://fork@self.example/9"],
   ])("preserves %s reporting defaults with the stock Compose env_file", (_kind, disabled, dsn, enabled, expectedDsn) => {
@@ -117,11 +134,11 @@ describe("sentryConfiguration", () => {
     expect(config.dsn).toBe(expectedDsn);
   });
 
-  it("is ON BY DEFAULT: the Pandian project DSN, a community install, environment self-hosted", () => {
+  it("is OFF BY DEFAULT: no DSN ships with the code; a community install, environment self-hosted", () => {
     const config = sentryConfiguration({ NODE_ENV: "production" } as NodeJS.ProcessEnv);
-    expect(config.enabled).toBe(true);
-    expect(config.dsn).toBe(PANDIAN_SENTRY_DSN.backend);
-    expect(config.dsnSource).toBe("default");
+    expect(config.enabled).toBe(false);
+    expect(config.dsn).toBe("");
+    expect(config.dsnSource).toBe("unset");
     expect(config.install).toBe("community");
     // NODE_ENV no longer leaks into the environment tag: a fork's
     // "production" is not ours.
@@ -134,7 +151,7 @@ describe("sentryConfiguration", () => {
   it("is off with SENTRY_DISABLED=true, whatever else is set", () => {
     const config = sentryConfiguration({
       SENTRY_DISABLED: "true",
-      SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      SENTRY_DSN: "https://key@o1.sentry.invalid/1",
     } as NodeJS.ProcessEnv);
     expect(config.enabled).toBe(false);
     expect(config.dsn).toBe("");
@@ -153,13 +170,13 @@ describe("sentryConfiguration", () => {
 
   it("reads the DSN, environment, release, and clamps the sample rate", () => {
     const config = sentryConfiguration({
-      SENTRY_DSN: " https://key@o1.ingest.sentry.io/1 ",
+      SENTRY_DSN: " https://key@o1.sentry.invalid/1 ",
       SENTRY_ENVIRONMENT: "staging",
       SENTRY_RELEASE: "pandian@1.2.3",
       SENTRY_TRACES_SAMPLE_RATE: "7",
     } as NodeJS.ProcessEnv);
     expect(config.enabled).toBe(true);
-    expect(config.dsn).toBe("https://key@o1.ingest.sentry.io/1");
+    expect(config.dsn).toBe("https://key@o1.sentry.invalid/1");
     expect(config.environment).toBe("staging");
     expect(config.release).toBe("pandian@1.2.3");
     expect(config.tracesSampleRate).toBe(1);
@@ -195,7 +212,7 @@ describe("sentryConfiguration", () => {
   });
 
   it("never enables inside a test process unless explicitly allowed", () => {
-    const dsn = "https://key@o1.ingest.sentry.io/1";
+    const dsn = "https://key@o1.sentry.invalid/1";
     expect(
       sentryConfiguration({ SENTRY_DSN: dsn, NODE_ENV: "test" } as NodeJS.ProcessEnv)
         .enabled,
@@ -214,13 +231,16 @@ describe("sentryConfiguration", () => {
   });
 
   it("reads the repeat-event budget without imposing a community cap on custom DSNs", () => {
-    expect(sentryConfiguration({}, false).repeatEventsPerDay).toBe(25);
+    expect(sentryConfiguration({}, false).repeatEventsPerDay).toBe(Infinity);
     expect(sentryConfiguration({ SENTRY_DSN: "https://key@sentry.invalid/1" }, false).repeatEventsPerDay).toBe(Infinity);
     expect(sentryConfiguration({ SENTRY_MAX_REPEAT_EVENTS_PER_DAY: "0" }, false).repeatEventsPerDay).toBe(0);
-    for (const dsn of Object.values(PANDIAN_SENTRY_DSN)) {
-      expect(sentryConfiguration({ SENTRY_DSN: dsn }, false)).toMatchObject({ repeatEventsPerDay: 25, eventsPerDay: 50 });
-      expect(sentryConfiguration({ PANDIAN_BUILD_SENTRY_DSN: dsn }, false)).toMatchObject({ repeatEventsPerDay: 25, eventsPerDay: 50 });
-    }
+    // No shared project ships with the code, so a configured DSN is not ceilinged...
+    expect(SHARED_SENTRY_DSNS).toEqual([]);
+    expect(sentryConfiguration({ SENTRY_DSN: "https://key@sentry.invalid/1" }, false)).toMatchObject({ eventsPerDay: Infinity });
+    // ...but the 50-a-day ceiling stays keyed to the resolved destination (a rotated key still matches).
+    const shared = ["https://old-key@sentry.invalid/1"];
+    expect(eventBudgetLimits(undefined, "https://new-key@sentry.invalid/1", shared)).toMatchObject({ repeatEventsPerDay: 25, eventsPerDay: 50 });
+    expect(eventBudgetLimits(undefined, "https://new-key@sentry.invalid/2", shared)).toMatchObject({ eventsPerDay: Infinity });
 
   });
 
@@ -328,7 +348,7 @@ describe("initSentry", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const env = {
       ...quietEnv,
-      SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      SENTRY_DSN: "https://key@o1.sentry.invalid/1",
       SENTRY_ENVIRONMENT: "staging",
     } as NodeJS.ProcessEnv;
 
@@ -592,7 +612,7 @@ describe("reportError / reportMessage", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     initSentry("api", {
       ...quietEnv,
-      SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      SENTRY_DSN: "https://key@o1.sentry.invalid/1",
     } as NodeJS.ProcessEnv);
     const error = new Error("job exploded");
 
@@ -619,7 +639,7 @@ describe("reportError / reportMessage", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     initSentry("api", {
       ...quietEnv,
-      SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      SENTRY_DSN: "https://key@o1.sentry.invalid/1",
     } as NodeJS.ProcessEnv);
 
     reportError({ code: "weird" });
@@ -633,7 +653,7 @@ describe("reportError / reportMessage", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     initSentry("api", {
       ...quietEnv,
-      SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      SENTRY_DSN: "https://key@o1.sentry.invalid/1",
     } as NodeJS.ProcessEnv);
 
     reportMessage("odd state", { level: "warning", tags: { component: "http" } });
@@ -657,7 +677,7 @@ describe("request context helpers", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     initSentry("api", {
       ...quietEnv,
-      SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      SENTRY_DSN: "https://key@o1.sentry.invalid/1",
     } as NodeJS.ProcessEnv);
 
     tagCurrentRequest("req-1");
@@ -675,7 +695,7 @@ describe("request context helpers", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     initSentry("api", {
       ...quietEnv,
-      SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      SENTRY_DSN: "https://key@o1.sentry.invalid/1",
     } as NodeJS.ProcessEnv);
     sentryMock.flush.mockRejectedValueOnce(new Error("transport down"));
     await expect(flushSentry()).resolves.toBeUndefined();
@@ -760,7 +780,7 @@ describe("bestEffort", () => {
     resetSentryForTests();
     initSentry("worker", {
       ...quietEnv,
-      SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      SENTRY_DSN: "https://key@o1.sentry.invalid/1",
     } as NodeJS.ProcessEnv);
     vi.spyOn(console, "log").mockImplementation(() => {});
   });
@@ -900,7 +920,7 @@ describe("automatic captures of an already-reported error", () => {
 describe("operation and stage trail", () => {
   const dsnEnv = {
     ...quietEnv,
-    SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+    SENTRY_DSN: "https://key@o1.sentry.invalid/1",
   } as NodeJS.ProcessEnv;
 
   it("tags the isolation scope with the operation and records stages as our own breadcrumbs", () => {
@@ -926,14 +946,13 @@ describe("operation and stage trail", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     initSentry("api", {
       ...dsnEnv,
-      SENTRY_DSN: undefined,
       PANDIAN_VERSION: "2.1.0",
       GIT_SHA: "0123456789abcdef0123",
     } as NodeJS.ProcessEnv);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("release pandian@2.1.0+0123456789ab"));
     expect(warn).not.toHaveBeenCalled();
     resetSentryForTests();
-    initSentry("api", { ...dsnEnv, SENTRY_DSN: undefined, NODE_ENV: "production" } as NodeJS.ProcessEnv);
+    initSentry("api", { ...dsnEnv, NODE_ENV: "production" } as NodeJS.ProcessEnv);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("release pandian@0.0.0"));
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("unversioned release"));
   });
@@ -942,7 +961,7 @@ describe("operation and stage trail", () => {
 describe("Node process warnings", () => {
   const dsnEnv = {
     ...quietEnv,
-    SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+    SENTRY_DSN: "https://key@o1.sentry.invalid/1",
   } as NodeJS.ProcessEnv;
   const warning = Object.assign(new Error("The `punycode` module is deprecated"), {
     name: "DeprecationWarning",
@@ -1120,10 +1139,15 @@ describe("development builds", () => {
     const config = sentryConfiguration({ NODE_ENV: "development", SENTRY_DISABLED: "false" } as NodeJS.ProcessEnv, true);
     expect(config).toMatchObject({ enabled: false, dsn: "", dsnSource: "development" });
     // The compiled image under compose's NODE_ENV=development is an install.
-    expect(sentryConfiguration({ NODE_ENV: "development" } as NodeJS.ProcessEnv, false)).toMatchObject({
+    expect(sentryConfiguration({ NODE_ENV: "development", SENTRY_DSN: "https://key@sentry.invalid/1" } as NodeJS.ProcessEnv, false)).toMatchObject({
       enabled: true,
-      dsnSource: "default",
+      dsnSource: "env",
       environment: "self-hosted",
+    });
+    // Without a DSN the same install is off.
+    expect(sentryConfiguration({ NODE_ENV: "development" } as NodeJS.ProcessEnv, false)).toMatchObject({
+      enabled: false,
+      dsnSource: "unset",
     });
   });
 
@@ -1132,7 +1156,7 @@ describe("development builds", () => {
   // installs must not be tagged as laptops.
   it("tag build_mode from the entry point, not NODE_ENV", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const compose = { NODE_ENV: "development", SENTRY_DSN: "https://key@o1.ingest.sentry.io/1" } as NodeJS.ProcessEnv;
+    const compose = { NODE_ENV: "development", SENTRY_DSN: "https://key@o1.sentry.invalid/1" } as NodeJS.ProcessEnv;
     expect(initSentry("api", compose, false)).toBe(true);
     expect(vi.mocked(Sentry.init).mock.calls[0][0]!.initialScope).toMatchObject({
       tags: { build_mode: "production" },
@@ -1149,13 +1173,16 @@ describe("development builds", () => {
   // reports exactly like the compiled image. Without it, the same run is off.
   it("report like an install when SENTRY_SOURCE_RUN_IS_INSTALL=true", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const env = { NODE_ENV: "production", SENTRY_DISABLED: "false" } as NodeJS.ProcessEnv;
-    expect(initSentry("api", env, true)).toBe(false);
+    const env = { NODE_ENV: "production", SENTRY_DISABLED: "false", SENTRY_DSN: "https://key@sentry.invalid/1" } as NodeJS.ProcessEnv;
+    // A source run with a DSN set on purpose reports as a development build...
+    expect(initSentry("api", env, true)).toBe(true);
+    expect(vi.mocked(Sentry.init).mock.calls[0][0]).toMatchObject({ environment: "development" });
 
+    // ...and as an install when it declares itself one.
     resetSentryForTests();
     expect(initSentry("api", { ...env, SENTRY_SOURCE_RUN_IS_INSTALL: "TRUE" } as NodeJS.ProcessEnv, true)).toBe(true);
-    const options = vi.mocked(Sentry.init).mock.calls[0][0]!;
-    expect(options).toMatchObject({ dsn: PANDIAN_SENTRY_DSN.backend, environment: "self-hosted" });
+    const options = vi.mocked(Sentry.init).mock.calls[1][0]!;
+    expect(options).toMatchObject({ dsn: "https://key@sentry.invalid/1", environment: "self-hosted" });
     expect(options.initialScope).toMatchObject({ tags: { build_mode: "production" } });
   });
 
