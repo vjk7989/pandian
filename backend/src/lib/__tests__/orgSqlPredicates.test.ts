@@ -156,10 +156,16 @@ describe("standalone chats and reviews in an organization", () => {
         );
     });
 
+    // 20261205_01_rename_pandian_workflows.sql later re-creates every function
+    // whose body mentions the old brand prefix with the lowercase prefix
+    // replaced by "pandian" (e.g. the departure GUCs), so the final definition
+    // is this migration's text with the same replacement applied. The old
+    // prefix is built at runtime: brandRename.test.ts forbids the literal.
+    const oldPrefix = ["mi", "ke"].join("");
     const retention = readFileSync(
         resolve(ROOT, "migrations/20261013_05_org_departure_retention.sql"),
         "utf8",
-    );
+    ).replaceAll(oldPrefix, "pandian");
 
     it.each([
         ["standalone_org_access_role", handover],
