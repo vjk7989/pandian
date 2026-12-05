@@ -54,4 +54,13 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks
 
       - name: Scan full history
-        run: ./gitleaks detect --no-banner --redact
+        run: ./gitleaks detect --no-banner --redact --report-format json --report-path gitleaks-report.json
+
+      # Redacted findings (file, line, rule, commit) since the log only shows a count.
+      - name: Upload gitleaks report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+          retention-days: 7
