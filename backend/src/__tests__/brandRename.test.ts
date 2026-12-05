@@ -438,10 +438,13 @@ describe("brand rename: product identity", () => {
         expect(xml).toMatch(/<DisplayName\s+DefaultValue="Pandian"\s*\/>/);
     });
 
-    it("the old domain is gone and pandian.example is used", () => {
+    it("the old domain is gone, and no hosted-service domain is advertised", () => {
         const oldDomain = new RegExp(`${OLD}oss\\.com`, "i");
         const bad = filesMatching(oldDomain);
         expect(bad).toEqual([]);
-        expect(read("README.md")).toContain("pandian.example");
+        // Pandian has no website or hosted service: the placeholder domain
+        // is for tests and examples only, never a product link.
+        expect(read("README.md")).not.toContain("pandian.example");
+        expect(read("SECURITY.md")).not.toContain("pandian.example");
     });
 });

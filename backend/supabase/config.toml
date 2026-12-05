@@ -258,7 +258,7 @@ host = "smtp.resend.com"
 port = 465
 user = "resend"
 pass = "env(RESEND_API_KEY)"
-admin_email = "noreply@pandian.example"
+admin_email = "noreply@localhost"
 sender_name = "Pandian (No Reply)"
 
 # Uncomment to customize email template

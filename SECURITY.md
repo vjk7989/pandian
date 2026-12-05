@@ -23,11 +23,16 @@ severity after that.
 
 - Reports about the code, default configuration, and deployment guidance in
   this repo are all in scope.
-- The **hosted service at `app.pandian.example`** (the cloud version offered from
-  the official Pandian website) is in scope — report issues affecting it through
-  the same private channel above, and please keep testing non-destructive:
-  only accounts and data you own, no denial of service, no access to other
-  users' data beyond the minimum proof needed.
+- Pandian is software you run yourself and there is no hosted Pandian
+  service. Please keep any testing non-destructive: only accounts and data you
+  own, no denial of service, no access to other users' data beyond the
+  minimum proof needed.
+- Pandian's default single-user mode has no login by design (see the
+  [deployment guide](docs/deployment.md#network-exposure-and-single-user-mode)).
+  Reports that an instance exposed to a network without
+  `PANDIAN_ALLOW_REMOTE`, `PANDIAN_ALLOWED_HOSTS` and an authenticating proxy
+  gives access to everyone who reaches it are known and documented, not
+  vulnerabilities.
 - **Independent self-hosted installations** run by third parties are the one
   exclusion: findings that only apply to how a specific outside operator has
   deployed Pandian (their infrastructure, their configuration) should go to

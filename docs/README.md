@@ -20,10 +20,14 @@
   asynchronous learning, deletion, and operations
 - [Google Workspace](google-workspace.md) — Drive, Gmail, and Calendar
   connectors: setup, permissions, approvals, limits, and acceptance tests
-- [Indian Kanoon integration](indiankanoon.md) — live US case-law tools and
-  optional bulk data
-- [Web search](web-search.md) — provider search and search services, page
-  reading, keys, and safety
+- [Indian Kanoon integration](indiankanoon.md) — Indian case-law search,
+  citation checks, passage comparison, the token, and the Firecrawl fallback
+- [Web search](web-search.md) — provider search and search services (including
+  Firecrawl), page reading, keys, and safety
+- [Model backends](model-backends.md) — OpenAI-compatible endpoints and local
+  coding CLIs
+- [MCP server](mcp-server.md) — Pandian's Indian legal tools for other
+  assistants
 - [Subagents](subagents.md) — delegated tasks, what they may do, approvals,
   and limits
 - [Tool-call validation](tool-call-validation.md) — schema checks on the

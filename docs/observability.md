@@ -12,7 +12,11 @@ Every Pandian runtime can report unexpected failures to [Sentry](https://sentry.
 | Word add-in (task pane, ribbon commands, OAuth dialog) | `@sentry/react` | `REACT_APP_SENTRY_DSN` at **build** time |
 
 **Off unless you set a DSN.** No Sentry project ships with Pandian: with no DSN
-set, nothing is initialised and nothing leaves the machine. Once you set one,
+set, nothing is initialised and nothing leaves the machine. A
+`SENTRY_DSN` that is not a valid DSN counts as unset: the backend prints one fixed
+warning at startup (never the value) and telemetry stays off; the web app and
+the Word add-in print the same kind of one-time warning for an invalid frontend
+DSN. Once you set a valid one,
 before network transmission, every runtime rebuilds reports from an explicit
 allowlist: code locations and line numbers, controlled operation labels,
 HTTP method/status and normalized routes, validated correlation IDs, release,

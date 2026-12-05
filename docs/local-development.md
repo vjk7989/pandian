@@ -119,6 +119,9 @@ localhost but must be regenerated before exposing an instance anywhere.
 
 ## Local registration and email
 
+This section applies only with `PANDIAN_SINGLE_USER=0`. In the default
+single-user mode there is no registration or sign-in.
+
 A new email-and-password registration must confirm its address before it can
 sign in. Supabase Auth sends authentication email; the Pandian backend does not
 send it directly. Open [Mailpit](http://localhost:8025) to read the
@@ -204,11 +207,12 @@ review where the model may run across many cells.
 
 ## First run
 
-1. Sign up in the app.
+1. Open the app. There is no sign-in in the default single-user mode (with
+   `PANDIAN_SINGLE_USER=0`, sign up first).
 2. If no provider key is configured in `backend/.env`, open
    **Settings > API Keys** and add one.
-3. To use live US case-law tools, add Indian Kanoon with your token under
-   **Settings > Connectors**.
+3. To use Indian case-law research, add Indian Kanoon with your token under
+   **Settings > Connectors** (see [Indian Kanoon](indiankanoon.md)).
 4. Create or open a project and start chatting with documents.
 
 Use synthetic or public documents until you have reviewed the deployment and
