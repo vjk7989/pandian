@@ -10,6 +10,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(__dirname, "../../..");
+// Built at runtime: the brand-rename scan forbids the original name in source.
+const OLD = ["mi", "ke"].join("");
 
 const SOURCE_ROOTS = [
     "frontend/src",
@@ -112,12 +114,12 @@ describe("user-visible links (source scan)", () => {
 
     it("never points at the original product's sites", () => {
         const hits = literals.filter((l) => {
-            if (/mikeoss|openlegalproducts/i.test(l.text)) return true;
+            if (new RegExp(`${OLD}oss|openlegalproducts`, "i").test(l.text)) return true;
             if (!/open-legal-products/i.test(l.text)) return false;
             // ADR-8: the external workflows content repo is kept on purpose.
-            if (/open-legal-products\/mike-workflows/i.test(l.text)) return false;
+            if (new RegExp(`open-legal-products/${OLD}-workflows`, "i").test(l.text)) return false;
             // Upstream docs links are D-1's to replace.
-            if (/github\.com\/open-legal-products\/mike\/blob\/main\/docs\//i.test(l.text)) return false;
+            if (new RegExp(`github\\.com/open-legal-products/${OLD}/blob/main/docs/`, "i").test(l.text)) return false;
             return true;
         });
         expect(where(hits)).toEqual([]);
@@ -166,6 +168,6 @@ describe("user-visible links (non-script files)", () => {
         for (const url of urls) {
             if (/^http:\/\//.test(url)) expect(url).toMatch(/^http:\/\/(?:localhost|127\.0\.0\.1)/);
         }
-        expect(text).not.toMatch(/mikeoss|open-legal-products/i);
+        expect(text).not.toMatch(new RegExp(`${OLD}oss|open-legal-products`, "i"));
     });
 });

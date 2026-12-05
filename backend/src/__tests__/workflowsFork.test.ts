@@ -150,16 +150,6 @@ const UPSTREAM_TEXT_ALLOWLIST: { file: string; line: RegExp; why: string }[] = [
         line: new RegExp(`Open-Legal-Products/${OLD}-workflows@main`),
         why: `ADR-8: the external ${OLD}-workflows content repository is fetched, not published to`,
     },
-    {
-        file: "publish-images.yml",
-        line: /^\s*UPSTREAM_OWNER: open-legal-products\s*$/,
-        why: "T1 (Sentry): upstream reporting identity, not a guard or publish target",
-    },
-    {
-        file: "publish-images.yml",
-        line: /if \[\[ "\$owner" == "open-legal-products" \]\]; then/,
-        why: "T1 (Sentry): selects baked upstream DSNs; the fork falls through to fork/off reporting",
-    },
 ];
 
 // Scheduled runs are limited to free, deliberate ones; a new paid cron must be added here on purpose.
@@ -420,7 +410,7 @@ describe("AC3/AC4: the fork's release identity with no secrets", () => {
 
     it("does not upload maps when Sentry variables are set but the token is absent", () => {
         const result = runIdentity({
-            FORK_DSN_FRONTEND: "https://k@o.ingest.sentry.io/1", FORK_DSN_BACKEND: "https://k@o.ingest.sentry.io/2",
+            FORK_DSN_FRONTEND: "https://k@sentry.example.test/1", FORK_DSN_BACKEND: "https://k@sentry.example.test/2",
             SENTRY_ORG: "org", SENTRY_PROJECT_FRONTEND: "fe", SENTRY_PROJECT_BACKEND: "be", HAS_TOKEN: "false",
         });
         expect(result.status, result.stderr).toBe(0);
@@ -428,14 +418,14 @@ describe("AC3/AC4: the fork's release identity with no secrets", () => {
     });
 
     it("needs both fork DSNs before reporting is turned on (one is not enough)", () => {
-        const result = runIdentity({ FORK_DSN_FRONTEND: "https://k@o.ingest.sentry.io/1", FORK_DSN_BACKEND: "" });
+        const result = runIdentity({ FORK_DSN_FRONTEND: "https://k@sentry.example.test/1", FORK_DSN_BACKEND: "" });
         expect(result.status, result.stderr).toBe(0);
         expect(result.outputs).toContain("reporting=off");
     });
 
     it("uploads maps only when the token and every Sentry variable are present", () => {
         const full = {
-            FORK_DSN_FRONTEND: "https://k@o.ingest.sentry.io/1", FORK_DSN_BACKEND: "https://k@o.ingest.sentry.io/2",
+            FORK_DSN_FRONTEND: "https://k@sentry.example.test/1", FORK_DSN_BACKEND: "https://k@sentry.example.test/2",
             SENTRY_ORG: "org", SENTRY_PROJECT_FRONTEND: "fe", SENTRY_PROJECT_BACKEND: "be", HAS_TOKEN: "true",
         };
         expect(runIdentity(full).outputs).toContain("upload_maps=true");

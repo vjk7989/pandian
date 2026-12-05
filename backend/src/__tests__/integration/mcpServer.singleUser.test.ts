@@ -73,24 +73,23 @@ describe("single-user mode", () => {
     expect(rpc.calls[0]!.args.p_user_id).toBe("local-user");
   });
 
-  // DEFECT (documented, planned as task A2b; affects the whole API, not only
-  // /mcp): nothing checks the Host header, so a DNS-rebinding page served as
-  // evil.example, once it resolves to 127.0.0.1, is same-origin to the
-  // browser and can call every tool and read the answer. The SDK transport's
-  // own `enableDnsRebindingProtection`/`allowedHosts` is not enabled either
-  // (mcpServer.routes.ts:48-51). When fixed, this should be a 403/421.
-  it("currently serves a request whose Host is not local (DNS rebinding)", async () => {
+  it("rejects a request whose Host is not local with 421 (DNS rebinding)", async () => {
     const res = await request(app).post("/mcp").set({ ...JSON_RPC, host: "evil.example" }).send(search);
-    expect(res.status).toBe(200);
-    expect(JSON.stringify(res.body)).toContain("Privileged.pdf");
+    expect(res.status).toBe(421);
+    expect(res.body).toEqual({
+      code: "host_not_allowed",
+      detail: "This server only answers requests addressed to a local name.",
+    });
+    expect(rpc.calls).toEqual([]);
+    expect(lib.searchIndianKanoonCaseLaw).not.toHaveBeenCalled();
   });
 
-  it("currently serves a rebinding request carrying a same-host Origin as well", async () => {
+  it("rejects a rebinding request carrying a same-host Origin as well", async () => {
     const res = await request(app)
       .post("/mcp")
       .set({ ...JSON_RPC, host: "evil.example:3001", origin: "http://evil.example:3001" })
       .send(search);
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(421);
   });
 
   it("gives a cross-site preflight no allow headers", async () => {
