@@ -6,6 +6,7 @@ import { OnboardingShell } from "@/app/components/auth/OnboardingShell";
 import { WarningPopup } from "@/app/components/popups/WarningPopup";
 import { MODEL_API_KEY_FIELDS } from "@/app/components/settings/modelProviders";
 import { PersonalProviderKeys } from "@/app/components/settings/PersonalProviderKeys";
+import { SessionUnavailable } from "@/app/components/shared/SessionUnavailable";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
@@ -18,13 +19,10 @@ import { getOrgApiKeys, listOrgs, type ApiKeyState } from "@/app/lib/pandianApi"
 import { PillButtonUI } from "@pandian/ui";
 
 export default function OnboardingModelsPage() {
-    const router = useRouter();
     const { user, authLoading } = useAuth();
     const { profile, loading } = useUserProfile();
 
-    useEffect(() => {
-        if (!authLoading && !user) router.replace("/login");
-    }, [authLoading, router, user]);
+    if (!authLoading && !user) return <SessionUnavailable />;
 
     if (authLoading || loading || !user || !profile) {
         return <FullScreenLoader />;

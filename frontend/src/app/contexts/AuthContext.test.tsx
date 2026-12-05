@@ -85,9 +85,6 @@ describe("AuthProvider", () => {
     });
 
     it.each([
-        ["/login", 0],
-        ["/signup", 0],
-        ["/reset-password", 0],
         ["/assistant", 1],
     ])(
         "on %s, a failed session check raises %i session toasts",

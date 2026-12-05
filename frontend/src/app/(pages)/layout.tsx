@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { PanelLeft } from "lucide-react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { ChatHistoryProvider } from "@/app/contexts/ChatHistoryContext";
@@ -15,6 +15,7 @@ import { useContentAreaInsets } from "@/app/hooks/useContentAreaInsets";
 import { preloadSidebarIcons } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { HeaderButtonUI, HeaderButtonsUI } from "@pandian/ui";
+import { SessionUnavailable } from "@/app/components/shared/SessionUnavailable";
 import { cn } from "@/app/lib/utils";
 
 export default function PandianLayout({
@@ -31,7 +32,6 @@ export default function PandianLayout({
         // eslint-disable-next-line react-hooks/set-state-in-effect -- one hydration transition, independent of auth or streamed content
         setHasMounted(true);
     }, []);
-    const router = useRouter();
     const pathname = usePathname();
     const isChatPage =
         /^\/assistant\/chat\/[^/]+\/?$/.test(pathname) ||
@@ -85,17 +85,11 @@ export default function PandianLayout({
 
     const sidebarValue = useMemo(() => ({ setSidebarOpen }), [setSidebarOpen]);
 
-    useEffect(() => {
-        if (!authLoading && !isAuthenticated) {
-            router.push("/login");
-        }
-    }, [authLoading, isAuthenticated, router]);
-
     if (!hasMounted || authLoading) {
         return <FullScreenLoader />;
     }
 
-    if (!isAuthenticated) return null;
+    if (!isAuthenticated) return <SessionUnavailable />;
 
     return (
         <WorkspaceProvider>

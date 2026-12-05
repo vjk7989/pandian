@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { OnboardingShell } from "@/app/components/auth/OnboardingShell";
 import { authInputUIClassName, InputUI, PillButtonUI } from "@pandian/ui";
+import { SessionUnavailable } from "@/app/components/shared/SessionUnavailable";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
@@ -12,13 +13,10 @@ import { FieldLabel } from "@/app/components/ui/form-field";
 import { describeError } from "@/app/lib/userFacingError";
 
 export default function OnboardingProfilePage() {
-    const router = useRouter();
     const { user, authLoading } = useAuth();
     const { profile, loading } = useUserProfile();
 
-    useEffect(() => {
-        if (!authLoading && !user) router.replace("/login");
-    }, [authLoading, router, user]);
+    if (!authLoading && !user) return <SessionUnavailable />;
 
     if (authLoading || loading || !user || !profile) {
         return <FullScreenLoader />;
