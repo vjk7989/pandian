@@ -52,6 +52,8 @@ const ALWAYS_REASONING_LEVELS: readonly ReasoningLevel[] =
 export function reasoningLevelsForModel(
     model: string,
 ): readonly ReasoningLevel[] {
+    // A CLI login has no reasoning-effort control.
+    if (model.startsWith("cli/")) return ["none"];
     const catalogId = model.startsWith("bedrock/")
         ? // Bedrock names Claude "anthropic.claude-…", optionally behind a
           // cross-region inference-profile prefix ("us.", "us-gov.") or at
@@ -186,6 +188,7 @@ export function providerForModel(model: string): Provider {
     const configured = getConfiguredModel(model);
     if (configured) return configured.provider;
     if (model.startsWith("ollama")) return "ollama";
+    if (model.startsWith("cli/")) return "cli";
     if (model.startsWith("openrouter/")) return "openrouter";
     if (model.startsWith("vercel/")) return "vercel";
     if (model.startsWith("opencode-go/")) return "opencode-go";
@@ -343,6 +346,8 @@ export function resolveModel(
         (ALL_MODELS.has(canonical) ||
             getConfiguredModel(canonical) !== null ||
             canonical.startsWith("ollama/") ||
+            // A local CLI login: "cli/claude", "cli/claude-sonnet", ...
+            /^cli\/[a-z0-9][a-z0-9._-]{0,63}$/.test(canonical) ||
             /^(?:openrouter|vercel)\/[^\s/]+\/[^\s]+$/.test(canonical) ||
             // OpenCode Go's catalog ids are single-segment ("glm-5"), not the
             // vendor/model pairs OpenRouter and Vercel publish.

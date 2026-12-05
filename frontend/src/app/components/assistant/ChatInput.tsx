@@ -135,6 +135,8 @@ interface Props {
     chatModel?: string | null;
     chatReasoningLevel?: ReasoningLevel | null;
     chatKey?: string | null;
+    /** Offer the local coding CLIs in the model picker; only the main assistant chat does. */
+    includeCliModels?: boolean;
 }
 
 /**
@@ -181,6 +183,7 @@ function ChatInputForChatImpl(
         chatModel,
         chatReasoningLevel,
         chatKey,
+        includeCliModels = false,
     }: Props,
     ref: ForwardedRef<ChatInputHandle>,
 ) {
@@ -911,6 +914,7 @@ function ChatInputForChatImpl(
                         <div className="flex items-center gap-1">
                             {!chatSettingsLoading && (
                                 <ModelToggle
+                                    includeCliModels={includeCliModels}
                                     value={model}
                                     onChange={handleModelChange}
                                     apiKeys={apiKeys}

@@ -502,3 +502,27 @@ describe("ModelToggle tone", () => {
         );
     });
 });
+
+describe("ModelToggle local coding CLIs", () => {
+    it("groups them under Local coding CLIs for a chat composer, with no key", async () => {
+        render(
+            <ModelToggle
+                value="cli/codex"
+                onChange={vi.fn()}
+                apiKeys={keys({})}
+                includeCliModels
+            />,
+        );
+
+        const trigger = screen.getByRole("button", { name: "Choose model" });
+        expect(trigger).toHaveTextContent("Codex CLI (local)");
+        await userEvent.click(trigger);
+        expect(screen.getByText("Local coding CLIs")).toBeInTheDocument();
+        expect(screen.getByText("Claude Code (local login)")).toBeInTheDocument();
+    });
+
+    it("does not offer them to a picker that did not ask for them", () => {
+        render(<ModelToggle value="" onChange={vi.fn()} apiKeys={keys({})} />);
+        expect(screen.getByRole("button", { name: "No models available" })).toBeInTheDocument();
+    });
+});

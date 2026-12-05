@@ -17,6 +17,7 @@ import {
 import { DbJobDeferredError, type Db, type DbJob } from "../../lib/dbq/types";
 import { NonRetryableJobError } from "../../lib/dbq/runner";
 import {
+  ProviderConfigurationError,
   providerFailureKind,
   providerFailureResponse,
 } from "../../lib/llm/providerErrors";
@@ -797,6 +798,7 @@ export function memoryModelFailure(error: unknown): Error {
   const kind = providerFailureKind(error);
   const status = providerFailureResponse(error)?.status;
   const refused =
+    error instanceof ProviderConfigurationError ||
     kind === "chat.provider_rejected" ||
     kind === "chat.provider_out_of_credits" ||
     (status !== undefined && status >= 400 && status < 500 && !RETRYABLE_CLIENT_STATUS.has(status));
@@ -1505,7 +1507,17 @@ export async function handleMemoryConsolidation(
     db,
     orgId: conversation.orgId,
   });
-  if (!resolved.ok) {
+  const model = resolved.ok
+    ? memoryCuratorModelForChat({
+        chatModel: resolved.model,
+        memoryCuratorModel: settings.memory_curator_model,
+        environmentOverride: process.env.MEMORY_CURATOR_MODEL,
+        apiKeys: settings.api_keys,
+      })
+    : null;
+  // A cli/* model is text only and cannot run the tool-calling curator, so it
+  // is skipped like a missing model instead of failing every run.
+  if (!model || model.startsWith("cli/")) {
     // The actor has no model this curator may use (no key, every provider
     // off). Their configuration, not a fault: retrying cannot change it and
     // reporting it filed "Failure in dbq" with nothing to act on
@@ -1520,12 +1532,6 @@ export async function handleMemoryConsolidation(
     await refreshJobFileStatuses({ db, job, state, status: "idle" });
     return { skipped: "no_available_model" };
   }
-  const model = memoryCuratorModelForChat({
-    chatModel: resolved.model,
-    memoryCuratorModel: settings.memory_curator_model,
-    environmentOverride: process.env.MEMORY_CURATOR_MODEL,
-    apiKeys: settings.api_keys,
-  });
 
   const scopeFailures: unknown[] = [];
   for (const candidate of files) {

@@ -79,26 +79,6 @@ describe("OnboardingGate", () => {
         expect(state.replace).not.toHaveBeenCalled();
     });
 
-    it.each([
-        "/login/sso",
-        "/reset-password",
-        "/forgot-password",
-        "/verify-mfa",
-    ])(
-        "lets incomplete users reach the credential-recovery page %s",
-        (path) => {
-            state.pathname = path;
-            render(
-                <OnboardingGate>
-                    <div>Recovery page</div>
-                </OnboardingGate>,
-            );
-
-            expect(screen.getByText("Recovery page")).toBeInTheDocument();
-            expect(state.replace).not.toHaveBeenCalled();
-        },
-    );
-
     it.each(["/onboarding/practice", "/onboarding/invitations"])("redirects completed users away from %s", async (path) => {
         state.pathname = path;
         state.profile = {

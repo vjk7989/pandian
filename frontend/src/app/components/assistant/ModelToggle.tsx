@@ -9,6 +9,8 @@ import {
 } from "@pandian/ui";
 import { isModelAvailable } from "@/app/lib/modelAvailability";
 import {
+  CLI_MODELS,
+  CLI_MODELS_GROUP,
   MODELS,
   allRouterModelOptions,
   modelDisplayName,
@@ -63,6 +65,8 @@ interface Props {
   onNoModelsClick?: (reason: NoModelsReason) => void;
   reasoningLevel?: ReasoningLevel;
   onReasoningChange?: (level: ReasoningLevel) => void;
+  /** Offer the local coding CLIs: text-only, so only a plain chat composer asks for them. */
+  includeCliModels?: boolean;
 }
 
 export function ModelToggle({
@@ -79,11 +83,13 @@ export function ModelToggle({
   onNoModelsClick,
   reasoningLevel,
   onReasoningChange,
+  includeCliModels = false,
 }: Props) {
   const ollamaModels = useOllamaModels();
   const configuredModels = useConfiguredModels();
   const models = mergeConfiguredModelOptions(configuredModels, [
     ...MODELS,
+    ...(includeCliModels ? CLI_MODELS : []),
     ...allRouterModelOptions(routerSelections),
     ...ollamaModels.map((model) => ({
       ...model,
@@ -93,14 +99,16 @@ export function ModelToggle({
   ]);
   const availableModels = models.filter((model) => {
     if (model.source === "Configured") return true;
-    if (model.group === "Local") return true;
+    if (model.group === "Local" || model.group === CLI_MODELS_GROUP) return true;
     if (apiKeysLoading) return false; // nothing offered until known
     if (!apiKeys) return true; // unknown after a failed load → fail open
     return isModelAvailable(model.id, apiKeys);
   });
   const selected = availableModels.find((model) => model.id === value);
   const supportedReasoningLevels = reasoningLevelsForModel(value);
-  const normalizedReasoningLevel = reasoningLevel
+  // A CLI model has no reasoning control, and the backend ignores the level; do
+  // not overwrite the saved one.
+  const normalizedReasoningLevel = reasoningLevel && !value.startsWith("cli/")
     ? nearestReasoningLevelForModel(value, reasoningLevel)
     : undefined;
   useEffect(() => {

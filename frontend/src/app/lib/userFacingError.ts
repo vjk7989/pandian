@@ -104,41 +104,6 @@ export function supportMailtoFor(
     });
 }
 
-/** Screens that already are the way back in; "Sign in" would be a no-op. */
-const AUTH_ROUTES = [
-    "/login",
-    "/signup",
-    "/reset-password",
-    "/forgot-password",
-    "/verify-mfa",
-    "/auth/callback",
-    "/sso",
-];
-
-/**
- * Is the user looking at a sign-in screen? Those screens are the way back
- * in and render their own inline error, so session failures and "Sign in"
- * actions are not raised over them.
- */
-export function isOnAuthRoute(): boolean {
-    // No window (server render) reads as "/", which is not an auth route.
-    const pathname = typeof window === "undefined" ? "" : window.location.pathname;
-    const path = pathname.replace(/\/+$/, "") || "/";
-    return AUTH_ROUTES.some(
-        (route) => path === route || path.startsWith(`${route}/`),
-    );
-}
-
-/**
- * Where "Sign in" goes, or null when the user is already on an auth screen
- * (and would be sent to the page they are looking at).
- */
-function signInActionHref(): string | null {
-    if (typeof window === "undefined" || isOnAuthRoute()) return null;
-    const { pathname, search } = window.location;
-    return `/login?next=${encodeURIComponent(`${pathname}${search}`)}`;
-}
-
 /**
  * Send real faults to Sentry, and only real faults.
  *
@@ -280,19 +245,10 @@ export const notifyError = createErrorNotifier<NotifyErrorOptions>({
         return false;
     },
     present: (described, options, wantsSupport) => {
-        // "Your session has expired" with nothing to click leaves the user to
-        // find the way back to the login screen themselves.
-        const signInHref = signInActionHref();
+        // There is no login screen to send anyone to: Retry (when honest) and
+        // support are the only ways forward.
         return {
-            actions:
-                described.kind === "unauthenticated" && signInHref
-                    ? [
-                          {
-                              label: "Sign in",
-                              onClick: () => window.location.assign(signInHref),
-                          },
-                      ]
-                    : [],
+            actions: [],
             supportHref: wantsSupport
                 ? supportMailtoFor(described, options.supportNote)
                 : undefined,

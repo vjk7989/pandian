@@ -5,7 +5,6 @@ import { errorFrameFailure } from "./chatTurnFailure";
 import {
     UserVisibleError,
     describeError,
-    isOnAuthRoute,
     notifyError,
     notifyPartialFailure,
     reportFault,
@@ -292,15 +291,6 @@ describe("uploadBatchFault", () => {
 });
 
 describe("which faults a notice reports", () => {
-    it("treats a server render, with no window, as not on an auth route", () => {
-        vi.stubGlobal("window", undefined);
-        try {
-            expect(isOnAuthRoute()).toBe(false);
-        } finally {
-            vi.unstubAllGlobals();
-        }
-    });
-
     it("leaves a stream error frame to the server's own event, but files an HTTP 5xx", () => {
         // The explicit protocol field assigns reporting to the backend.
         notifyError(errorFrameFailure("x", false, { code: "internal_error", requestId: "11111111-2222-4333-8444-555555555555", reportingOwner: "backend" }), { action: "get a response" });

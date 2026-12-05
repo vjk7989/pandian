@@ -173,4 +173,52 @@ describe("memory.consolidate with no available model", () => {
       .map(([, args]) => args.p_requested_status);
     expect(fileStatuses.at(-1)).toBe("idle");
   });
+
+  it("skips a cli chat without any curator model call or retry", async () => {
+    vi.clearAllMocks();
+    resolveEffectiveChatModel.mockResolvedValue({
+      ok: true,
+      model: "cli/claude",
+      source: "chat",
+    });
+    getUserModelSettings.mockResolvedValue({
+      api_keys: {},
+      last_selected_chat_model: null,
+      memory_curator_model: null,
+    });
+    ensureMemoryFile.mockResolvedValue({
+      id: "memory-file",
+      scope: "user",
+      user_id: "u1",
+      project_id: null,
+      enabled: true,
+      epoch: 1,
+      revision: 3,
+      learning_cutoff_at: null,
+    });
+    const { db, rpc } = fakeDb();
+
+    const result = await handleMemoryConsolidation(db as never, {
+      id: "job-2",
+      kind: "memory.consolidate",
+      payload: {
+        stateId: "state-1",
+        generation: 2,
+        conversationGeneration: 5,
+        appEpoch: 1,
+        sourceEpoch: 1,
+        actorUserId: "u1",
+      },
+    } as never);
+
+    expect(result).toEqual({ skipped: "no_available_model" });
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+    const statusCalls = rpc.mock.calls.filter(
+      ([name]) => name === "set_memory_consolidation_status",
+    );
+    expect(statusCalls.map(([, args]) => [args.p_status, args.p_mark_processed])).toEqual([
+      ["processing", false],
+      ["idle", false],
+    ]);
+  });
 });
