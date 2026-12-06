@@ -1,46 +1,59 @@
-// Fail when the packaged Mac app outgrows its size budget, and print what
+// Fail when the packaged app (Mac .app or Windows win-unpacked) outgrows its size budget, and print what
 // each part takes, so a dependency or packaging change that bloats the
 // download is noticed when it lands.
 //
-// Usage: node scripts/check-app-size.mjs [path/to/Pandian.app]
-// (default: the dist:local output). Sizes are disk usage in MiB, as
-// `du -sm` reports them.
+// Usage: node scripts/check-app-size.mjs [path/to/Pandian.app | path/to/win-unpacked]
+// (default: the dist:local output for this OS). Sizes are disk usage in MiB, as
+// `du -sm` reports them (file sizes on Windows). On Windows it also fails when
+// a path under resources/local-stack is longer than MAX_PATH_LENGTH.
 import fs from "node:fs";
 import path from "node:path";
 
 const desktop = path.join(import.meta.dirname, "..");
-const app = path.resolve(process.argv[2] ?? path.join(desktop, "dist", process.arch === "arm64" ? "mac-arm64" : "mac", "Pandian.app"));
-if (!fs.existsSync(path.join(app, "Contents"))) throw new Error(`No packaged app at ${app}; run dist:local first`);
+const defaultApp = process.platform === "win32"
+  ? path.join(desktop, "dist", "win-unpacked")
+  : path.join(desktop, "dist", process.arch === "arm64" ? "mac-arm64" : "mac", "Pandian.app");
+const app = path.resolve(process.argv[2] ?? defaultApp);
+const isMac = fs.existsSync(path.join(app, "Contents"));
+const isWin = !isMac && fs.existsSync(path.join(app, "resources"));
+if (!isMac && !isWin) throw new Error(`No packaged app at ${app}; run dist:local first`);
 
 const MiB = 1024 * 1024;
-const resources = path.join(app, "Contents", "Resources");
-// Budgets sit a little above the sizes measured when they were set (total
+const resources = isMac ? path.join(app, "Contents", "Resources") : path.join(app, "resources");
+// Budgets sit a little above the sizes measured when they were set (Mac total
 // 743, backend 85, frontend 152, shell 1). Raise one deliberately, with the
 // reason, when the app has to grow. Backend 115 (measured 110): Phase 2 adds
 // the Claude Agent SDK runtime package (JS only, ADR-16), the MCP server and
-// the India tools.
+// the India tools. Windows starts from the Mac numbers (not yet measured).
+const BUDGETS = { mac: { total: 780, backend: 115, frontend: 165 }, win: { total: 780, backend: 115, frontend: 165 } }[isMac ? "mac" : "win"];
+// On Windows the Electron runtime is everything outside resources/, which the
+// "Everything else" row below reports.
 const PARTS = [
-  { name: "Electron framework", dir: path.join(app, "Contents", "Frameworks") },
+  ...(isMac ? [{ name: "Electron framework", dir: path.join(app, "Contents", "Frameworks") }] : []),
   { name: "Shell (app.asar)", dir: path.join(resources, "app.asar"), budget: 10 },
   { name: "Services (Postgres, PostgREST, GoTrue)", dir: path.join(resources, "local-stack", "bin") },
-  { name: "Backend", dir: path.join(resources, "local-stack", "app", "backend"), budget: 115 },
-  { name: "Frontend", dir: path.join(resources, "local-stack", "app", "frontend"), budget: 165 },
+  { name: "Backend", dir: path.join(resources, "local-stack", "app", "backend"), budget: BUDGETS.backend },
+  { name: "Frontend", dir: path.join(resources, "local-stack", "app", "frontend"), budget: BUDGETS.frontend },
 ];
-const TOTAL_BUDGET = 780;
+const TOTAL_BUDGET = BUDGETS.total;
+// Windows MAX_PATH is 260; keep a margin for the install directory.
+const MAX_PATH_LENGTH = 180;
 
 const counted = new Set();
 function diskUsage(target) {
-  const stat = fs.lstatSync(target, { throwIfNoEntry: false });
-  if (!stat || counted.has(stat.ino)) return 0;
-  counted.add(stat.ino);
-  let bytes = stat.blocks * 512;
+  // BigInt stats: Windows inode numbers can exceed 2^53 and collide as Numbers.
+  const stat = fs.lstatSync(target, { throwIfNoEntry: false, bigint: true });
+  const key = stat && `${stat.dev}:${stat.ino}`;
+  if (!stat || counted.has(key)) return 0;
+  counted.add(key);
+  let bytes = stat.blocks === undefined ? Number(stat.size) : Number(stat.blocks) * 512;
   if (stat.isDirectory()) for (const entry of fs.readdirSync(target)) bytes += diskUsage(path.join(target, entry));
   return bytes;
 }
 
 const rows = PARTS.map((part) => ({ ...part, bytes: diskUsage(part.dir) }));
 // The parts are counted already, so this walk adds only what lies outside them.
-rows.push({ name: "Everything else", bytes: diskUsage(app) });
+rows.push({ name: isMac ? "Everything else" : "Electron runtime (everything else)", bytes: diskUsage(app) });
 rows.push({ name: "Total", bytes: rows.reduce((sum, row) => sum + row.bytes, 0), budget: TOTAL_BUDGET });
 
 const over = rows.filter((row) => row.budget !== undefined && row.bytes / MiB > row.budget);
@@ -49,7 +62,25 @@ for (const row of rows) {
   const budget = row.budget === undefined ? "" : ` (budget ${row.budget})`;
   console.log(`  ${row.name.padEnd(40)} ${(row.bytes / MiB).toFixed(0).padStart(5)} MiB${budget}${over.includes(row) ? "  OVER" : ""}`);
 }
+// Paths under resources/local-stack, relative to the unpacked root, that risk
+// Windows MAX_PATH once installed.
+function longPaths(dir, found = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    const relative = path.relative(app, full).split(path.sep).join("/");
+    if (relative.length > MAX_PATH_LENGTH) found.push(relative);
+    if (entry.isDirectory()) longPaths(full, found);
+  }
+  return found;
+}
+const tooLong = isWin && fs.existsSync(path.join(resources, "local-stack"))
+  ? longPaths(path.join(resources, "local-stack")).sort((a, b) => b.length - a.length)
+  : [];
+if (tooLong.length > 0) {
+  console.error(`${tooLong.length} path(s) under resources/local-stack exceed ${MAX_PATH_LENGTH} characters; longest:`);
+  for (const p of tooLong.slice(0, 10)) console.error(`  ${p.length} ${p}`);
+}
 if (over.length > 0) {
   console.error(`Over budget: ${over.map((row) => row.name).join(", ")}. Find what grew, or raise the budget in scripts/check-app-size.mjs with the reason.`);
-  process.exit(1);
 }
+if (over.length > 0 || tooLong.length > 0) process.exit(1);

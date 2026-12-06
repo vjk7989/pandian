@@ -16,6 +16,15 @@
       "filter": ["**/*"]
     }
   ],
+  "win": {
+    "target": "nsis",
+    "icon": "assets/icon-1024.png"
+  },
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false,
+    "deleteAppDataOnUninstall": false
+  },
   "mac": {
     "category": "public.app-category.productivity",
     "target": [
