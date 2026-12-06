@@ -101,3 +101,20 @@ test("findSoffice looks in the platform's LibreOffice locations", () => {
   assert.equal(findSoffice("darwin", {}, only(mac)), mac);
   assert.equal(findSoffice("darwin", {}, only("/usr/bin/soffice")), null, "macOS ignores Linux paths");
 });
+
+test("logBootFailure appends the stack to boot.log and masks per-install secrets", () => {
+  const { logBootFailure } = require("./supervisor");
+  const logs = fs.mkdtempSync(path.join(os.tmpdir(), "pandian-bootlog-"));
+  const secrets = { dbPassword: "p@ss/word-secret-1", jwtSecret: "jwt-secret-value-2" };
+  const err = new Error(`connect postgres://u:${encodeURIComponent(secrets.dbPassword)}@127.0.0.1 failed; ${secrets.jwtSecret}`);
+  logBootFailure({ logs }, err, secrets, new Date("2026-12-06T10:00:00Z"));
+  logBootFailure({ logs }, "plain string failure", secrets);
+  const text = fs.readFileSync(path.join(logs, "boot.log"), "utf8");
+  assert.match(text, /^2026-12-06T10:00:00.000Z local stack failed to boot/);
+  assert.match(text, /connect postgres:\/\/u:\[redacted\]@127\.0\.0\.1 failed; \[redacted\]/);
+  assert.match(text, /at /, "the stack is included");
+  assert.match(text, /plain string failure/);
+  assert.ok(!text.includes(secrets.jwtSecret) && !text.includes(secrets.dbPassword) && !text.includes(encodeURIComponent(secrets.dbPassword)));
+  assert.doesNotThrow(() => logBootFailure({ logs: path.join(logs, "missing") }, err, secrets), "logging never throws");
+  fs.rmSync(logs, { recursive: true, force: true });
+});

@@ -224,6 +224,20 @@ function localModelPort() {
     ? port : 11434;
 }
 
+// Boot failures are otherwise visible only as a generic page, so the message
+// and stack go to logs/boot.log beside the services' logs. Per-install secrets
+// are masked, plain and URL-encoded, since errors can echo connection strings.
+function logBootFailure(dirs, err, secrets, now = new Date()) {
+  try {
+    let text = err instanceof Error ? (err.stack || err.message) : String(err);
+    for (const value of Object.values(secrets || {})) {
+      if (typeof value !== "string" || value.length < 8) continue;
+      for (const form of new Set([value, encodeURIComponent(value)])) text = text.split(form).join("[redacted]");
+    }
+    fs.appendFileSync(path.join(dirs.logs, "boot.log"), `${now.toISOString()} local stack failed to boot\n${text}\n\n`);
+  } catch { /* logging must never mask the boot error */ }
+}
+
 async function startLocalStack(app, status = () => {}) {
   if (running) return { frontendUrl: FRONTEND_URL };
   if (booting) throw new Error("local stack is already starting");
@@ -399,6 +413,7 @@ async function startLocalStack(app, status = () => {}) {
     status("Ready");
     return { frontendUrl: FRONTEND_URL };
   } catch (err) {
+    logBootFailure(dirs, err, secrets);
     await stopLocalStack(paths);
     throw err;
   } finally {
@@ -458,4 +473,5 @@ module.exports = {
   localStackActive,
   hasExited,
   findSoffice,
+  logBootFailure,
 };

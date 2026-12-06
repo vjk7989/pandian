@@ -235,6 +235,19 @@ const quitApp = async (proc) => {
   }
 };
 
+// On failure CI needs the service logs in its own output, not only in an
+// artifact: the last 40 lines of every <userData>/local/logs/*.log.
+const printLogTails = () => {
+  const dir = path.join(USER_DATA_DIR, "local", "logs");
+  let files = [];
+  try { files = readdirSync(dir).filter((f) => f.endsWith(".log")).sort(); } catch { /* no logs yet */ }
+  if (!files.length) console.log(`(no service logs in ${dir})`);
+  for (const file of files) {
+    const lines = readFileSync(path.join(dir, file), "utf8").split(/\r?\n/);
+    console.log(`----- ${file} (last 40 lines) -----\n${lines.slice(-40).join("\n")}`);
+  }
+};
+
 let app = launchApp();
 
 try {
@@ -245,19 +258,26 @@ try {
   //    files; Continue records it and goes on to the local-boot progress page
   //    while the supervisor initdbs and starts six services, then lands on
   //    the LOCAL frontend (single-user mode: no login). Generous timeout — this is a cold initdb.
-  await page.getByRole("heading", { name: FILE_ACCESS_HEADING }).waitFor({ timeout: 60_000 });
-  await shot(page, "local-00-file-access");
-  assert(await page.getByRole("checkbox", { name: OPEN_AT_LOGIN }).isChecked(), "open at login starts on");
-  assert((await page.locator("#save-folder").textContent()) === DOWNLOAD_DIR, "the screen proposes PANDIAN_DOWNLOAD_DIR");
-  await page.getByRole("button", { name: FILE_ACCESS_CONTINUE, exact: true }).click();
+  //    The set-up screen is macOS-only (file-access.js fileAccessScreenDue):
+  //    elsewhere the first launch goes straight to the local-boot progress page,
+  //    and downloads fall back to PANDIAN_DOWNLOAD_DIR.
+  if (process.platform === "darwin") {
+    await page.getByRole("heading", { name: FILE_ACCESS_HEADING }).waitFor({ timeout: 60_000 });
+    await shot(page, "local-00-file-access");
+    assert(await page.getByRole("checkbox", { name: OPEN_AT_LOGIN }).isChecked(), "open at login starts on");
+    assert((await page.locator("#save-folder").textContent()) === DOWNLOAD_DIR, "the screen proposes PANDIAN_DOWNLOAD_DIR");
+    await page.getByRole("button", { name: FILE_ACCESS_CONTINUE, exact: true }).click();
+  }
   await page.waitForURL((url) => url.href.startsWith(FRONTEND_URL), {
     timeout: 180_000,
   });
-  const { saveFolder, openAtLogin } = JSON.parse(readFileSync(path.join(USER_DATA_DIR, "settings.json"), "utf8"));
-  assert(saveFolder?.path === DOWNLOAD_DIR, `expected the save folder ${DOWNLOAD_DIR}, got ${JSON.stringify(saveFolder)}`);
-  assert(openAtLogin?.choice === true, `expected open at login confirmed, got ${JSON.stringify(openAtLogin)}`);
-  const loginItem = JSON.parse(readFileSync(LOGIN_ITEM, "utf8"));
-  assert(loginItem.openAtLogin === true && loginItem.changes.length === 1, `expected one login item change to on, got ${JSON.stringify(loginItem)}`);
+  if (process.platform === "darwin") {
+    const { saveFolder, openAtLogin } = JSON.parse(readFileSync(path.join(USER_DATA_DIR, "settings.json"), "utf8"));
+    assert(saveFolder?.path === DOWNLOAD_DIR, `expected the save folder ${DOWNLOAD_DIR}, got ${JSON.stringify(saveFolder)}`);
+    assert(openAtLogin?.choice === true, `expected open at login confirmed, got ${JSON.stringify(openAtLogin)}`);
+    const loginItem = JSON.parse(readFileSync(LOGIN_ITEM, "utf8"));
+    assert(loginItem.openAtLogin === true && loginItem.changes.length === 1, `expected one login item change to on, got ${JSON.stringify(loginItem)}`);
+  }
   console.log("✓ local stack booted from scratch behind the set-up screen; app opened without a login");
   await shot(page, "local-01-first-run");
 
@@ -440,6 +460,7 @@ try {
   console.log(process.exitCode === 1 ? "LOCAL E2E FAILED" : "LOCAL E2E PASSED");
 } catch (err) {
   fail(err.message);
+  printLogTails();
   try {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
     const page = browser.contexts()[0]?.pages()[0];
