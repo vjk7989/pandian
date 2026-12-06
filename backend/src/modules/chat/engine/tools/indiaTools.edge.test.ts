@@ -96,6 +96,26 @@ describe("map_statute_section: lettered sections", () => {
     expect(r.message).toMatch(/unverified/);
   });
 
+  it.each([
+    ["BNS", "125(A)", "IPC 337"],
+    ["BNS", "125 (A)", "IPC 337"],
+    ["BNS", "Section 125(A)", "IPC 337"],
+    ["BNS", "125(a)", "IPC 337"],
+    ["IPC", "361", "BNS 137(1)(b)"],
+    ["BNS", "137(1)(B)", "IPC 361"],
+    ["CrPC", "436a", "BNSS 479"],
+    ["CrPC", "436A", "BNSS 479"],
+    ["IPC", "376ab", "BNS 65(2)"],
+  ])("matches %s %s case-insensitively", (act, section, expected) => {
+    const r = map(act, section);
+    expect(r.found).toBe(true);
+    expect(r.matches.map((m: Match) => `${m.to.act} ${m.to.section}`)).toContain(expected);
+  });
+
+  it("still misses a sub-section letter that is not in the data", () => {
+    expect(map("BNS", "125(C)").found).toBe(false);
+  });
+
   it("maps BNS 61 (bare) back to IPC 120B", () => {
     expect(map("BNS", "61").matches).toEqual([
       expect.objectContaining({ to: { act: "IPC", section: "120A" } }),
