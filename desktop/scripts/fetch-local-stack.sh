@@ -3,7 +3,7 @@
 #   Postgres 17 (zonky embedded-postgres build, via npm — same artifact the
 #   packaged app bundles), PostgREST, and GoTrue (supabase/auth) — all pinned
 #   to the versions docker-compose.yml pins, all official upstream builds,
-#   all darwin/arm64 or windows/x64.
+#   all darwin/arm64, linux/x64 or windows/x64.
 #
 # Output layout (gitignored; packaged as extraResources by electron-builder):
 #   local-stack/bin/pg/{bin,lib,share}   postgres, initdb, pg_ctl, psql, ...
@@ -28,7 +28,7 @@ GOTRUE_VERSION="v2.189.0"
 GOTRUE_COMMIT="4fa66ba71d8c55b5c95cd5635766ed8bbae6d96a"
 
 # Integrity pins (npm dist.integrity for the Postgres tarballs, sha256 of the
-# PostgREST release assets). A mismatch aborts before anything is unpacked.
+# PostgREST and GoTrue release assets). A mismatch aborts before anything is unpacked.
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
     PG_PKG="darwin-arm64"; EXE=""
@@ -44,8 +44,17 @@ case "$(uname -s)-$(uname -m)" in
     PGRST_SHA256="0265772defae0fc24615ccb1e5a40c3f81d59f8f2fbc57ab20ac8e1d1aa7d0a3"
     GOTRUE_OS="windows"; GOTRUE_ARCH="amd64"; GOTRUE_BINARY_KIND="PE32+"
     GO_HINT="winget install GoLang.Go, or https://go.dev/dl" ;;
+  Linux-x86_64)
+    PG_PKG="linux-x64"; EXE=""
+    PG_SHA512="hU4Sgna19ixDP/l3P/zkHhQ9B0JDV39qA97RNz55QcngeRjFC5/1G36LZjODVJ84kVJHUTQMmly7nzWO8js8kg=="
+    PGRST_ASSET="postgrest-$POSTGREST_VERSION-linux-static-x86-64.tar.xz"
+    PGRST_SHA256="086e1ce85b597cd69d8e0ed0969abdecb4bc63572eaa63b162c6cfda993c0487"
+    # Official static ELF release asset: no Go toolchain and no patch needed.
+    GOTRUE_BINARY_KIND="ELF 64-bit.*x86-64"
+    GOTRUE_ASSET="auth-$GOTRUE_VERSION-x86.tar.gz"
+    GOTRUE_SHA256="5d077774a7e0614d39d17e67b31dc4e39895af9b20fd42a282c97b8f4d4b1db4" ;;
   *)
-    echo "Unsupported platform $(uname -s)-$(uname -m): need macOS arm64 or Windows x64 (Git Bash)" >&2
+    echo "Unsupported platform $(uname -s)-$(uname -m): need macOS arm64, Linux x64 or Windows x64 (Git Bash)" >&2
     exit 1 ;;
 esac
 
@@ -132,18 +141,29 @@ echo "==> GoTrue (supabase/auth) $GOTRUE_VERSION"
 # The migrations directory from the same tag ships next to the binary �
 # GoTrue applies them itself at boot and refuses to start without them.
 if [ ! -x "$DEST/gotrue$EXE" ] || ! file "$DEST/gotrue$EXE" | grep -q "$GOTRUE_BINARY_KIND"; then
-  command -v go >/dev/null || { echo "Go toolchain required ($GO_HINT)" >&2; exit 1; }
-  git -c core.autocrlf=false clone --depth 1 --branch "$GOTRUE_VERSION" \
-    https://github.com/supabase/auth "$WORK/auth" 2>/dev/null
-  [ "$(git -C "$WORK/auth" rev-parse HEAD)" = "$GOTRUE_COMMIT" ] \
-    || { echo "GoTrue $GOTRUE_VERSION is not commit $GOTRUE_COMMIT" >&2; exit 1; }
-  if [ -n "$EXE" ]; then
-    git -C "$WORK/auth" apply "$PWD/scripts/patches/gotrue-$GOTRUE_VERSION-windows-reuseport.patch"
+  if [ -n "${GOTRUE_ASSET:-}" ]; then
+    # Linux: the release tarball holds gotrue (static ELF) and migrations/.
+    curl -fsSL -o "$WORK/$GOTRUE_ASSET"       "https://github.com/supabase/auth/releases/download/$GOTRUE_VERSION/$GOTRUE_ASSET"
+    [ "$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex"))' "$WORK/$GOTRUE_ASSET")" = "$GOTRUE_SHA256" ]       || { echo "GoTrue asset sha256 mismatch" >&2; exit 1; }
+    mkdir "$WORK/auth"
+    tar -xzf "$WORK/$GOTRUE_ASSET" -C "$WORK/auth"
+    rm -f "$DEST/gotrue"; rm -rf "$DEST/gotrue-migrations"
+    mv "$WORK/auth/gotrue" "$DEST/gotrue"
+    mv "$WORK/auth/migrations" "$DEST/gotrue-migrations"
+  else
+    command -v go >/dev/null || { echo "Go toolchain required ($GO_HINT)" >&2; exit 1; }
+    git -c core.autocrlf=false clone --depth 1 --branch "$GOTRUE_VERSION" \
+      https://github.com/supabase/auth "$WORK/auth" 2>/dev/null
+    [ "$(git -C "$WORK/auth" rev-parse HEAD)" = "$GOTRUE_COMMIT" ] \
+      || { echo "GoTrue $GOTRUE_VERSION is not commit $GOTRUE_COMMIT" >&2; exit 1; }
+    if [ -n "$EXE" ]; then
+      git -C "$WORK/auth" apply "$PWD/scripts/patches/gotrue-$GOTRUE_VERSION-windows-reuseport.patch"
+    fi
+    (cd "$WORK/auth" && GOOS="$GOTRUE_OS" GOARCH="$GOTRUE_ARCH" CGO_ENABLED=0 go build -o "$WORK/gotrue-bin" .)
+    rm -f "$DEST/gotrue$EXE"; rm -rf "$DEST/gotrue-migrations"
+    mv "$WORK/gotrue-bin" "$DEST/gotrue$EXE"
+    mv "$WORK/auth/migrations" "$DEST/gotrue-migrations"
   fi
-  (cd "$WORK/auth" && GOOS="$GOTRUE_OS" GOARCH="$GOTRUE_ARCH" CGO_ENABLED=0 go build -o "$WORK/gotrue-bin" .)
-  rm -f "$DEST/gotrue$EXE"; rm -rf "$DEST/gotrue-migrations"
-  mv "$WORK/gotrue-bin" "$DEST/gotrue$EXE"
-  mv "$WORK/auth/migrations" "$DEST/gotrue-migrations"
   chmod +x "$DEST/gotrue$EXE"
   file "$DEST/gotrue$EXE" | grep -q "$GOTRUE_BINARY_KIND"
 else

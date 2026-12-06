@@ -50,6 +50,8 @@ function pinsFor(label) {
 }
 const DARWIN_PINS = pinsFor('Darwin-arm64');
 const WIN_PINS = pinsFor('MINGW*-x86_64|MSYS*-x86_64');
+const LINUX_PINS = pinsFor('Linux-x86_64');
+const GOTRUE_ASSET_SHA256 = /GOTRUE_SHA256="([0-9a-f]{64})"/.exec(SCRIPT_TEXT)?.[1];
 
 const STUBS = {
   uname: `
@@ -63,10 +65,12 @@ name="\${spec#@embedded-postgres/}"; pkg="\${name%@*}"; ver="\${name##*@}"
 cp "$STUB_NPM_TGZ" "$dest/embedded-postgres-$pkg-$ver.tgz"`,
   curl: `
 echo "curl $*" >> "$STUB_LOG"
-out=""
+out=""; all="$*"
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
-[ -n "$STUB_CURL_FILE" ] || exit 22
-cp "$STUB_CURL_FILE" "$out"`,
+src="$STUB_CURL_FILE"
+case "$all" in *"/auth-"*) [ -z "$STUB_CURL_AUTH_FILE" ] || src="$STUB_CURL_AUTH_FILE" ;; esac
+[ -n "$src" ] || exit 22
+cp "$src" "$out"`,
   tar: `
 echo "tar $*" >> "$STUB_LOG"
 exec /usr/bin/tar "$@"`,
@@ -115,7 +119,10 @@ if [ "$1" = "-e" ]; then
       case "$STUB_HASH_PASS" in *sha512*) printf '%s' "$STUB_PG_SHA512"; exit 0 ;; esac ;;
     *'"sha256"'*)
       echo "node -e:sha256 $3" >> "$STUB_LOG"
-      case "$STUB_HASH_PASS" in *sha256*) printf '%s' "$STUB_PGRST_SHA256"; exit 0 ;; esac ;;
+      case "$3" in
+        */auth-*) case "$STUB_HASH_PASS" in *gotrue*) printf '%s' "$STUB_GOTRUE_SHA256"; exit 0 ;; esac ;;
+        *) case "$STUB_HASH_PASS" in *sha256*) printf '%s' "$STUB_PGRST_SHA256"; exit 0 ;; esac ;;
+      esac ;;
     *) echo "node -e:other" >> "$STUB_LOG" ;;
   esac
 else
@@ -229,6 +236,7 @@ function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
     REAL_NODE: fwd(process.execPath),
     STUB_PG_SHA512: p.pgSha512 ?? '',
     STUB_PGRST_SHA256: p.pgrstSha256 ?? '',
+    STUB_GOTRUE_SHA256: GOTRUE_ASSET_SHA256 ?? '',
     ...env,
   };
   // A host may legitimately have an omitted command installed (CI runners
@@ -317,7 +325,7 @@ test('AC1/AC4: both platform arms pin a base64 sha512 and a hex sha256', () => {
 // ---- AC5: unsupported platforms --------------------------------------------
 
 for (const [unameS, arch] of [
-  ['Linux', 'x86_64'],
+  ['Linux', 'aarch64'],
   ['Darwin', 'x86_64'],
   ['MINGW64_NT-10.0-26100', 'aarch64'],
   ['MINGW32_NT-10.0-26100', 'i686'],
@@ -328,7 +336,7 @@ for (const [unameS, arch] of [
     const ctx = mkRoot();
     const r = run(ctx, { os: unameS, arch });
     assert.notEqual(r.status, 0, show(r));
-    assert.match(r.stderr, new RegExp(`Unsupported platform ${unameS}-${arch}: need macOS arm64 or Windows x64`), show(r));
+    assert.match(r.stderr, new RegExp(`Unsupported platform ${unameS}-${arch}: need macOS arm64, Linux x64 or Windows x64`), show(r));
     assert.deepEqual(r.ran('npm'), []);
     assert.deepEqual(r.ran('curl'), []);
     assert.equal(fs.existsSync(path.join(ctx.desktop, 'local-stack')), false, 'nothing may be created');
@@ -832,4 +840,134 @@ test('GoTrue: Darwin builds without the Windows patch file present and never app
   assert.equal(r.ran('go').length, 1);
   assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue')));
   assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue.exe')), false);
+});
+
+// ---- Linux x64 --------------------------------------------------------------
+
+const LINUX = { os: 'Linux', arch: 'x86_64' };
+const ELF = 'ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked';
+
+// Real archives so the script's own tar runs against them.
+function buildTar(root, name, files, flags) {
+  const src = path.join(root, 'fixtures', `src-${name}`);
+  for (const [rel, body] of Object.entries(files)) writeFile(path.join(src, rel), body);
+  const out = path.join(root, 'fixtures', name);
+  const r = spawnSync(BASH, ['-c', 'cd "$1" && /usr/bin/tar "$4" "$2" -C "$3" .', '_',
+    fwd(path.join(root, 'fixtures')), name, path.basename(src), flags]);
+  assert.equal(r.status, 0, `fixture tar failed: ${r.stderr}`);
+  return out;
+}
+const postgrestXz = (root) => buildTar(root, 'postgrest.tar.xz', { postgrest: SHEBANG_BIN('postgrest linux') }, '-cJf');
+const gotrueTgz = (root) => buildTar(root, 'auth.tar.gz', {
+  gotrue: SHEBANG_BIN('gotrue linux'), auth: SHEBANG_BIN('auth'), 'migrations/1.sql': 'select 1;\n',
+}, '-czf');
+
+function linuxCached(ctx, { postgres = true, postgrest = true, gotrue = true } = {}) {
+  if (postgres) writeFile(path.join(ctx.dest, 'pg', 'bin', 'postgres'), SHEBANG_BIN('postgres cached'));
+  if (postgrest) writeFile(path.join(ctx.dest, 'postgrest'), SHEBANG_BIN('postgrest cached'));
+  if (gotrue) writeFile(path.join(ctx.dest, 'gotrue'), SHEBANG_BIN('gotrue cached'));
+}
+
+const assertNoGoOrPatch = (r) => {
+  assert.deepEqual(r.ran('go'), [], 'no Go on Linux');
+  assert.deepEqual(r.ran('git'), [], 'no git clone or apply on Linux');
+  assert.deepEqual(r.ran('relocate'), [], 'no macOS relocation');
+  assert.deepEqual(r.ran('closure'), [], 'no Windows DLL closure');
+};
+
+test('Linux: arm pins a sha512, two sha256 and the static ELF assets', () => {
+  assert.match(LINUX_PINS.pgSha512 ?? '', /^[A-Za-z0-9+/]{86}==$/);
+  assert.notEqual(LINUX_PINS.pgSha512, DARWIN_PINS.pgSha512);
+  assert.match(LINUX_PINS.pgrstSha256 ?? '', /^[0-9a-f]{64}$/);
+  assert.match(GOTRUE_ASSET_SHA256 ?? '', /^[0-9a-f]{64}$/);
+  assert.equal(LINUX_PINS.pgrstAsset, 'postgrest-$POSTGREST_VERSION-linux-static-x86-64.tar.xz');
+  assert.match(SCRIPT_TEXT, /GOTRUE_ASSET="auth-\$GOTRUE_VERSION-x86\.tar\.gz"/);
+});
+
+test('Linux: verified artifacts fetch Postgres, PostgREST and GoTrue with no Go, git or patch', () => {
+  const ctx = mkRoot();
+  const r = run(ctx, {
+    ...LINUX, pins: LINUX_PINS,
+    env: {
+      STUB_HASH_PASS: 'sha512 sha256 gotrue', STUB_FILE_KIND: ELF,
+      STUB_NPM_TGZ: fwd(buildPgTgz(ctx.root, { layout: 'mac', exe: '' })),
+      STUB_CURL_FILE: fwd(postgrestXz(ctx.root)), STUB_CURL_AUTH_FILE: fwd(gotrueTgz(ctx.root)),
+    },
+  });
+  assert.equal(r.status, 0, show(r));
+  assert.match(r.ran('npm')[0], /^npm pack @embedded-postgres\/linux-x64@17\.10\.0-beta\.17 /);
+  assert.deepEqual(r.ran('python3'), ['python3 - local-stack/bin/pg']);
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'pg', 'share', 'postgresql', 'extension', 'pgcrypto.control')));
+  const urls = r.ran('curl').map((l) => l.split(' ').pop());
+  assert.deepEqual(urls, [
+    'https://github.com/PostgREST/postgrest/releases/download/v14.12/postgrest-v14.12-linux-static-x86-64.tar.xz',
+    'https://github.com/supabase/auth/releases/download/v2.189.0/auth-v2.189.0-x86.tar.gz',
+  ]);
+  assert.equal(r.ran('node -e:sha256').length, 2);
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'postgrest')));
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue')));
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue.exe')), false);
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue-migrations', '1.sql')));
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'auth')), false, 'only gotrue and migrations are kept');
+  assert.ok(r.ran('file').some((l) => l.endsWith('/gotrue')), 'post-fetch ELF check');
+  assertNoGoOrPatch(r);
+  assertOnlyDestWritten(r);
+});
+
+test('Linux: a tampered Postgres tgz exits before unpacking', () => {
+  const ctx = mkRoot();
+  const r = run(ctx, { ...LINUX, env: { STUB_NPM_TGZ: fwd(buildPgTgz(ctx.root, { layout: 'mac', exe: '' })) } });
+  assert.notEqual(r.status, 0, show(r));
+  assert.match(r.stderr, /Postgres tarball sha512 mismatch/, show(r));
+  assert.deepEqual(r.ran('tar'), []);
+  assert.deepEqual(r.ran('python3'), []);
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'pg')), false);
+});
+
+test('Linux: a tampered PostgREST archive exits non-zero with no binary', () => {
+  const ctx = mkRoot();
+  linuxCached(ctx, { postgrest: false });
+  const r = run(ctx, { ...LINUX, env: { STUB_FILE_KIND: ELF, STUB_CURL_FILE: fwd(fixtureBlob(ctx.root, 'bad.tar.xz')) } });
+  assert.notEqual(r.status, 0, show(r));
+  assert.match(r.stderr, /PostgREST asset sha256 mismatch/, show(r));
+  assert.deepEqual(r.ran('tar'), []);
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'postgrest')), false);
+});
+
+test('Linux: a tampered GoTrue archive exits non-zero before unpacking', () => {
+  const ctx = mkRoot();
+  linuxCached(ctx, { gotrue: false });
+  const r = run(ctx, {
+    ...LINUX, pins: LINUX_PINS,
+    env: { STUB_HASH_PASS: 'sha256', STUB_FILE_KIND: ELF,
+      STUB_CURL_AUTH_FILE: fwd(fixtureBlob(ctx.root, 'bad-auth.tar.gz')) },
+  });
+  assert.notEqual(r.status, 0, show(r));
+  assert.match(r.stderr, /GoTrue asset sha256 mismatch/, show(r));
+  assert.deepEqual(r.ran('tar'), []);
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue')), false);
+  assertNoGoOrPatch(r);
+});
+
+test('Linux: a cached ELF gotrue is kept and nothing is downloaded', () => {
+  const ctx = mkRoot();
+  linuxCached(ctx);
+  const r = run(ctx, { ...LINUX, env: { STUB_FILE_KIND: ELF } });
+  assert.equal(r.status, 0, show(r));
+  assert.deepEqual(r.ran('curl'), []);
+  assert.deepEqual(r.ran('npm'), []);
+  assertNoGoOrPatch(r);
+});
+
+test('Linux: a cached gotrue that is not ELF x86-64 is fetched again, and the post-fetch check rejects a wrong binary', () => {
+  const ctx = mkRoot();
+  linuxCached(ctx);
+  const r = run(ctx, {
+    ...LINUX, pins: LINUX_PINS,
+    env: { STUB_HASH_PASS: 'sha256 gotrue', STUB_FILE_KIND: 'Mach-O 64-bit executable arm64',
+      STUB_CURL_FILE: fwd(postgrestXz(ctx.root)), STUB_CURL_AUTH_FILE: fwd(gotrueTgz(ctx.root)) },
+  });
+  assert.notEqual(r.status, 0, 'a non-ELF binary must fail the post-fetch check');
+  assert.ok(r.ran('curl').some((l) => l.endsWith('/auth-v2.189.0-x86.tar.gz')), 'cached non-ELF must trigger a fetch');
+  assertNoGoOrPatch(r);
 });
