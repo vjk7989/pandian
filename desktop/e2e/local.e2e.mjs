@@ -30,7 +30,8 @@
 
 import { chromium } from "playwright-core";
 import pg from "pg";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import net from "node:net";
 import { mkdirSync, rmSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -192,20 +193,45 @@ const connectApp = async () => {
   if (!page) throw new Error("no app page found over CDP");
   return { browser, page };
 };
-// SIGTERM is what ⌘Q becomes for the process: Electron routes it through
-// app.quit() → before-quit → supervisor.stopLocalStack (postgres fast
-// shutdown). Wait for the real exit so the next launch finds a clean
+// POSIX: SIGTERM is what ⌘Q becomes for the process. Electron routes it
+// through app.quit() → before-quit → supervisor.stopLocalStack (postgres
+// fast shutdown). Windows: Node's kill() always force-terminates, so
+// before-quit would never run and postgres would stay up. `taskkill /PID`
+// without /F posts WM_CLOSE to the app's window instead, and window-all-closed
+// → app.quit() → before-quit takes the same path. (The app is driven over
+// CDP rather than through a Playwright Electron handle, so app.close() is not
+// available here.) Wait for the real exit so the next launch finds a clean
 // cluster and free ports, not a stale postmaster.pid.
+const QUIT_TIMEOUT_MS = 30_000;
+const LOCAL_STACK_PORTS = [42810, 42811, 42812, 42813, 42814, 42815]; // config.js PORTS
+const portInUse = (port) =>
+  new Promise((resolve) => {
+    const socket = net.connect({ port, host: "127.0.0.1" });
+    socket.once("connect", () => { socket.destroy(); resolve(true); });
+    socket.once("error", () => resolve(false));
+  });
 const quitApp = async (proc) => {
-  proc.kill("SIGTERM");
+  const win = process.platform === "win32";
+  if (win) spawnSync("taskkill", ["/PID", String(proc.pid)], { stdio: "ignore" });
+  else proc.kill("SIGTERM");
   await new Promise((resolve) => {
     if (proc.exitCode !== null || proc.signalCode !== null) return resolve();
     proc.once("exit", resolve);
-    setTimeout(resolve, 30_000);
+    setTimeout(resolve, QUIT_TIMEOUT_MS);
   });
   if (proc.exitCode === null && proc.signalCode === null) {
-    proc.kill("SIGKILL");
-    throw new Error("app did not exit within 30s of SIGTERM");
+    if (win) spawnSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { stdio: "ignore" });
+    else proc.kill("SIGKILL");
+    throw new Error(
+      win
+        ? "graceful quit did not work: the app did not exit within 30s of taskkill (WM_CLOSE), so before-quit never stopped the local stack; force-killed"
+        : "app did not exit within 30s of SIGTERM",
+    );
+  }
+  const busy = [];
+  for (const port of LOCAL_STACK_PORTS) if (await portInUse(port)) busy.push(port);
+  if (busy.length) {
+    throw new Error(`local stack ports still in use after quit (${busy.join(", ")}): a service was not stopped`);
   }
 };
 

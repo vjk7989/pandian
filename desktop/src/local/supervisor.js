@@ -174,9 +174,22 @@ function hydratePgSymlinks(paths) {
   }
 }
 
-function findSoffice() {
-  const candidate = "/Applications/LibreOffice.app/Contents/MacOS/soffice";
-  return fs.existsSync(candidate) ? candidate : null;
+function sofficeCandidates(platform, env) {
+  if (platform === "win32") {
+    // Windows env names are case-insensitive; a plain-object copy may spell them PROGRAMFILES.
+    const envGet = (name) => env[Object.keys(env).find((k) => k.toUpperCase() === name.toUpperCase())];
+    return [envGet("ProgramFiles"), envGet("ProgramFiles(x86)")]
+      .filter(Boolean)
+      .map((dir) => path.win32.join(dir, "LibreOffice", "program", "soffice.exe"));
+  }
+  if (platform === "linux") {
+    return ["/usr/bin/soffice", "/usr/bin/libreoffice", "/usr/lib/libreoffice/program/soffice"];
+  }
+  return ["/Applications/LibreOffice.app/Contents/MacOS/soffice"];
+}
+
+function findSoffice(platform = process.platform, env = process.env, exists = fs.existsSync) {
+  return sofficeCandidates(platform, env).find((candidate) => exists(candidate)) ?? null;
 }
 
 // --- The boot sequence ------------------------------------------------------
@@ -444,4 +457,5 @@ module.exports = {
   localStackRunning,
   localStackActive,
   hasExited,
+  findSoffice,
 };
