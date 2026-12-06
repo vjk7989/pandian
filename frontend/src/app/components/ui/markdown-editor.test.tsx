@@ -105,7 +105,7 @@ describe("MarkdownEditor", () => {
     ).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Insert table" }));
-    const gridCell = screen.getByRole("menuitem", {
+    const gridCell = screen.getByRole("menuitemradio", {
       name: "Insert 3 by 4 table",
     });
     await user.hover(gridCell);

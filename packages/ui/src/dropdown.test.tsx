@@ -98,7 +98,7 @@ describe("dropdown", () => {
             </Dropdown>,
         );
 
-        const current = screen.getByRole("menuitem", { name: "Current" });
+        const current = screen.getByRole("menuitemradio", { name: "Current" });
         expect(current).toHaveAttribute("data-selected", "true");
         expect(current).toHaveClass(
             "theme-dropdown-item",
@@ -201,5 +201,78 @@ describe("dropdown", () => {
         press("Elsewhere");
         expect(onOpenChange).toHaveBeenCalledTimes(1);
         expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    });
+});
+
+describe("dropdown item selection state", () => {
+    const menu = (selected: string | null, options?: { plain?: boolean }) => (
+        <Dropdown open>
+            <DropdownTrigger>Choose</DropdownTrigger>
+            <DropdownContent>
+                {["Alpha", "Beta", "Gamma"].map((label) => (
+                    <DropdownItem
+                        key={label}
+                        {...(options?.plain ? {} : { selected: label === selected })}
+                    >
+                        {label}
+                    </DropdownItem>
+                ))}
+            </DropdownContent>
+        </Dropdown>
+    );
+
+    it("exposes the selected item as a checked menuitemradio and the others as unchecked", () => {
+        render(menu("Beta"));
+
+        expect(screen.getByRole("menuitemradio", { name: "Beta" })).toHaveAttribute("aria-checked", "true");
+        expect(screen.getByRole("menuitemradio", { name: "Alpha" })).toHaveAttribute("aria-checked", "false");
+        expect(screen.getByRole("menuitemradio", { name: "Gamma" })).toHaveAttribute("aria-checked", "false");
+        expect(screen.queryByRole("menuitem")).toBeNull();
+    });
+
+    it("updates the state when the selection changes", () => {
+        const { rerender } = render(menu("Alpha"));
+        expect(screen.getByRole("menuitemradio", { name: "Alpha" })).toHaveAttribute("aria-checked", "true");
+
+        rerender(menu("Gamma"));
+
+        expect(screen.getByRole("menuitemradio", { name: "Alpha" })).toHaveAttribute("aria-checked", "false");
+        expect(screen.getByRole("menuitemradio", { name: "Gamma" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("keeps a menu with nothing selected as a set of unchecked radios", () => {
+        render(menu(null));
+        for (const label of ["Alpha", "Beta", "Gamma"]) {
+            expect(screen.getByRole("menuitemradio", { name: label })).toHaveAttribute("aria-checked", "false");
+        }
+    });
+
+    it("leaves a non-selectable menu as plain menuitems with no aria-checked", () => {
+        render(menu(null, { plain: true }));
+
+        for (const label of ["Alpha", "Beta", "Gamma"]) {
+            const item = screen.getByRole("menuitem", { name: label });
+            expect(item).not.toHaveAttribute("aria-checked");
+            expect(item).not.toHaveAttribute("data-selected");
+        }
+        expect(screen.queryByRole("menuitemradio")).toBeNull();
+    });
+
+    it("still selects by keyboard and fires onSelect", () => {
+        const onSelect = vi.fn();
+        render(
+            <Dropdown open>
+                <DropdownTrigger>Choose</DropdownTrigger>
+                <DropdownContent>
+                    <DropdownItem selected={false} onSelect={onSelect}>
+                        Alpha
+                    </DropdownItem>
+                </DropdownContent>
+            </Dropdown>,
+        );
+        const item = screen.getByRole("menuitemradio", { name: "Alpha" });
+        item.focus();
+        fireEvent.keyDown(item, { key: "Enter" });
+        expect(onSelect).toHaveBeenCalledTimes(1);
     });
 });

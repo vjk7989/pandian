@@ -34,7 +34,7 @@ test("a failed workflow load names the endpoint it could not reach", async ({
   await addin.expectAuthedShell();
 
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Workflows" }).click();
+  await page.getByRole("menuitemradio", { name: "Workflows" }).click();
 
   // The list says what happened, and the toast adds a Retry.
   await expect(

@@ -11,7 +11,7 @@ test("bulk acceptance resolves twenty edits through their own revisions in one b
   await addin.gotoTaskpane({ documentText: originals.join(".\n") });
   await addin.expectAuthedShell();
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
   await page.getByPlaceholder("How can I help?").fill("Clarify every clause");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(20);
@@ -46,7 +46,7 @@ test("bulk acceptance of format edits saves the anchor registry once", async ({ 
   await addin.gotoTaskpane({ documentText: phrases.join(".\n") });
   await addin.expectAuthedShell();
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
   await page.getByPlaceholder("How can I help?").fill("Bold every term");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(8);
@@ -69,7 +69,7 @@ test("switching chats releases every applied edit in one Word batch", async ({ a
   await addin.gotoTaskpane({ documentText: originals.join(".\n") });
   await addin.expectAuthedShell();
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
   await page.getByPlaceholder("How can I help?").fill("Clarify every clause");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(12);
@@ -141,7 +141,7 @@ test("Accept all shows every outcome without waiting for each record to save", a
   await addin.gotoTaskpane({ documentText: originals.join(".\n") });
   await addin.expectAuthedShell();
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
   await page.getByPlaceholder("How can I help?").fill("Shorten the party names");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(5);
@@ -173,7 +173,7 @@ test("reopening a chat validates its proposed edits in one Word batch", async ({
   await addin.expectAuthedShell();
   await page.getByRole("button", { name: "Chat history" }).click();
   const before = await addin.wordCalls();
-  await page.getByRole("menu").getByRole("menuitem", { name: /Proposed review/ }).click();
+  await page.getByRole("menu").getByRole("menuitemradio", { name: /Proposed review/ }).click();
   await expect(page.getByRole("button", { name: "Apply", exact: true })).toHaveCount(9);
   await expect(page.locator('[data-edit-status="validating"]')).toHaveCount(0);
   const after = await addin.wordCalls();
@@ -246,7 +246,7 @@ test("Word for Mac restores many edits with one adjacency round trip", async ({ 
   await addin.gotoTaskpane({ documentText: originals.join(".\n"), macDesktopRevisions: true });
   await addin.expectAuthedShell();
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
   await page.getByPlaceholder("How can I help?").fill("Shorten the terms");
   await page.getByRole("button", { name: "Send" }).click();
   await expect.poll(async () => (await addin.wordDocument()).bookmarks.length).toBe(6);
@@ -254,7 +254,7 @@ test("Word for Mac restores many edits with one adjacency round trip", async ({ 
   await addin.reloadTaskpane();
   await page.getByRole("button", { name: "Chat history" }).click();
   const before = (await addin.wordCalls()).syncs;
-  await page.getByRole("menu").getByRole("menuitem", { name: /Mac restore/ }).click();
+  await page.getByRole("menu").getByRole("menuitemradio", { name: /Mac restore/ }).click();
   await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(6);
   // Bookmark lookup, their revisions with type and text, the document
   // revision inventory with range text, the adjacency probes for every edit
@@ -306,7 +306,7 @@ test("a card decision re-renders only the assistant message that owns it", async
   await addin.gotoTaskpane({ documentText: originals.join(".\n") });
   await addin.expectAuthedShell();
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
   for (const [i, original] of originals.entries()) {
     await addin.mockChatStream([`Turn ${i}. ` + wordEdits(replacementEdit(original, `Clause ${i} text`, "Tighten."))]);
     await page.getByPlaceholder("How can I help?").fill(`Tighten clause ${i}`);

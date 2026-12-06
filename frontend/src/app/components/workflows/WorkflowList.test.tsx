@@ -449,7 +449,7 @@ describe("WorkflowList pack toolbar", () => {
     await user.click(
       screen.getByRole("button", { name: "Filter by access" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Public" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Public" }));
 
     const calls = usePaginatedWorkflowsSpy.mock.calls;
     expect(calls.at(-1)?.[0]).toEqual(
@@ -459,7 +459,7 @@ describe("WorkflowList pack toolbar", () => {
     await user.click(
       screen.getByRole("button", { name: "Filter by access" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Private" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Private" }));
     expect(usePaginatedWorkflowsSpy.mock.calls.at(-1)?.[0]).toEqual(
       // Private is everything that is not public, shared or not.
       expect.objectContaining({ scope: "nonpublic" }),

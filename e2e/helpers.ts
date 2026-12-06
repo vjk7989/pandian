@@ -28,7 +28,7 @@ export async function selectClaudeModel(page: Page) {
         timeout: process.env.REACT_STRESS === "1" ? 30_000 : 10_000,
     });
     await trigger.click();
-    await page.getByRole("menuitem", { name: CLAUDE_MODEL_LABEL }).click();
+    await page.getByRole("menuitemradio", { name: CLAUDE_MODEL_LABEL }).click();
     await expect(trigger).toHaveAttribute("title", `Choose model — ${CLAUDE_MODEL_LABEL}`, {
         timeout: 5_000,
     });

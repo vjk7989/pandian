@@ -79,7 +79,7 @@ async function openWorkflows(
   await addin.gotoTaskpane({ documentText });
   await addin.expectAuthedShell();
   await addin.page.getByRole("button", { name: "Open menu" }).click();
-  await addin.page.getByRole("menuitem", { name: "Workflows" }).click();
+  await addin.page.getByRole("menuitemradio", { name: "Workflows" }).click();
 }
 
 test("shows a full-pane workflow list and opens skill details", async ({
@@ -243,9 +243,9 @@ test("creates an assistant workflow and edits its Markdown with Tiptap", async (
   await expect(titleInput).toBeFocused();
   await expect(modal.getByRole("button", { name: "Close" })).not.toBeFocused();
   await modal.getByLabel("Practice area").click();
-  await page.getByRole("menuitem", { name: "Corporate", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Corporate", exact: true }).click();
   await modal.getByLabel("Jurisdiction").click();
-  await page.getByRole("menuitem", { name: "Singapore", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Singapore", exact: true }).click();
 
   const createRequest = page.waitForRequest(
     (request) =>
@@ -379,11 +379,11 @@ test("opens and saves editable workflow metadata from the header", async ({
     "Updated summary workflow",
   );
   await modal.getByLabel("Language").click();
-  await page.getByRole("menuitem", { name: "French", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "French", exact: true }).click();
   await modal.getByLabel("Practice area").click();
-  await page.getByRole("menuitem", { name: "Corporate", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Corporate", exact: true }).click();
   await modal.getByLabel("Jurisdiction").click();
-  await page.getByRole("menuitem", { name: "Hong Kong", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Hong Kong", exact: true }).click();
 
   const requestPromise = page.waitForRequest((request) => {
     if (
@@ -454,7 +454,7 @@ test("surfaces an error when the workflow list fails to load", async ({
   await addin.gotoTaskpane({ documentText: "Doc" });
   await addin.expectAuthedShell();
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Workflows" }).click();
+  await page.getByRole("menuitemradio", { name: "Workflows" }).click();
 
   // listWorkflows() throws a PandianApiError. The toast is the one report: it
   // carries the classified sentence and Retry, never the 500 body ("boom").

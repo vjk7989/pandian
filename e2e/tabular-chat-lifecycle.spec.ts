@@ -53,7 +53,7 @@ test("tabular chat keeps the latest of sixteen selections when long histories ar
     expect(initialRequests).toBeGreaterThan(0);
     for (let selection = 0; selection < 16; selection++) {
         await page.getByRole("button", { name: selection % 2 ? "History B" : "History A", exact: true }).click();
-        await page.getByRole("menuitem", { name: selection % 2 ? /History A/ : /History B/ }).click();
+        await page.getByRole("menuitemradio", { name: selection % 2 ? /History A/ : /History B/ }).click();
     }
     await page.waitForFunction((expected) => (window as Window & { pendingHistoryCount?: number }).pendingHistoryCount === expected, initialRequests + 16);
     const latest = initialRequests + 15;

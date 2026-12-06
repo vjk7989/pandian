@@ -47,7 +47,7 @@ export async function chooseModel(page, group, name) {
   await page.getByRole("button", { name: "Choose model", exact: true }).click(deadline);
   const section = page.getByRole("menuitem", { name: group, exact: true });
   if ((await section.getAttribute("aria-expanded")) !== "true") await section.click();
-  await page.getByRole("menuitem", { name, exact: true }).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
   await page.keyboard.press("Escape");
   await modelReady(page, name);
 }

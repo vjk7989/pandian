@@ -26,7 +26,7 @@ async function openActivityStrip(page: Page): Promise<void> {
 
 async function chooseEditMode(page: Page): Promise<void> {
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
 }
 
 async function waitForStableSample<T>(read: () => Promise<T>): Promise<T> {
@@ -126,13 +126,13 @@ test("uses a floating icon header with no logo, tabs, or visible sign-out button
   // Radix takes the trigger out of the accessibility tree while its menu is
   // modal, but the button remains visibly rendered as the close control.
   await expect(page.locator('button[aria-label="Close menu"]')).toBeVisible();
-  const assistantItem = page.getByRole("menuitem", { name: "Assistant" });
-  const quickActionsItem = page.getByRole("menuitem", {
+  const assistantItem = page.getByRole("menuitemradio", { name: "Assistant" });
+  const quickActionsItem = page.getByRole("menuitemradio", {
     name: "Quick Actions",
   });
   await expect(assistantItem).toBeVisible();
   await expect(
-    page.getByRole("menuitem", { name: "Chat", exact: true }),
+    page.getByRole("menuitemradio", { name: "Chat", exact: true }),
   ).toHaveCount(0);
   await expect(assistantItem).toHaveAttribute("data-selected", "true");
   await expect(page.getByRole("menu")).toHaveClass(/rounded-2xl/);
@@ -143,7 +143,7 @@ test("uses a floating icon header with no logo, tabs, or visible sign-out button
   await expect(quickActionsItem).not.toHaveAttribute("data-selected");
   await expect(quickActionsItem).not.toHaveAttribute("data-highlighted", "");
   await expect(quickActionsItem).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Matters" })).toHaveCount(0);
+  await expect(page.getByRole("menuitemradio", { name: "Matters" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
   await expect(page.getByTestId("floating-header")).toHaveCSS(
@@ -187,12 +187,12 @@ test("section navigation preserves the live conversation and request history", a
   await expect(page.getByText("First answer.", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Quick Actions" }).click();
+  await page.getByRole("menuitemradio", { name: "Quick Actions" }).click();
   await expect(
     page.getByText("Quick Actions", { exact: true }).first(),
   ).toBeVisible();
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Assistant" }).click();
+  await page.getByRole("menuitemradio", { name: "Assistant" }).click();
 
   await expect(page.getByText("First question", { exact: true })).toBeVisible();
   await expect(page.getByText("First answer.", { exact: true })).toBeVisible();
@@ -325,7 +325,7 @@ test("history button loads and opens a previous chat", async ({
   await expect(
     dropdown.getByPlaceholder("Search chats…"),
   ).toBeVisible();
-  await dropdown.getByRole("menuitem", { name: /Lease review/ }).click();
+  await dropdown.getByRole("menuitemradio", { name: /Lease review/ }).click();
 
   await expect(page.getByText("Review this lease")).toBeVisible();
   await expect(page.getByText("The lease has three risks.")).toBeVisible();
@@ -383,7 +383,7 @@ test("shows a scroll-to-bottom control while the transcript is scrolled up", asy
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Long document review/ })
+    .getByRole("menuitemradio", { name: /Long document review/ })
     .click();
 
   // Restored history positions asynchronously. Establish the user-scrolled-up
@@ -511,7 +511,7 @@ test("history preserves assistant event order and stored errors", async ({
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Ordered response/ })
+    .getByRole("menuitemradio", { name: /Ordered response/ })
     .click();
 
   const intro = page.getByText("I’ll inspect the document.", { exact: true });
@@ -1486,7 +1486,7 @@ test("selects a workflow from the plus menu and attaches it to chat", async ({
   // Workflows are reached through the "+" menu rather than a dedicated
   // composer button.
   await page.getByRole("button", { name: "Add documents" }).click();
-  await page.getByRole("menuitem", { name: "Workflows" }).click();
+  await page.getByRole("menuitemradio", { name: "Workflows" }).click();
   const modal = page.getByRole("dialog", { name: "Add workflow" });
   await expect(modal).toBeVisible();
   await expect(modal.getByText("Contract review")).toBeVisible();
@@ -1568,7 +1568,7 @@ for (const model of [
     if ((await group.getAttribute("aria-expanded")) !== "true") {
       await group.click();
     }
-    await page.getByRole("menuitem", { name: model.label, exact: true }).click();
+    await page.getByRole("menuitemradio", { name: model.label, exact: true }).click();
     await page.getByPlaceholder("How can I help?").fill("Hello");
     const requestPromise = page.waitForRequest("**/word-chat");
     await page.getByRole("button", { name: "Send" }).click();

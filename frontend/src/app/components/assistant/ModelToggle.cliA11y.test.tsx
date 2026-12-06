@@ -34,7 +34,7 @@ describe("ModelToggle local coding CLIs: keyboard and accessible names", () => {
         const group = screen.getByRole("menuitem", { name: "Local coding CLIs" });
         expect(group).toHaveAttribute("aria-expanded", "true");
         for (const model of CLI_MODELS) {
-            expect(screen.getByRole("menuitem", { name: model.label })).toBeInTheDocument();
+            expect(screen.getByRole("menuitemradio", { name: model.label })).toBeInTheDocument();
         }
     });
 
@@ -42,7 +42,7 @@ describe("ModelToggle local coding CLIs: keyboard and accessible names", () => {
         const onChange = vi.fn();
         render(<ModelToggle value="" onChange={onChange} apiKeys={keys([])} includeCliModels />);
         const user = await openWithKeyboard();
-        screen.getByRole("menuitem", { name: "Gemini CLI (local)" }).focus();
+        screen.getByRole("menuitemradio", { name: "Gemini CLI (local)" }).focus();
         await user.keyboard("{Enter}");
         expect(onChange).toHaveBeenCalledWith("cli/gemini");
     });
@@ -63,10 +63,10 @@ describe("ModelToggle local coding CLIs: keyboard and accessible names", () => {
     // check only, so assistive technology cannot tell which model is chosen
     // (AGENTS.md: selection state needs an ARIA attribute, not visuals alone).
     // it.fails flips red once the selection is exposed: make it a plain it().
-    it.fails("exposes the selected CLI option through ARIA", async () => {
+    it("exposes the selected CLI option through ARIA", async () => {
         render(<ModelToggle value="cli/codex" onChange={vi.fn()} apiKeys={keys([])} includeCliModels />);
         await openWithKeyboard();
-        const selected = screen.getByRole("menuitem", { name: "Codex CLI (local)" });
+        const selected = screen.getByRole("menuitemradio", { name: "Codex CLI (local)" });
         const state =
             selected.getAttribute("aria-checked") ??
             selected.getAttribute("aria-current") ??
@@ -78,8 +78,8 @@ describe("ModelToggle local coding CLIs: keyboard and accessible names", () => {
         render(<ModelToggle value="cli/codex" onChange={vi.fn()} apiKeys={keys([])} includeCliModels />);
         expect(screen.getByRole("button", { name: "Choose model" })).toHaveTextContent("Codex CLI (local)");
         await openWithKeyboard();
-        expect(screen.getByRole("menuitem", { name: "Codex CLI (local)" })).toHaveAttribute("data-selected", "true");
-        expect(screen.getByRole("menuitem", { name: "Claude Code (local login)" })).not.toHaveAttribute("data-selected");
+        expect(screen.getByRole("menuitemradio", { name: "Codex CLI (local)" })).toHaveAttribute("data-selected", "true");
+        expect(screen.getByRole("menuitemradio", { name: "Claude Code (local login)" })).not.toHaveAttribute("data-selected");
     });
 });
 

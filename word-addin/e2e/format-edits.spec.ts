@@ -111,7 +111,7 @@ test("Edit mode applies a format edit immediately and leaves it pending", async 
   await addin.expectAuthedShell();
 
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
   await page.getByPlaceholder("How can I help?").fill("Bold the heading");
   await page.getByRole("button", { name: "Send" }).click();
 

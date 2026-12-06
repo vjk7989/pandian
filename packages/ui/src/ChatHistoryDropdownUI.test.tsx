@@ -35,7 +35,7 @@ describe("ChatHistoryDropdownUI", () => {
             screen.getByRole("menuitem", { name: /Lease review.*2m/ }),
         ).toBeVisible();
         expect(
-            screen.getByRole("menuitem", { name: "NDA triage" }),
+            screen.getByRole("menuitemradio", { name: "NDA triage" }),
         ).toHaveAttribute("aria-current", "page");
         expect(
             screen.getByRole("searchbox", { name: "Search chats" }),

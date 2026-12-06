@@ -138,13 +138,19 @@ export const DropdownItem = React.forwardRef<
         variant?: "default" | "destructive";
     }
 >(function DropdownItem(
-    { className, selected = false, variant = "default", onPointerMove, ...props },
+    { className, selected, variant = "default", onPointerMove, ...props },
     ref,
 ) {
+    // A menu that passes `selected` on its items is a single choice: the item
+    // is a menuitemradio, and checked state is ARIA, not colour or an icon.
+    const selectable = selected !== undefined;
     return (
         <DropdownPrimitive.Item
             ref={ref}
             data-slot="dropdown-item"
+            {...(selectable
+                ? { role: "menuitemradio", "aria-checked": selected }
+                : {})}
             data-selected={selected ? "true" : undefined}
             data-variant={variant}
             className={mergeClasses(

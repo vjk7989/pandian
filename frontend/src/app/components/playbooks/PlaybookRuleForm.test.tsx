@@ -82,7 +82,7 @@ describe("playbook rule form", () => {
     ).toBeVisible();
     await userEvent.click(select);
     await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Required" }),
+      await screen.findByRole("menuitemradio", { name: "Required" }),
     );
     expect(lastRule(changed).required).toBe(true);
     expect(select).toHaveTextContent("Required");

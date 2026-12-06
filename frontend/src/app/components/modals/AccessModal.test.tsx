@@ -230,7 +230,7 @@ describe("AccessModal — per-recipient roles", () => {
             "gap-1",
         );
         expect(screen.getByRole("menu")).not.toHaveClass("w-36");
-        const editorOption = screen.getByRole("menuitem", { name: "Editor" });
+        const editorOption = screen.getByRole("menuitemradio", { name: "Editor" });
         expect(editorOption).toHaveAttribute("data-selected", "true");
         expect(editorOption).toHaveClass(
             "text-violet-700",
@@ -250,12 +250,12 @@ describe("AccessModal — per-recipient roles", () => {
         expect(roleToggle).not.toHaveClass("bg-violet-100");
 
         await user.click(roleToggle);
-        await user.click(screen.getByRole("menuitem", { name: "Owner" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Owner" }));
         expect(roleToggle).toHaveClass("bg-transparent", "text-blue-700");
         expect(roleToggle).not.toHaveClass("bg-blue-100");
 
         await user.click(roleToggle);
-        await user.click(screen.getByRole("menuitem", { name: "Viewer" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Viewer" }));
         expect(roleToggle).toHaveClass("bg-transparent", "text-gray-600");
         expect(roleToggle).not.toHaveClass("bg-gray-100");
     });
@@ -281,19 +281,19 @@ describe("AccessModal — per-recipient roles", () => {
             "w-32",
             "gap-1",
         );
-        const viewerOption = screen.getByRole("menuitem", { name: "Viewer" });
+        const viewerOption = screen.getByRole("menuitemradio", { name: "Viewer" });
         expect(viewerOption).toHaveAttribute("data-selected", "true");
         expect(viewerOption).toHaveClass(
             "text-gray-600",
             "hover:!bg-gray-500/10",
             "data-[selected=true]:!bg-gray-500/10",
         );
-        expect(screen.getByRole("menuitem", { name: "Owner" })).toHaveClass(
+        expect(screen.getByRole("menuitemradio", { name: "Owner" })).toHaveClass(
             "text-blue-700",
             "hover:!bg-blue-500/15",
         );
         expect(
-            screen.getAllByRole("menuitem").map((item) => item.textContent),
+            screen.getAllByRole("menuitemradio").map((item) => item.textContent),
         ).toEqual(["Owner", "Editor", "Viewer"]);
     });
 
@@ -305,7 +305,7 @@ describe("AccessModal — per-recipient roles", () => {
                 name: "Role for counsel@outside.example",
             }),
         );
-        await user.click(screen.getByRole("menuitem", { name: "Owner" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Owner" }));
         await waitFor(() =>
             expect(onGrant).toHaveBeenCalledWith(
                 "counsel@outside.example",
@@ -327,7 +327,7 @@ describe("AccessModal — per-recipient roles", () => {
                 name: /Role for the new recipient/,
             }),
         );
-        await user.click(screen.getByRole("menuitem", { name: "Viewer" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Viewer" }));
         await user.click(
             screen.getByPlaceholderText("Add by email..."),
         );
@@ -430,7 +430,7 @@ describe("AccessModal — per-recipient roles", () => {
                 name: "Role for counsel@outside.example",
             }),
         );
-        await user.click(screen.getByRole("menuitem", { name: "Owner" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Owner" }));
         expect(
             await screen.findByText(
                 "Only a matter owner can change who has access.",

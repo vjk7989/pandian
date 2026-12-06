@@ -43,7 +43,7 @@ async function chooseApplyMode(
   mode: "Review" | "Edit",
 ): Promise<void> {
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: new RegExp(mode) }).click();
+  await page.getByRole("menuitemradio", { name: new RegExp(mode) }).click();
   await expect(page.getByTestId("edit-apply-toggle")).toHaveText(
     new RegExp(mode),
   );

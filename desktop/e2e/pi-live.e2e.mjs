@@ -91,7 +91,7 @@ try {
   await keyDialog.getByRole("button", { name: "Close" }).click();
   await page.goto(`${ORIGIN}/assistant`);
   await page.getByRole("button", { name: "Choose model", exact: true }).click(deadline);
-  await page.getByRole("menuitem", { name: provider.pickName, exact: true }).waitFor(deadline);
+  await page.getByRole("menuitemradio", { name: provider.pickName, exact: true }).waitFor(deadline);
   await screenshot(page, "live-03-model-picker");
   await page.keyboard.press("Escape");
 
