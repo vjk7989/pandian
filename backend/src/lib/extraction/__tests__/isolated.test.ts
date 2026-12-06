@@ -131,10 +131,13 @@ describe("runIsolatedExtraction", () => {
 
   // An OOM-killer SIGKILL and a native crash looked identical without the signal.
   it.skipIf(process.platform === "win32")("records the signal that killed the parser mid-parse", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const pending = runIsolatedExtraction("spreadsheet", async () => workbook()).catch((caught: unknown) => caught);
     await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
     (vi.mocked(spawn).mock.results.at(-1)!.value as ChildProcess).kill("SIGKILL");
     const error = await pending;
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[extraction\] parser exited code=none signal=SIGKILL stderr="/));
+    warn.mockRestore();
     expect(error).not.toBeInstanceOf(ExtractionLimitError);
     expect(diagnosticErrorTags(error)).toMatchObject({ error_kind: "extraction.process_exited", failure_code: "SIGKILL" });
   });

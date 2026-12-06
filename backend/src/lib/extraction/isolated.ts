@@ -9,6 +9,7 @@ import type { ExtractionOp, ExtractionOps } from "./ops";
 import { EXTRACTION_MAX_BYTES, ExtractionBusyError, ExtractionLimitError, extractionIsolated, extractionLauncher, extractionMemoryMb, extractionTimeoutMs } from "./limits";
 import { asExtractionFailure, extractionFailureFromWire, type ExtractionFailureWire } from "./failure";
 import { AppError } from "../appError";
+import { redactText } from "../observability/sentry";
 
 export { EXTRACTION_MAX_BYTES, ExtractionBusyError, ExtractionLimitError } from "./limits";
 export { ExtractionParseError } from "./failure";
@@ -177,8 +178,14 @@ async function extractInChild<K extends ExtractionOp>(op: K, bytes: ArrayBuffer,
       failure = p.started ? error : new AppError("extraction.parser_unavailable", PARSER_UNAVAILABLE_MESSAGE, { cause: error });
       retire(p);
     };
-    const onClose = (_code: number | null, signal: NodeJS.Signals | null) => {
+    const onClose = (code: number | null, signal: NodeJS.Signals | null) => {
       cleanup();
+      // A crash with no reply otherwise reaches the log as a bare signal name.
+      // Keep the parser's last stderr words, redacted and on one line.
+      if (!reply && (signal || code)) {
+        const tail = redactText(diagnostics.slice(-400)).replace(/\s+/g, " ").trim();
+        console.warn(`[extraction] parser exited code=${code ?? "none"} signal=${signal ?? "none"} stderr="${tail}"`);
+      }
       void p.closed.then(() => {
         if (failure instanceof ExtractionLimitError) reject(failure);
         else if (reply?.ok) resolve(reply.result as Result<K>);
