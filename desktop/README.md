@@ -88,7 +88,8 @@ creating an account on any server or filling out a practice questionnaire.
 Optional profile details remain in Settings. Self-hosted server connections
 remain available from **Pandian → Change Server…**.
 
-This build targets Apple Silicon. All local services bind to loopback; their
+This section describes the Apple Silicon build; Windows x64 has its own section
+below. All local services bind to loopback; their
 environment excludes shell provider credentials and reporting configuration.
 Cookie-session requests go through the bundled frontend's same-origin API proxy.
 Workflow assets ship with the application, so the initial workspace requires no
@@ -300,6 +301,63 @@ PostgreSQL, native packager, PostgREST and GoTrue versions, even when their bina
 are already cached. `local:stage` verifies and includes those notices alongside
 Pandian's root `LICENSE` and `SOURCE.json` with source URLs and the build commit.
 The staged files live in `local-stack/app/` and travel with the application.
+
+## Self-contained local mode on Windows
+
+The same local stack runs on Windows 10 and 11, x64 only. Other Windows
+architectures do not offer it.
+
+**Installer.** The Windows build is a per-user NSIS installer, so it needs no
+administrator rights. It installs to `%LOCALAPPDATA%\Programs\pandian-desktop`
+(the folder name comes from `package.json` `"name"`). Uninstalling keeps the
+workspace. The installer is unsigned for now, so SmartScreen and Defender may
+warn before it runs.
+
+**Building from source.** Git Bash and Go are required, plus Node 22.19 or
+newer. Run the scripts with `bash desktop/scripts/...`, not `npm run`: on
+Windows `npm run` can pick WSL's bash instead of Git Bash. GoTrue is built from
+source as `gotrue.exe`, with the carried SO_REUSEPORT patch
+(`scripts/patches/gotrue-v2.189.0-windows-reuseport.patch`).
+
+**Native binaries.** `scripts/win-dll-closure.mjs` makes `postgrest.exe`,
+`gotrue.exe` and the Postgres build self-sufficient. It audits their DLL imports
+with a pure-Node PE reader, copies the libpq closure next to them, adds the
+app-local VC++ runtime (`VCRUNTIME140.dll` and friends, copied from System32)
+and prunes the Postgres DLLs nothing imports. Anything an import names that
+Windows does not provide fails the audit.
+
+**Postgres.** It runs through `pg_ctl`, not as a supervised child, because
+`postgres.exe` refuses an elevated (administrator) token and Windows has no
+SIGINT for a fast shutdown. Start is `pg_ctl start -w`, stop is
+`pg_ctl stop -m fast -w`, and a cluster still running at launch is stopped
+first. New clusters use the builtin `C.UTF-8` locale.
+
+**PostgREST** starts with `LC_ALL=C`: its libpq's libintl does a
+non-thread-safe default-locale lookup when no locale variable is set, and the
+runtime's threads race on it and abort (ADR-23).
+
+**Data and logs.** The workspace lives under `%APPDATA%\Pandian\local`:
+`pgdata`, `storage`, `secrets.json` and `logs\`. Each service logs to
+`logs\<service>.log`; if the stack fails to start, the error and stack are
+appended to `logs\boot.log`, which is the first place to look.
+
+**Ports.** The services bind to fixed loopback ports 42810-42815. If the
+workspace cannot start because Windows has reserved them (Hyper-V and WSL can),
+list the reserved ranges with:
+
+```bash
+netsh int ipv4 show excludedportrange protocol=tcp
+```
+
+and release or move whichever range overlaps 42810-42815.
+
+**Path length.** The staged local stack must keep every path within 190
+characters (259 minus room for the install prefix), which
+`scripts/check-app-size.mjs` enforces at packaging time.
+
+**Known limits.** `e2e:workspace-pi` and `e2e:pi-recovery` are POSIX-only and do
+not run on Windows. The set-up screen ("Set up Pandian on this Mac") is
+macOS-only; on Windows the first launch goes straight to the progress page.
 
 ## Signing & notarization (for a distributable release)
 
