@@ -1486,7 +1486,7 @@ test("selects a workflow from the plus menu and attaches it to chat", async ({
   // Workflows are reached through the "+" menu rather than a dedicated
   // composer button.
   await page.getByRole("button", { name: "Add documents" }).click();
-  await page.getByRole("menuitemradio", { name: "Workflows" }).click();
+  await page.getByRole("menuitem", { name: "Workflows" }).click();
   const modal = page.getByRole("dialog", { name: "Add workflow" });
   await expect(modal).toBeVisible();
   await expect(modal.getByText("Contract review")).toBeVisible();

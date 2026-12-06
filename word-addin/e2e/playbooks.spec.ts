@@ -50,7 +50,7 @@ test("attaches a playbook from the plus menu, sends it, and shows it on the mess
   await addin.expectAuthedShell();
 
   await page.getByRole("button", { name: "Add documents" }).click();
-  await page.getByRole("menuitemradio", { name: "Playbooks" }).click();
+  await page.getByRole("menuitem", { name: "Playbooks" }).click();
   const modal = page.getByRole("dialog", { name: "Add playbook" });
   await expect(modal).toBeVisible();
   await expect.poll(() => listRequests.length).toBe(1);
@@ -106,7 +106,7 @@ test("removing the pill sends the message without a playbook", async ({
   await addin.expectAuthedShell();
 
   await page.getByRole("button", { name: "Add documents" }).click();
-  await page.getByRole("menuitemradio", { name: "Playbooks" }).click();
+  await page.getByRole("menuitem", { name: "Playbooks" }).click();
   const modal = page.getByRole("dialog", { name: "Add playbook" });
   await modal.getByRole("button", { name: /NDA review/ }).click();
   await modal.getByRole("button", { name: "Use" }).click();

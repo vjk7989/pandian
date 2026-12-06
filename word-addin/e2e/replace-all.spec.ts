@@ -232,7 +232,7 @@ test("a replace-all card survives a task-pane reload and still resolves all occu
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Replace all occurrences/ })
+    .getByRole("menuitemradio", { name: /Replace all occurrences/ })
     .click();
 
   const accept = page.getByRole("button", { name: "Accept", exact: true });
@@ -286,7 +286,7 @@ test("restoring many replace-all cards reads the anchor registry once", async ({
   await addin.expectAuthedShell();
   await page.getByRole("button", { name: "Chat history" }).click();
   const before = (await addin.wordCalls()).anchorRegistryReads;
-  await page.getByRole("menu").getByRole("menuitem", { name: /Replace all occurrences/ }).click();
+  await page.getByRole("menu").getByRole("menuitemradio", { name: /Replace all occurrences/ }).click();
   await expect(page.locator("[data-edit-status]")).toHaveCount(6);
   await expect(page.locator('[data-edit-status="restoring"]')).toHaveCount(0);
   // Pass discovery, the batched restore, and its stale-anchor prune (which
