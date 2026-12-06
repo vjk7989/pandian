@@ -117,9 +117,9 @@ setup and first-run guidance.
 
 ## Quick start (desktop app)
 
-The desktop app (Apple Silicon Mac or Windows x64) bundles the backend and its local
+The desktop app (Apple Silicon Mac, Windows x64 or Linux x64) bundles the backend and its local
 services, so it needs no Docker. Build it from a checkout with Node 22.19 or
-newer, Go and the macOS command line tools (on Windows, Git Bash and Go; see
+newer, Go and the macOS command line tools (on Windows, Git Bash and Go; on Linux, Node and bash; see
 desktop/README.md):
 
 ```bash
