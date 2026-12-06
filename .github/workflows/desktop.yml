@@ -26,10 +26,11 @@
 # first launch shows there, and a loopback page standing in for a
 # self-hosted server.
 #
-# The unit job also runs on windows-2025 (bundled Postgres, same tests), and
+# The packaged job runs on macos-15 and windows-2025 (NSIS installer, silent
+# install smoke test); the two workspace suites that need POSIX tools stay
+# macOS-only. The unit job also runs on windows-2025 (bundled Postgres, same tests), and
 # native-windows fetches the whole Windows stack and audits its DLL closure
-# and versions. The packaged job is macOS-only for now (the fetch script pulls
-# darwin-arm64 Postgres/PostgREST and builds GoTrue for it). The bash scripts
+# and versions. The bash scripts
 # are run as `bash desktop/scripts/x.sh` on Windows, never through `npm run`,
 # because WSL's bash.exe can shadow Git Bash there.
 # No secrets, no external services: everything binds to loopback.
@@ -204,9 +205,16 @@ jobs:
   packaged:
     # Runs here and in forks; skipped in copies such as the Vercel Deploy button makes (docs/vercel.md).
     if: (github.repository == 'vjk7989/pandian' || github.event.repository.fork) && github.event.action != 'closed' && !github.event.pull_request.draft
-    name: Packaged app first run and returning user
-    runs-on: macos-15
-    timeout-minutes: 45
+    name: Packaged app first run and returning user (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
@@ -223,7 +231,7 @@ jobs:
 
       # GoTrue has no usable macOS release binary (the darwin-arm64 asset is
       # Linux ELF — see fetch-local-stack.sh), so the pinned tag is built
-      # from source. Cached with the other binaries below.
+      # from source; on Windows too. Cached with the other binaries below.
       - uses: actions/setup-go@v7
         with:
           go-version: stable
@@ -242,10 +250,14 @@ jobs:
           path: desktop/local-stack/bin
           key: local-stack-bin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/scripts/fetch-local-stack.sh', 'desktop/scripts/fetch-service-notices.mjs', 'desktop/scripts/relocate-postgrest.mjs') }}
 
+      # The bash scripts are run directly, not through `npm run`: on Windows
+      # npm would resolve bash.exe from WSL instead of Git Bash.
       - name: Fetch Postgres, PostgREST, GoTrue and their notices
-        run: npm run local:fetch --prefix desktop
+        working-directory: desktop
+        run: bash scripts/fetch-local-stack.sh
 
       - name: Audit fetched PostgREST and test relocation
+        if: runner.os == 'macOS'
         run: PANDIAN_NATIVE_BIN="$PWD/desktop/local-stack/bin" node --test desktop/src/local/postgrest-linkage.test.js
 
       # backend tsc + offline workflow bundle + Next standalone build, with the
@@ -257,14 +269,24 @@ jobs:
       # per source IP, which hosted runners exhaust — the API answers 403 —
       # so the importer gets the job's own read-only token
       # (PANDIAN_WORKFLOWS_GITHUB_TOKEN, see backend/src/lib/workflowCatalogSource.ts).
+      - name: Audit the DLL closure of the fetched binaries
+        if: runner.os == 'Windows'
+        run: |
+          if [ -f desktop/scripts/win-dll-closure.test.mjs ]; then
+            PANDIAN_NATIVE_BIN="$PWD/desktop/local-stack/bin" node --test desktop/scripts/win-dll-closure.test.mjs
+          else
+            echo "win-dll-closure.test.mjs not present yet; skipping"
+          fi
+
       - name: Build backend and standalone frontend
-        run: npm run local:build --prefix desktop
+        working-directory: desktop
+        run: bash scripts/build-local-stack.sh
         env:
           PANDIAN_WORKFLOWS_GITHUB_TOKEN: ${{ github.token }}
 
-      - name: Stage the stack and package Pandian.app (ad-hoc signed)
+      - name: Stage the stack and package the app (ad-hoc signed on macOS)
         run: |
-          npm run local:stage --prefix desktop
+          bash desktop/scripts/stage-local-stack.sh
           npm run dist:local --prefix desktop
 
       - name: Packaged app size within budget
@@ -272,6 +294,7 @@ jobs:
 
       # Inspect the shipped binary itself, without repairing a test copy.
       - name: Audit packaged PostgREST linkage
+        if: runner.os == 'macOS'
         run: |
           MAC_DIST_DIR=$(node -p 'process.arch === "arm64" ? "mac-arm64" : "mac"')
           PANDIAN_NATIVE_BIN="$PWD/desktop/dist/$MAC_DIST_DIR/Pandian.app/Contents/Resources/local-stack/bin" node --test --test-name-pattern='actual PostgREST input' desktop/src/local/postgrest-linkage.test.js
@@ -279,17 +302,41 @@ jobs:
       - name: Packaged first-run + returning-user e2e
         run: npm run e2e:local --prefix desktop
 
+      # The next two suites need POSIX tools, so they run on macOS only.
       - name: Model tool call and saved answer through the full desktop workspace
+        if: runner.os == 'macOS'
         run: npm run e2e:workspace-pi --prefix desktop
 
       - name: Interrupted, unsaved, stopped and refused turns through the full desktop workspace
+        if: runner.os == 'macOS'
         run: npm run e2e:pi-recovery --prefix desktop
 
       - name: Upload e2e artifacts (screenshots, summary)
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: desktop-local-e2e
+          name: desktop-local-e2e-${{ matrix.os }}
           path: desktop/e2e/artifacts/
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Upload the Windows installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pandian-windows-installer
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      # Per-user one-click NSIS install: Pandian.exe lands in
+      # %LOCALAPPDATA%ProgramsPandian.
+      - name: Installer smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-Item desktop/dist/*.exe
+          $process = Start-Process $setup.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
+          $binary = Join-Path $env:LOCALAPPDATA "ProgramsPandianPandian.exe"
+          if (-not (Test-Path $binary)) { throw "Installed app not found at $binary" }
