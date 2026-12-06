@@ -5,6 +5,77 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// DNS-rebinding guard for single-user local mode (ADR-7, ADR-19). This server
+// proxies /api to a backend that signs every request in as the local user, so
+// a request addressed to a name other than localhost, 127.0.0.1, ::1 or one in
+// PANDIAN_ALLOWED_HOSTS is refused before it is proxied or a file is served.
+// Plain JS because the production image runs this file with no build step: the
+// logic is a copy of packages/client/src/hostAllow.ts, held to the same
+// decision table by packages/client/src/hostAllow.sync.test.ts.
+// <host-guard>
+const LOCAL_HOSTNAMES = ["localhost", "127.0.0.1", "::1"];
+
+export function hostnameOf(hostHeader) {
+  if (!hostHeader) return null;
+  const value = hostHeader.trim();
+  if (!value) return null;
+  let name;
+  if (value.startsWith("[")) {
+    const end = value.indexOf("]");
+    if (end < 0) return null;
+    name = value.slice(1, end);
+  } else if (value.split(":").length > 2) {
+    name = value;
+  } else {
+    name = value.split(":")[0] ?? "";
+  }
+  name = name.toLowerCase().replace(/\.$/, "");
+  return name || null;
+}
+
+function entryHost(entry) {
+  if (!entry.includes("://")) return entry;
+  try {
+    return new URL(entry).host;
+  } catch {
+    return "";
+  }
+}
+
+export function allowedHostnames(env) {
+  const listed = (env.PANDIAN_ALLOWED_HOSTS ?? "")
+    .split(",")
+    .map((entry) => hostnameOf(entryHost(entry.trim())))
+    .filter((h) => h !== null);
+  return new Set([...LOCAL_HOSTNAMES, ...listed]);
+}
+
+export function hostAllowed(hostHeader, env) {
+  if (env.PANDIAN_SINGLE_USER === "0") return true;
+  const name = hostnameOf(hostHeader);
+  return name !== null && allowedHostnames(env).has(name);
+}
+
+// </host-guard>
+
+/**
+ * Where to listen. Single-user mode binds loopback unless PANDIAN_ALLOW_REMOTE=1
+ * (the container image sets it), and refuses a configured non-loopback HOST.
+ */
+export function resolveBind(configuredHost, env) {
+  if (env.PANDIAN_SINGLE_USER === "0" || env.PANDIAN_ALLOW_REMOTE === "1") {
+    return { ok: true, host: configuredHost };
+  }
+  if (!configuredHost) return { ok: true, host: "127.0.0.1" };
+  if (LOCAL_HOSTNAMES.includes(configuredHost.toLowerCase())) {
+    return { ok: true, host: configuredHost };
+  }
+  return {
+    ok: false,
+    message: `Refusing to listen on ${configuredHost}: single-user mode has no login. Bind 127.0.0.1, set PANDIAN_SINGLE_USER=0, or set PANDIAN_ALLOW_REMOTE=1 to accept the risk.`,
+  };
+}
+
 const defaultDistRoot = fileURLToPath(new URL("./dist/", import.meta.url));
 
 function configuredBackend(input) {
@@ -167,7 +238,19 @@ export function createWordAddinServer(options = {}) {
   const backend = configuredBackend(
     options.backendOrigin ?? process.env.WORD_ADDIN_BACKEND_ORIGIN,
   );
+  const env = options.env ?? process.env;
   return http.createServer((req, res) => {
+    if (!hostAllowed(req.headers.host, env)) {
+      // Fixed text: the Host is attacker-chosen and is never echoed.
+      res.writeHead(421, { "content-type": "application/json; charset=utf-8" });
+      res.end(
+        JSON.stringify({
+          code: "host_not_allowed",
+          detail: "This server only answers requests addressed to a local name.",
+        }),
+      );
+      return;
+    }
     if (req.url === "/health") {
       res.writeHead(200, {
         "content-type": "application/json; charset=utf-8",
@@ -192,8 +275,15 @@ const isMain =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const port = Number.parseInt(process.env.PORT ?? "3200", 10);
+  const bind = resolveBind(process.env.HOST?.trim() || undefined, process.env);
+  if (!bind.ok) {
+    console.error(bind.message);
+    process.exit(1);
+  }
   const server = createWordAddinServer();
-  server.listen(port, () => {
+  const onListening = () => {
     console.log(`Pandian Word add-in host running on port ${port}`);
-  });
+  };
+  if (bind.host) server.listen(port, bind.host, onListening);
+  else server.listen(port, onListening);
 }

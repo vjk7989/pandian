@@ -432,6 +432,11 @@ services:
     image: ${PANDIAN_IMAGE_REPO:-ghcr.io/vjk7989}/pandian-frontend:${PANDIAN_IMAGE_TAG:-2.1.0}
     environment:
       - API_BASE_URL=${API_BASE_URL:-http://backend:3001}
+      # The web app's Host guard (single-user mode): names besides localhost it
+      # accepts (the host people type in the browser), and the multi-user switch.
+      # Empty keeps the defaults; the backend reads the same two variables.
+      - PANDIAN_SINGLE_USER=${PANDIAN_SINGLE_USER:-}
+      - PANDIAN_ALLOWED_HOSTS=${PANDIAN_ALLOWED_HOSTS:-}
       # Next server side (the /api gateway); same project as the browser.
       - SENTRY_DISABLED=${SENTRY_DISABLED:-}
       - SENTRY_INSTALL=${SENTRY_INSTALL:-}

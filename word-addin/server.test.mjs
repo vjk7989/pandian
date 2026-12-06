@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createWordAddinServer } from "./server.mjs";
 
 let backend;
@@ -118,4 +119,100 @@ test("rejects backend configuration that is not an origin", () => {
       /must be an http\(s\) origin/,
     );
   }
+});
+
+// ---- DNS-rebinding guard (single-user mode) --------------------------------
+
+function requestWithHost(origin, pathname, host) {
+  const { port } = new URL(origin);
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: "127.0.0.1", port, path: pathname, headers: host === null ? {} : { host } },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => (body += chunk));
+        res.on("end", () => resolve({ status: res.statusCode, body }));
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+test("answers 421 for a foreign Host on the API, the pages and /health, and never reaches the backend", async () => {
+  observedRequest = undefined;
+  for (const pathname of ["/api/chat", "/api/auth/session", "/", "/taskpane.html", "/health"]) {
+    const res = await requestWithHost(addinOrigin, pathname, "evil.example:3200");
+    assert.equal(res.status, 421, pathname);
+    assert.deepEqual(JSON.parse(res.body), {
+      code: "host_not_allowed",
+      detail: "This server only answers requests addressed to a local name.",
+    });
+    assert.ok(!res.body.includes("evil"), "the Host is never echoed");
+  }
+  assert.equal(observedRequest, undefined);
+});
+
+test("refuses names that only look local, and serves local ones", async () => {
+  for (const host of ["localhost.evil.example", "127.0.0.1.nip.io", "user@localhost"]) {
+    assert.equal((await requestWithHost(addinOrigin, "/taskpane.html", host)).status, 421, host);
+  }
+  for (const host of ["localhost:3200", "127.0.0.1:3200", "[::1]:3200", "LOCALHOST"]) {
+    assert.equal((await requestWithHost(addinOrigin, "/taskpane.html", host)).status, 200, host);
+  }
+  observedRequest = undefined;
+  const proxied = await requestWithHost(addinOrigin, "/api/chat", "localhost:3200");
+  assert.equal(proxied.status, 200);
+  assert.equal(observedRequest?.url, "/chat");
+});
+
+test("PANDIAN_ALLOWED_HOSTS names are served; multi-user mode is unguarded", async () => {
+  const listed = createWordAddinServer({
+    distRoot: staticRoot,
+    backendOrigin,
+    env: { PANDIAN_ALLOWED_HOSTS: "word.firm.example, https://other.example:8443/" },
+  });
+  const multi = createWordAddinServer({
+    distRoot: staticRoot,
+    backendOrigin,
+    env: { PANDIAN_SINGLE_USER: "0" },
+  });
+  const [listedOrigin, multiOrigin] = [await listen(listed), await listen(multi)];
+  try {
+    for (const host of ["word.firm.example", "OTHER.example:8443"]) {
+      assert.equal((await requestWithHost(listedOrigin, "/taskpane.html", host)).status, 200, host);
+    }
+    assert.equal((await requestWithHost(listedOrigin, "/taskpane.html", "evil.example")).status, 421);
+    assert.equal((await requestWithHost(multiOrigin, "/taskpane.html", "word.firm.example")).status, 200);
+    assert.equal((await requestWithHost(multiOrigin, "/health", "anything.example")).status, 200);
+  } finally {
+    await Promise.all([close(listed), close(multi)]);
+  }
+});
+
+test("binds 127.0.0.1 by default and refuses a remote HOST unless allowed", async () => {
+  const { resolveBind } = await import("./server.mjs");
+  assert.deepEqual(resolveBind(undefined, {}), { ok: true, host: "127.0.0.1" });
+  for (const host of ["127.0.0.1", "::1", "localhost"]) {
+    assert.deepEqual(resolveBind(host, {}), { ok: true, host });
+  }
+  for (const host of ["0.0.0.0", "192.168.1.20", "::"]) {
+    assert.equal(resolveBind(host, {}).ok, false, host);
+  }
+  assert.deepEqual(resolveBind("0.0.0.0", { PANDIAN_ALLOW_REMOTE: "1" }), { ok: true, host: "0.0.0.0" });
+  assert.deepEqual(resolveBind(undefined, { PANDIAN_ALLOW_REMOTE: "1" }), { ok: true, host: undefined });
+  assert.equal(resolveBind("0.0.0.0", { PANDIAN_ALLOW_REMOTE: "true" }).ok, false);
+  assert.deepEqual(resolveBind("0.0.0.0", { PANDIAN_SINGLE_USER: "0" }), { ok: true, host: "0.0.0.0" });
+});
+
+test("the entry point refuses to start on a remote HOST in single-user mode", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], {
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, WORD_ADDIN_BACKEND_ORIGIN: "http://127.0.0.1:1", HOST: "0.0.0.0", PORT: "0" },
+    timeout: 20000,
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Refusing to listen on 0\.0\.0\.0/);
 });
