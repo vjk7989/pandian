@@ -43,7 +43,7 @@ describe("indianStatutes data", () => {
 
   it("has well-formed rows with valid act pairs", () => {
     const PAIRS: Record<string, string> = { IPC: "BNS", CrPC: "BNSS", IEA: "BSA" };
-    const SECTION = /^\d+[A-Z]*(\(\d+\))?$/;
+    const SECTION = /^\d+[A-Z]*(\([0-9a-z]+\))*$/;
     expect(ROWS.length).toBeGreaterThan(0);
     for (const r of ROWS) {
       expect(Object.keys(PAIRS)).toContain(r.from.act);
@@ -109,7 +109,7 @@ describe("mapSection edge cases", () => {
 
   it("keeps acts apart when the same section number exists in two acts", () => {
     expect(mapSection("IPC", "354")?.to).toEqual({ act: "BNS", section: "74" });
-    expect(mapSection("CrPC", "354")?.to).toEqual({ act: "BNSS", section: "392" });
+    expect(mapSection("CrPC", "354")?.to).toEqual({ act: "BNSS", section: "393" });
     expect(mapSection("CrPC", "302")).toBeNull();
   });
 

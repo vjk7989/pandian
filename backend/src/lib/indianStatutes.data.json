@@ -15,6 +15,50 @@
     {
       "from": {
         "act": "IPC",
+        "section": "107"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "45"
+      },
+      "subject": "Abetment of a thing"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "109"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "49"
+      },
+      "subject": "Punishment of abetment if the act abetted is committed in consequence"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "114"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "54"
+      },
+      "subject": "Abettor present when offence is committed"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "120A"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "61(1)"
+      },
+      "subject": "Definition of criminal conspiracy"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "120B"
       },
       "to": {
@@ -22,6 +66,17 @@
         "section": "61(2)"
       },
       "subject": "Criminal conspiracy"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "121"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "147"
+      },
+      "subject": "Waging, or attempting to wage war, or abetting waging of war, against the Government of India"
     },
     {
       "from": {
@@ -45,6 +100,17 @@
         "section": "189(1)"
       },
       "subject": "Unlawful assembly"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "144"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "189(4)"
+      },
+      "subject": "Joining unlawful assembly armed with deadly weapon"
     },
     {
       "from": {
@@ -89,6 +155,105 @@
         "section": "196"
       },
       "subject": "Promoting enmity between different groups"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "186"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "221"
+      },
+      "subject": "Obstructing public servant in discharge of public functions"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "188"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "223"
+      },
+      "subject": "Disobedience to order duly promulgated by public servant"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "191"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "227"
+      },
+      "subject": "Giving false evidence"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "193"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "229"
+      },
+      "subject": "Punishment for false evidence"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "201"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "238"
+      },
+      "subject": "Causing disappearance of evidence of offence, or giving false information to screen offender"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "268"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "270"
+      },
+      "subject": "Public nuisance"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "279"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "281"
+      },
+      "subject": "Rash driving or riding on a public way"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "294"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "296"
+      },
+      "subject": "Obscene acts and songs"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "295A"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "299"
+      },
+      "subject": "Deliberate and malicious acts intended to outrage religious feelings"
     },
     {
       "from": {
@@ -181,6 +346,17 @@
     {
       "from": {
         "act": "IPC",
+        "section": "308"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "110"
+      },
+      "subject": "Attempt to commit culpable homicide"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "309"
       },
       "to": {
@@ -189,6 +365,50 @@
       },
       "subject": "Attempt to commit suicide",
       "note": "BNS 226 is limited to attempts to compel or restrain a public servant; the general offence is omitted"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "312"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "88"
+      },
+      "subject": "Causing miscarriage"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "313"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "89"
+      },
+      "subject": "Causing miscarriage without woman's consent"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "319"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "114"
+      },
+      "subject": "Hurt"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "320"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "116"
+      },
+      "subject": "Grievous hurt"
     },
     {
       "from": {
@@ -215,6 +435,17 @@
     {
       "from": {
         "act": "IPC",
+        "section": "325"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "117(2)"
+      },
+      "subject": "Punishment for voluntarily causing grievous hurt"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "326"
       },
       "to": {
@@ -222,6 +453,127 @@
         "section": "118(2)"
       },
       "subject": "Voluntarily causing grievous hurt by dangerous weapons or means"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "332"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "121(1)"
+      },
+      "subject": "Voluntarily causing hurt to deter public servant from his duty"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "336"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "125"
+      },
+      "subject": "Act endangering life or personal safety of others"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "337"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "125(a)"
+      },
+      "subject": "Causing hurt by act endangering life or personal safety of others"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "338"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "125(b)"
+      },
+      "subject": "Causing grievous hurt by act endangering life or personal safety of others"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "339"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "126(1)"
+      },
+      "subject": "Wrongful restraint"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "340"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "127(1)"
+      },
+      "subject": "Wrongful confinement"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "341"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "126(2)"
+      },
+      "subject": "Punishment for wrongful restraint"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "342"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "127(2)"
+      },
+      "subject": "Punishment for wrongful confinement"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "343"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "127(3)"
+      },
+      "subject": "Wrongful confinement for three or more days"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "352"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "131"
+      },
+      "subject": "Punishment for assault or criminal force otherwise than on grave provocation"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "353"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "132"
+      },
+      "subject": "Assault or criminal force to deter public servant from discharge of his duty"
     },
     {
       "from": {
@@ -281,6 +633,72 @@
     {
       "from": {
         "act": "IPC",
+        "section": "361"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "137(1)(b)"
+      },
+      "subject": "Kidnapping from lawful guardianship"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "363"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "137(2)"
+      },
+      "subject": "Punishment for kidnapping"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "364"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "140(1)"
+      },
+      "subject": "Kidnapping or abducting in order to murder"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "364A"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "140(2)"
+      },
+      "subject": "Kidnapping for ransom"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "365"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "140(3)"
+      },
+      "subject": "Kidnapping or abducting with intent secretly and wrongfully to confine person"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "366"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "87"
+      },
+      "subject": "Kidnapping, abducting or inducing woman to compel her marriage"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "375"
       },
       "to": {
@@ -299,6 +717,39 @@
         "section": "64"
       },
       "subject": "Punishment for rape"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "376A"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "66"
+      },
+      "subject": "Punishment for causing death or resulting in persistent vegetative state of victim"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "376AB"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "65(2)"
+      },
+      "subject": "Rape of a woman under twelve years of age"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "376B"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "67"
+      },
+      "subject": "Sexual intercourse by husband upon his wife during separation"
     },
     {
       "from": {
@@ -336,6 +787,50 @@
     {
       "from": {
         "act": "IPC",
+        "section": "384"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "308(2)"
+      },
+      "subject": "Punishment for extortion"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "385"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "308(3)"
+      },
+      "subject": "Putting person in fear of injury in order to commit extortion"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "386"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "308(5)"
+      },
+      "subject": "Extortion by putting a person in fear of death or grievous hurt"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "387"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "308(4)"
+      },
+      "subject": "Putting person in fear of death or of grievous hurt in order to commit extortion"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "392"
       },
       "to": {
@@ -347,6 +842,17 @@
     {
       "from": {
         "act": "IPC",
+        "section": "394"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "309(6)"
+      },
+      "subject": "Voluntarily causing hurt in committing robbery"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "395"
       },
       "to": {
@@ -354,6 +860,61 @@
         "section": "310(2)"
       },
       "subject": "Punishment for dacoity"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "397"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "311"
+      },
+      "subject": "Robbery or dacoity with attempt to cause death or grievous hurt"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "399"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "310(4)"
+      },
+      "subject": "Making preparation to commit dacoity"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "402"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "310(5)"
+      },
+      "subject": "Assembling for purpose of committing dacoity"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "403"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "314"
+      },
+      "subject": "Dishonest misappropriation of property"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "405"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "316(1)"
+      },
+      "subject": "Criminal breach of trust"
     },
     {
       "from": {
@@ -380,6 +941,28 @@
     {
       "from": {
         "act": "IPC",
+        "section": "410"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "317(1)"
+      },
+      "subject": "Stolen property"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "411"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "317(2)"
+      },
+      "subject": "Dishonestly receiving stolen property"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "415"
       },
       "to": {
@@ -402,6 +985,61 @@
     {
       "from": {
         "act": "IPC",
+        "section": "447"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "329(3)"
+      },
+      "subject": "Punishment for criminal trespass"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "448"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "329(4)"
+      },
+      "subject": "Punishment for house-trespass"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "452"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "333"
+      },
+      "subject": "House-trespass after preparation for hurt, assault or wrongful restraint"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "454"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "331(3)"
+      },
+      "subject": "Lurking house-trespass or house-breaking in order to commit offence punishable with imprisonment"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "457"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "331(4)"
+      },
+      "subject": "Lurking house-trespass or house-breaking by night in order to commit offence punishable with imprisonment"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "463"
       },
       "to": {
@@ -409,6 +1047,28 @@
         "section": "336(1)"
       },
       "subject": "Forgery"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "465"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "336(2)"
+      },
+      "subject": "Punishment for forgery"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "467"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "338"
+      },
+      "subject": "Forgery of valuable security, will, etc."
     },
     {
       "from": {
@@ -435,6 +1095,28 @@
     {
       "from": {
         "act": "IPC",
+        "section": "489A"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "178"
+      },
+      "subject": "Counterfeiting currency-notes or bank-notes"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "493"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "81"
+      },
+      "subject": "Cohabitation caused by a man deceitfully inducing a belief of lawful marriage"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "494"
       },
       "to": {
@@ -442,6 +1124,17 @@
         "section": "82(1)"
       },
       "subject": "Marrying again during lifetime of husband or wife"
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "495"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "82(2)"
+      },
+      "subject": "Marrying again with concealment of former marriage"
     },
     {
       "from": {
@@ -490,6 +1183,17 @@
     {
       "from": {
         "act": "IPC",
+        "section": "504"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "352"
+      },
+      "subject": "Intentional insult with intent to provoke breach of peace"
+    },
+    {
+      "from": {
+        "act": "IPC",
         "section": "506"
       },
       "to": {
@@ -498,6 +1202,17 @@
       },
       "subject": "Punishment for criminal intimidation",
       "note": "BNS 351(3) separately covers intimidation by threat of death, grievous hurt, etc."
+    },
+    {
+      "from": {
+        "act": "IPC",
+        "section": "507"
+      },
+      "to": {
+        "act": "BNS",
+        "section": "351(4)"
+      },
+      "subject": "Criminal intimidation by an anonymous communication"
     },
     {
       "from": {
@@ -557,6 +1272,61 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "50"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "47"
+      },
+      "subject": "Person arrested to be informed of grounds of arrest and of right to bail"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "57"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "58"
+      },
+      "subject": "Person arrested not to be detained more than twenty-four hours"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "91"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "94"
+      },
+      "subject": "Summons to produce document or other thing"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "107"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "126"
+      },
+      "subject": "Security for keeping the peace in other cases"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "110"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "129"
+      },
+      "subject": "Security for good behaviour from habitual offenders"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "125"
       },
       "to": {
@@ -564,6 +1334,17 @@
         "section": "144"
       },
       "subject": "Order for maintenance of wives, children and parents"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "133"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "152"
+      },
+      "subject": "Conditional order for removal of nuisance"
     },
     {
       "from": {
@@ -579,6 +1360,28 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "145"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "164"
+      },
+      "subject": "Procedure where dispute concerning land or water is likely to cause breach of peace"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "151"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "170"
+      },
+      "subject": "Arrest to prevent the commission of cognizable offences"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "154"
       },
       "to": {
@@ -590,6 +1393,17 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "155"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "174"
+      },
+      "subject": "Information as to non-cognizable cases and investigation of such cases"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "156(3)"
       },
       "to": {
@@ -597,6 +1411,28 @@
         "section": "175(3)"
       },
       "subject": "Magistrate's power to order investigation"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "157"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "176"
+      },
+      "subject": "Procedure for investigation"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "160"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "179"
+      },
+      "subject": "Police officer's power to require attendance of witnesses"
     },
     {
       "from": {
@@ -645,6 +1481,39 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "169"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "189"
+      },
+      "subject": "Release of accused when evidence deficient"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "170"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "190"
+      },
+      "subject": "Cases to be sent to Magistrate when evidence is sufficient"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "172"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "192"
+      },
+      "subject": "Diary of proceedings in investigation"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "173"
       },
       "to": {
@@ -656,6 +1525,17 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "177"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "197"
+      },
+      "subject": "Ordinary place of inquiry and trial"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "190"
       },
       "to": {
@@ -663,6 +1543,28 @@
         "section": "210"
       },
       "subject": "Cognizance of offences by Magistrates"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "193"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "213"
+      },
+      "subject": "Cognizance of offences by Courts of Session"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "195"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "215"
+      },
+      "subject": "Prosecution for contempt of lawful authority of public servants and for offences against public justice"
     },
     {
       "from": {
@@ -711,6 +1613,39 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "207"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "230"
+      },
+      "subject": "Supply to the accused of copy of police report and other documents"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "208"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "231"
+      },
+      "subject": "Supply of copies of statements and documents in other cases triable by Court of Session"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "209"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "232"
+      },
+      "subject": "Commitment of case to Court of Session when offence is triable exclusively by it"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "227"
       },
       "to": {
@@ -729,6 +1664,61 @@
         "section": "251"
       },
       "subject": "Framing of charge (Sessions trial)"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "239"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "262"
+      },
+      "subject": "When accused shall be discharged (warrant cases on police report)"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "240"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "263"
+      },
+      "subject": "Framing of charge (warrant cases on police report)"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "245"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "268"
+      },
+      "subject": "When accused shall be discharged (warrant cases otherwise than on police report)"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "250"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "273"
+      },
+      "subject": "Compensation for accusation without reasonable cause"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "309"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "346"
+      },
+      "subject": "Power to postpone or adjourn proceedings"
     },
     {
       "from": {
@@ -755,6 +1745,28 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "315"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "353"
+      },
+      "subject": "Accused person to be competent witness"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "319"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "358"
+      },
+      "subject": "Power to proceed against other persons appearing to be guilty of offence"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "320"
       },
       "to": {
@@ -766,13 +1778,79 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "321"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "360"
+      },
+      "subject": "Withdrawal from prosecution"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "354"
       },
       "to": {
         "act": "BNSS",
-        "section": "392"
+        "section": "393"
       },
       "subject": "Language and contents of judgment"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "357"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "395"
+      },
+      "subject": "Order to pay compensation"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "357A"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "396"
+      },
+      "subject": "Victim compensation scheme"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "360"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "401"
+      },
+      "subject": "Order to release on probation of good conduct or after admonition"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "366"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "407"
+      },
+      "subject": "Sentence of death to be submitted by Court of Session for confirmation"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "372"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "413"
+      },
+      "subject": "No appeal to lie unless otherwise provided"
     },
     {
       "from": {
@@ -799,6 +1877,17 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "386"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "427"
+      },
+      "subject": "Powers of the Appellate Court"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "389"
       },
       "to": {
@@ -817,6 +1906,94 @@
         "section": "438"
       },
       "subject": "Calling for records to exercise revisional powers"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "401"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "442"
+      },
+      "subject": "High Court's powers of revision"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "406"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "446"
+      },
+      "subject": "Power of Supreme Court to transfer cases and appeals"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "407"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "447"
+      },
+      "subject": "Power of High Court to transfer cases and appeals"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "408"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "448"
+      },
+      "subject": "Power of Sessions Judge to transfer cases and appeals"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "427"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "467"
+      },
+      "subject": "Sentence on offender already sentenced for another offence"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "428"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "468"
+      },
+      "subject": "Period of detention undergone by the accused to be set off against the sentence of imprisonment"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "436"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "478"
+      },
+      "subject": "In what cases bail to be taken"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "436A"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "479"
+      },
+      "subject": "Maximum period for which an undertrial prisoner can be detained"
     },
     {
       "from": {
@@ -854,6 +2031,72 @@
     {
       "from": {
         "act": "CrPC",
+        "section": "446"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "491"
+      },
+      "subject": "Procedure when bond has been forfeited"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "451"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "497"
+      },
+      "subject": "Order for custody and disposal of property pending trial"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "452"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "498"
+      },
+      "subject": "Order for disposal of property at conclusion of trial"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "457"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "503"
+      },
+      "subject": "Procedure by police upon seizure of property"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "468"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "514"
+      },
+      "subject": "Bar to taking cognizance after lapse of the period of limitation"
+    },
+    {
+      "from": {
+        "act": "CrPC",
+        "section": "473"
+      },
+      "to": {
+        "act": "BNSS",
+        "section": "519"
+      },
+      "subject": "Extension of period of limitation in certain cases"
+    },
+    {
+      "from": {
+        "act": "CrPC",
         "section": "482"
       },
       "to": {
@@ -872,6 +2115,83 @@
         "section": "2"
       },
       "subject": "Interpretation clause"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "5"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "3"
+      },
+      "subject": "Evidence may be given of facts in issue and relevant facts"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "6"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "4"
+      },
+      "subject": "Relevancy of facts forming part of same transaction"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "8"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "6"
+      },
+      "subject": "Motive, preparation and previous or subsequent conduct"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "9"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "7"
+      },
+      "subject": "Facts necessary to explain or introduce fact in issue or relevant facts"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "10"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "8"
+      },
+      "subject": "Things said or done by conspirator in reference to common design"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "17"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "15"
+      },
+      "subject": "Admission defined"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "21"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "19"
+      },
+      "subject": "Proof of admissions against persons making them, and by or on their behalf"
     },
     {
       "from": {
@@ -910,6 +2230,17 @@
     {
       "from": {
         "act": "IEA",
+        "section": "30"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "24"
+      },
+      "subject": "Consideration of proved confession affecting person making it and others jointly under trial"
+    },
+    {
+      "from": {
+        "act": "IEA",
         "section": "32"
       },
       "to": {
@@ -921,6 +2252,39 @@
     {
       "from": {
         "act": "IEA",
+        "section": "33"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "27"
+      },
+      "subject": "Relevancy of certain evidence for proving, in subsequent proceeding, the truth of facts therein stated"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "35"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "29"
+      },
+      "subject": "Relevancy of entry in public record or an electronic record made in performance of duty"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "41"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "35"
+      },
+      "subject": "Relevancy of certain judgments in probate, etc., jurisdiction"
+    },
+    {
+      "from": {
+        "act": "IEA",
         "section": "45"
       },
       "to": {
@@ -928,6 +2292,50 @@
         "section": "39"
       },
       "subject": "Opinions of experts"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "47"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "41(1)"
+      },
+      "subject": "Opinion as to handwriting and signature, when relevant"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "57"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "52"
+      },
+      "subject": "Facts of which Court shall take judicial notice"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "58"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "53"
+      },
+      "subject": "Facts admitted need not be proved"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "60"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "55"
+      },
+      "subject": "Oral evidence to be direct"
     },
     {
       "from": {
@@ -998,6 +2406,94 @@
     {
       "from": {
         "act": "IEA",
+        "section": "66"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "64"
+      },
+      "subject": "Rules as to notice to produce"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "67"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "65"
+      },
+      "subject": "Proof of signature and handwriting of person alleged to have signed or written document produced"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "68"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "67"
+      },
+      "subject": "Proof of execution of document required by law to be attested"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "73"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "72"
+      },
+      "subject": "Comparison of signature, writing or seal with others admitted or proved"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "74"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "74(1)"
+      },
+      "subject": "Public documents"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "76"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "75"
+      },
+      "subject": "Certified copies of public documents"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "79"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "78"
+      },
+      "subject": "Presumption as to genuineness of certified copies"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "90"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "92"
+      },
+      "subject": "Presumption as to documents thirty years old"
+    },
+    {
+      "from": {
+        "act": "IEA",
         "section": "101"
       },
       "to": {
@@ -1042,6 +2538,39 @@
     {
       "from": {
         "act": "IEA",
+        "section": "106"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "109"
+      },
+      "subject": "Burden of proving fact especially within knowledge"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "113A"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "117"
+      },
+      "subject": "Presumption as to abetment of suicide by a married woman"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "113B"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "118"
+      },
+      "subject": "Presumption as to dowry death"
+    },
+    {
+      "from": {
+        "act": "IEA",
         "section": "114"
       },
       "to": {
@@ -1049,6 +2578,28 @@
         "section": "119"
       },
       "subject": "Court may presume existence of certain facts"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "115"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "121"
+      },
+      "subject": "Estoppel"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "116"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "122"
+      },
+      "subject": "Estoppel of tenant and of licensee of person in possession"
     },
     {
       "from": {
@@ -1064,6 +2615,105 @@
     {
       "from": {
         "act": "IEA",
+        "section": "121"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "127"
+      },
+      "subject": "Judges and Magistrates"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "122"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "128"
+      },
+      "subject": "Communications during marriage"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "126"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "132"
+      },
+      "subject": "Professional communications"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "132"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "137"
+      },
+      "subject": "Witness not excused from answering on ground that answer will criminate"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "133"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "138"
+      },
+      "subject": "Accomplice"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "134"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "139"
+      },
+      "subject": "Number of witnesses"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "137"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "142"
+      },
+      "subject": "Examination of witnesses"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "138"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "143"
+      },
+      "subject": "Order of examinations"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "141"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "146(1)"
+      },
+      "subject": "Leading questions"
+    },
+    {
+      "from": {
+        "act": "IEA",
         "section": "145"
       },
       "to": {
@@ -1075,6 +2725,17 @@
     {
       "from": {
         "act": "IEA",
+        "section": "146"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "149"
+      },
+      "subject": "Questions lawful in cross-examination"
+    },
+    {
+      "from": {
+        "act": "IEA",
         "section": "154"
       },
       "to": {
@@ -1082,6 +2743,39 @@
         "section": "157"
       },
       "subject": "Question by party to his own witness"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "155"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "158"
+      },
+      "subject": "Impeaching credit of witness"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "157"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "160"
+      },
+      "subject": "Former statements of witness may be proved to corroborate later testimony as to same fact"
+    },
+    {
+      "from": {
+        "act": "IEA",
+        "section": "159"
+      },
+      "to": {
+        "act": "BSA",
+        "section": "162"
+      },
+      "subject": "Refreshing memory"
     },
     {
       "from": {
