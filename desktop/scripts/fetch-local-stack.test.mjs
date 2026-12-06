@@ -12,6 +12,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -244,7 +245,8 @@ function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
   // The guard below still refuses if it resolves afterwards.
   if (omit.length) {
     const has = (dir, c) => ['', '.exe', '.cmd', '.bat'].some((x) => fs.existsSync(path.join(dir, c + x)));
-    fullEnv.PATH = fullEnv.PATH.split(path.delimiter)
+    const key = Object.keys(fullEnv).find((k) => k.toUpperCase() === 'PATH');
+    fullEnv[key] = fullEnv[key].split(path.delimiter)
       .filter((dir) => !omit.some((c) => dir && has(dir, c))).join(path.delimiter);
   }
   // Hard guard: refuse to run the script unless every stub wins PATH lookup,
@@ -858,9 +860,36 @@ function buildTar(root, name, files, flags) {
   return out;
 }
 const postgrestXz = (root) => buildTar(root, 'postgrest.tar.xz', { postgrest: SHEBANG_BIN('postgrest linux') }, '-cJf');
-const gotrueTgz = (root) => buildTar(root, 'auth.tar.gz', {
-  gotrue: SHEBANG_BIN('gotrue linux'), auth: SHEBANG_BIN('auth'), 'migrations/1.sql': 'select 1;\n',
-}, '-czf');
+// The real asset holds `auth` (the ELF), `gotrue` as a symlink to it, and
+// migrations/. A tar entry is written by hand so the symlink exists on any
+// host, including Windows where `ln -s` would copy.
+function tarEntry(name, { type = '0', body = '', link = '', mode = 0o755 }) {
+  const h = Buffer.alloc(512);
+  h.write(name, 0, 100, 'utf8');
+  h.write(mode.toString(8).padStart(7, '0') + '\0', 100);
+  h.write('0000000\0', 108); h.write('0000000\0', 116);
+  h.write(body.length.toString(8).padStart(11, '0') + '\0', 124);
+  h.write('00000000000\0', 136);
+  h.write('        ', 148);
+  h.write(type, 156); h.write(link, 157, 100, 'utf8');
+  h.write('ustar\0' + '00', 257);
+  let sum = 0; for (const b of h) sum += b;
+  h.write(sum.toString(8).padStart(6, '0') + '\0 ', 148);
+  const data = Buffer.from(body);
+  return Buffer.concat([h, data, Buffer.alloc((512 - (data.length % 512)) % 512)]);
+}
+function gotrueTgz(root) {
+  const tar = Buffer.concat([
+    tarEntry('auth', { body: SHEBANG_BIN('gotrue linux') }),
+    tarEntry('gotrue', { type: '2', link: 'auth' }),
+    tarEntry('migrations/', { type: '5', mode: 0o755 }),
+    tarEntry('migrations/1.sql', { body: 'select 1;\n', mode: 0o644 }),
+    Buffer.alloc(1024),
+  ]);
+  const out = path.join(root, 'fixtures', 'auth.tar.gz');
+  fs.writeFileSync(out, zlib.gzipSync(tar));
+  return out;
+}
 
 function linuxCached(ctx, { postgres = true, postgrest = true, gotrue = true } = {}) {
   if (postgres) writeFile(path.join(ctx.dest, 'pg', 'bin', 'postgres'), SHEBANG_BIN('postgres cached'));
@@ -907,6 +936,8 @@ test('Linux: verified artifacts fetch Postgres, PostgREST and GoTrue with no Go,
   assert.ok(fs.existsSync(path.join(ctx.dest, 'postgrest')));
   assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue')));
   assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue.exe')), false);
+  assert.equal(fs.lstatSync(path.join(ctx.dest, 'gotrue')).isSymbolicLink(), false, 'gotrue must be the real binary, not a link');
+  assert.equal(fs.readFileSync(path.join(ctx.dest, 'gotrue'), 'utf8'), SHEBANG_BIN('gotrue linux'));
   assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue-migrations', '1.sql')));
   assert.equal(fs.existsSync(path.join(ctx.dest, 'auth')), false, 'only gotrue and migrations are kept');
   assert.ok(r.ran('file').some((l) => l.endsWith('/gotrue')), 'post-fetch ELF check');
