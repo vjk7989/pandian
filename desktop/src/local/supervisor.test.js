@@ -118,3 +118,15 @@ test("logBootFailure appends the stack to boot.log and masks per-install secrets
   assert.doesNotThrow(() => logBootFailure({ logs: path.join(logs, "missing") }, err, secrets), "logging never throws");
   fs.rmSync(logs, { recursive: true, force: true });
 });
+
+test("PostgREST gets LC_ALL=C on Windows only, and localEnvironment keeps it", () => {
+  const { postgrestEnv } = require("./supervisor");
+  const { localEnvironment } = require("./environment");
+  const secrets = { dbPassword: "pw", jwtSecret: "jwt" };
+  assert.equal(postgrestEnv(secrets, "win32").LC_ALL, "C");
+  assert.equal(localEnvironment(postgrestEnv(secrets, "win32"), {}, "win32").LC_ALL, "C");
+  for (const platform of ["darwin", "linux"]) {
+    assert.equal("LC_ALL" in postgrestEnv(secrets, platform), false);
+  }
+  assert.equal(postgrestEnv(secrets, "win32").PGRST_DB_SCHEMAS, "public");
+});

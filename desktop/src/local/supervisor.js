@@ -224,6 +224,20 @@ function localModelPort() {
     ? port : 11434;
 }
 
+function postgrestEnv(secrets, platform = process.platform) {
+  return {
+    PGRST_DB_URI: `postgres://authenticator:${encodeURIComponent(secrets.dbPassword)}@127.0.0.1:${PORTS.postgres}/postgres`,
+    PGRST_DB_SCHEMAS: "public",
+    PGRST_DB_ANON_ROLE: "anon",
+    PGRST_JWT_SECRET: secrets.jwtSecret,
+    PGRST_SERVER_HOST: "127.0.0.1",
+    PGRST_SERVER_PORT: String(PORTS.postgrest),
+    // libpq's libintl does a non-thread-safe default-locale lookup when no
+    // locale variable is set; postgrest.exe's RTS threads race on it and abort.
+    ...(platform === "win32" && { LC_ALL: "C" }),
+  };
+}
+
 // Boot failures are otherwise visible only as a generic page, so the message
 // and stack go to logs/boot.log beside the services' logs. Per-install secrets
 // are masked, plain and URL-encoded, since errors can echo connection strings.
@@ -328,14 +342,7 @@ async function startLocalStack(app, status = () => {}) {
     status("Starting data API…");
     spawnService("postgrest", paths.postgrest, [], {
       dirs,
-      env: {
-        PGRST_DB_URI: `postgres://authenticator:${encodeURIComponent(secrets.dbPassword)}@127.0.0.1:${PORTS.postgres}/postgres`,
-        PGRST_DB_SCHEMAS: "public",
-        PGRST_DB_ANON_ROLE: "anon",
-        PGRST_JWT_SECRET: secrets.jwtSecret,
-        PGRST_SERVER_HOST: "127.0.0.1",
-        PGRST_SERVER_PORT: String(PORTS.postgrest),
-      },
+      env: postgrestEnv(secrets),
     });
     await waitFor("postgrest", () =>
       httpOk(`http://127.0.0.1:${PORTS.postgrest}/`, [200, 401]));
@@ -474,4 +481,5 @@ module.exports = {
   hasExited,
   findSoffice,
   logBootFailure,
+  postgrestEnv,
 };
