@@ -539,7 +539,7 @@ describe("POST /single-documents/:documentId/versions/from-document", () => {
 
         expect(res.status).toBe(403);
         expect(res.body.detail).toBe(
-            "You do not have permission to edit content in this project.",
+            "You do not have permission to edit content in this matter.",
         );
     });
 

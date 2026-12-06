@@ -117,7 +117,7 @@ describe("the active user's memory, by workspace", () => {
 });
 
 describe("buildMemoryTurn", () => {
-  it("loads app and project memory in parallel", async () => {
+  it("loads app and matter memory in parallel", async () => {
     let resolveApp!: (value: unknown) => void;
     let resolveProject!: (value: unknown) => void;
     getMemoryCurrent
@@ -141,13 +141,13 @@ describe("buildMemoryTurn", () => {
 
     expect(getMemoryCurrent).toHaveBeenCalledTimes(2);
     resolveApp({ current: { enabled: true, content: "App" } });
-    resolveProject({ current: { enabled: true, content: "Project" } });
+    resolveProject({ current: { enabled: true, content: "Matter" } });
     await expect(pending).resolves.toMatchObject({
-      message: { content: expect.stringContaining("Project") },
+      message: { content: expect.stringContaining("Matter") },
     });
   });
 
-  it("withholds app memory from a shared project conversation", async () => {
+  it("withholds app memory from a shared matter conversation", async () => {
     getMemoryCurrent.mockResolvedValueOnce({
       current: { enabled: true, content: "# Project\n- Matter Alpha" },
     });
@@ -161,9 +161,9 @@ describe("buildMemoryTurn", () => {
     });
 
     expect(MEMORY_SYSTEM_POLICY).toContain(
-      "current conversation over project memory",
+      "current conversation over matter memory",
     );
-    expect(MEMORY_SYSTEM_POLICY).toContain("project memory over app memory");
+    expect(MEMORY_SYSTEM_POLICY).toContain("matter memory over app memory");
     expect(turn.message?.content).not.toContain('scope="app"');
     expect(turn.message?.content).toContain('scope="project"');
     expect(turn.message?.content).toContain("# Project");

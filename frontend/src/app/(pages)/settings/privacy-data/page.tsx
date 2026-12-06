@@ -76,17 +76,17 @@ function deleteDataCopy(
       };
     case "projects":
       return {
-        title: `Delete all projects${where}?`,
+        title: `Delete all matters${where}?`,
         message: personal
-          ? `This will permanently delete all projects you own${where}, including their documents, chats, and tabular reviews. ${undo}`
-          : `This will permanently delete all projects you created${where}, including their documents, chats, and tabular reviews. Colleagues lose them too. ${undo}`,
+          ? `This will permanently delete all matters you own${where}, including their documents, chats, and tabular reviews. ${undo}`
+          : `This will permanently delete all matters you created${where}, including their documents, chats, and tabular reviews. Colleagues lose them too. ${undo}`,
       };
     case "memory":
       return {
         title: `Delete all memory${where}?`,
         message: personal
-          ? `This permanently deletes your ${workspaceName ? `${workspaceName} memory` : "app memory"} and memories for private projects you created. Project collaborators will also lose those memories. Memory remains enabled and can be rebuilt from future conversations. ${undo}`
-          : `This permanently deletes your memory${where}. Project memories there are not affected. Memory remains enabled and can be rebuilt from future conversations. ${undo}`,
+          ? `This permanently deletes your ${workspaceName ? `${workspaceName} memory` : "app memory"} and memories for private matters you created. Matter collaborators will also lose those memories. Memory remains enabled and can be rebuilt from future conversations. ${undo}`
+          : `This permanently deletes your memory${where}. Matter memories there are not affected. Memory remains enabled and can be rebuilt from future conversations. ${undo}`,
       };
   }
 }
@@ -95,7 +95,7 @@ function deleteDataCopy(
 const DELETE_ACTION_LABELS: Record<DeleteDataAction, string> = {
   chats: "delete your chats",
   "tabular-reviews": "delete your tabular reviews",
-  projects: "delete your projects",
+  projects: "delete your matters",
   memory: "delete your memory",
 };
 
@@ -432,8 +432,8 @@ function PrivacyData({
                 <SettingsLabel>Export account JSON</SettingsLabel>
                 <SettingsDescription>
                   {workspace === PERSONAL_WORKSPACE
-                    ? "Download account metadata, projects, document metadata, workflows, playbooks, and review data as JSON."
-                    : "Download your projects, document metadata, workflows, playbooks, and review data here as JSON."}
+                    ? "Download account metadata, matters, document metadata, workflows, playbooks, and review data as JSON."
+                    : "Download your matters, document metadata, workflows, playbooks, and review data here as JSON."}
                 </SettingsDescription>
               </div>
               <PillButtonUI
@@ -452,7 +452,7 @@ function PrivacyData({
               <div className="space-y-1">
                 <SettingsLabel>Export memory</SettingsLabel>
                 <SettingsDescription>
-                  Download your app memory and every project memory you can
+                  Download your app memory and every matter memory you can
                   access as Markdown files in a ZIP archive.
                 </SettingsDescription>
               </div>
@@ -519,11 +519,11 @@ function PrivacyData({
             </SettingsRow>
             <SettingsRow>
               <div className="space-y-1">
-                <SettingsLabel>Delete all projects</SettingsLabel>
+                <SettingsLabel>Delete all matters</SettingsLabel>
                 <SettingsDescription>
                   {personal
-                    ? "Permanently delete all projects you own, including documents, chats, and tabular reviews."
-                    : "Permanently delete all projects you created here, including documents, chats, and tabular reviews."}
+                    ? "Permanently delete all matters you own, including documents, chats, and tabular reviews."
+                    : "Permanently delete all matters you created here, including documents, chats, and tabular reviews."}
                 </SettingsDescription>
               </div>
               <PillButtonUI
@@ -543,7 +543,7 @@ function PrivacyData({
                 <SettingsLabel>Delete all memory</SettingsLabel>
                 <SettingsDescription>
                   {personal
-                    ? "Permanently delete your app memory and memories for private projects you created."
+                    ? "Permanently delete your app memory and memories for private matters you created."
                     : "Permanently delete your memory."}
                 </SettingsDescription>
               </div>

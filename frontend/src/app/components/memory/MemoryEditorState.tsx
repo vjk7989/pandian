@@ -24,7 +24,7 @@ export function MemoryConflictNotice({
     <NoticeCardUI
       tone="info"
       role="alert"
-      title={`${project ? "Project memory" : "Memory"} changed while you were editing`}
+      title={`${project ? "Matter memory" : "Memory"} changed while you were editing`}
       message="Reload what is saved now, or keep your draft and let it save over the change."
       actions={
         <>

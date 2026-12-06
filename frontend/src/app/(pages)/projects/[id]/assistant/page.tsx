@@ -152,7 +152,7 @@ export default function ProjectAssistantPage({ params }: Props) {
         setSelectedChatIds(failedIds);
         const notices = [
             blocked > 0
-                ? `${blocked} selected chat${blocked === 1 ? " was" : "s were"} skipped because only a project owner can delete them.`
+                ? `${blocked} selected chat${blocked === 1 ? " was" : "s were"} skipped because only a matter owner can delete them.`
                 : null,
             failedIds.length > 0
                 ? `${failedIds.length} chat${failedIds.length === 1 ? " was" : "s were"} not deleted because the request failed. ${failedIds.length === 1 ? "It remains" : "They remain"} selected so you can try again.`

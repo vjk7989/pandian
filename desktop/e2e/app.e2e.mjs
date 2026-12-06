@@ -130,29 +130,29 @@ try {
   await dismissFirstRunOverlay(page);
 
   // 3. Create a project through the real UI (current design: the header's
-  //    "New project" icon button opens a wizard — name → Next → optional
+  //    "New matter" icon button opens a wizard — name → Next → optional
   //    documents step).
   await page.goto(`${SERVER_URL}/projects`);
   const createBtn = page.getByRole("button", {
-    name: "New project",
+    name: "New matter",
     exact: true,
   });
   await createBtn.waitFor({ timeout: 15_000 });
   await createBtn.click();
-  await page.getByPlaceholder("Add project name").fill(PROJECT_NAME);
+  await page.getByPlaceholder("Add matter name").fill(PROJECT_NAME);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   // Step 2 of the wizard is "Add Documents" — create without any, scoped to
   // the wizard overlay so the toolbar's own "Create" (behind the backdrop)
   // can't be matched.
   const wizard = page.locator("div.fixed.inset-0").last();
   await wizard
-    .getByRole("button", { name: "Create project", exact: true })
+    .getByRole("button", { name: "Create matter", exact: true })
     .click({ timeout: 15_000 });
   await page
     .getByText(PROJECT_NAME, { exact: false })
     .first()
     .waitFor({ timeout: 20_000 });
-  console.log(`✓ project "${PROJECT_NAME}" created and visible`);
+  console.log(`✓ matter "${PROJECT_NAME}" created and visible`);
   await shot(page, "03-project-created");
 
   // 4. Wordmark sanity: the sidebar/app chrome rendered (not an error page).

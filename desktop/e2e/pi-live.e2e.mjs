@@ -167,19 +167,19 @@ try {
 
   // 9. A chat inside a project.
   await page.goto(`${ORIGIN}/projects`);
-  await page.getByRole("button", { name: "New project", exact: true }).click(deadline);
-  await page.getByPlaceholder("Add project name").fill("Brightwater matter");
+  await page.getByRole("button", { name: "New matter", exact: true }).click(deadline);
+  await page.getByPlaceholder("Add matter name").fill("Brightwater matter");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("dialog", { name: "Add Documents", exact: true })
-    .getByRole("button", { name: "Create project", exact: true }).click(deadline);
+    .getByRole("button", { name: "Create matter", exact: true }).click(deadline);
   await page.waitForURL(/\/projects\/[^/]+$/, deadline);
   await page.getByRole("button", { name: "Chats", exact: true }).click();
   await page.getByRole("button", { name: "Create chat" }).click();
-  await ask("project chat", "Join the words SUN and FLOWER into one upper-case word. Reply with that word only.", "SUNFLOWER");
+  await ask("matter chat", "Join the words SUN and FLOWER into one upper-case word. Reply with that word only.", "SUNFLOWER");
   await screenshot(page, "live-11-project-chat");
-  console.log("A project chat answered through Pi.");
+  console.log("A matter chat answered through Pi.");
 
   // 10. Quit and reopen: nothing is asked of the model again.
   assert.deepEqual(journals(), []);

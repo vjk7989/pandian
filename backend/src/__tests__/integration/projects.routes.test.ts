@@ -113,7 +113,7 @@ describe("projects.routes", () => {
         deleteProjectsByIds.mockResolvedValue(1);
     });
 
-    describe("PATCH /projects/:projectId/documents/:documentId", () => {
+    describe("PATCH /matters/:projectId/documents/:documentId", () => {
         it.each(["pdf", "docx", "xlsx", "pptx"])(
             "preserves active %s version metadata after renaming",
             async (fileType) => {
@@ -209,7 +209,7 @@ describe("projects.routes", () => {
     });
 
     // ── GET /projects (overview) ──────────────────────────────────────────
-    describe("GET /projects", () => {
+    describe("GET /matters", () => {
         it.each(["", "&include=documents"])("preserves all filters and the SQL participation page%s", async (include) => {
             // These are already-authorized, explicitly shared rows from a
             // later SQL page. Rechecking grants or slicing again would lose
@@ -246,7 +246,7 @@ describe("projects.routes", () => {
                 project.documents.length === 0 && project.folders.length === 0)).toBe(true);
         });
 
-        it.each(["owner", "admin"])("keeps an org %s's public and private project participation scoped to its workspace", async (orgRole) => {
+        it.each(["owner", "admin"])("keeps an org %s's public and private matter participation scoped to its workspace", async (orgRole) => {
             const orgId = "7b1d9d0e-3c5a-4f6e-9a51-0c2f7d3e8a11";
             const inheritedRole = orgRole === "owner" ? "owner" : "editor";
             const projects = [
@@ -451,7 +451,7 @@ describe("projects.routes", () => {
         });
 
         it.each(["", "&limit=10&offset=20"])("preserves directory inclusion and explicit pagination%s", async (page) => {
-            const projects = Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, name: `Project ${i}` }));
+            const projects = Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, name: `Matter ${i}` }));
             vi.mocked(createServerSupabase).mockImplementationOnce(() => {
                 const db = mockSupabase();
                 db.rpc = vi.fn((_name: string, raw?: unknown) => {
@@ -518,7 +518,7 @@ describe("projects.routes", () => {
       });
     });
 
-    it("uses the projects collection for directory search", async () => {
+    it("uses the matters collection for directory search", async () => {
       const res = await request(app)
         .get("/projects?view=directory-search")
         .set(...AUTH);
@@ -527,7 +527,7 @@ describe("projects.routes", () => {
       expect(res.body).toEqual([]);
     });
 
-    it("no longer exposes a separate project directory search route", async () => {
+    it("no longer exposes a separate matter directory search route", async () => {
       const res = await request(app)
         .get("/projects/directory/search?search=Agreement")
         .set(...AUTH);
@@ -567,7 +567,7 @@ describe("projects.routes", () => {
     });
 
     // ── GET /projects/ids (select-all-matching support) ──────────────────
-    describe("GET /projects/ids", () => {
+    describe("GET /matters/ids", () => {
         it("pages through the RPC until an empty page is returned", async () => {
             const rpcMock = vi
                 .fn()
@@ -736,7 +736,7 @@ describe("projects.routes", () => {
     });
   });
 
-  describe("GET /projects/filter-options", () => {
+  describe("GET /matters/filter-options", () => {
     it("returns lightweight practice and owner facets", async () => {
       const captured = captureRpcArgs();
       supabaseState.rpc = {
@@ -892,7 +892,7 @@ describe("projects.routes", () => {
   });
 
   describe("folder upload path resolution", () => {
-    it("resolves a project path through the atomic RPC", async () => {
+    it("resolves a matter path through the atomic RPC", async () => {
       const captured = captureRpcArgs();
       supabaseState.rpc = {
         data: {
@@ -956,12 +956,12 @@ describe("projects.routes", () => {
       // not exist is a lie the UI then repeats to them.
       expect(res.status).toBe(403);
       expect(res.body.detail).toBe(
-        "You do not have permission to organize documents in this project.",
+        "You do not have permission to organize documents in this matter.",
       );
       expect(captured.name).toBeUndefined();
     });
 
-    it("returns project folder conflicts without replacement permissions", async () => {
+    it("returns matter folder conflicts without replacement permissions", async () => {
       checkProjectAccess.mockResolvedValue({
         ok: true,
         isCreator: false,
@@ -1065,7 +1065,7 @@ describe("projects.routes", () => {
   });
 
     // ── POST /projects (create) ───────────────────────────────────────────
-    describe("POST /projects", () => {
+    describe("POST /matters", () => {
         it("returns 400 when name is missing/blank", async () => {
             const res = await request(app)
                 .post("/projects")
@@ -1088,7 +1088,7 @@ describe("projects.routes", () => {
             );
         });
 
-        it("creates the project with normalized project details", async () => {
+        it("creates the matter with normalized matter details", async () => {
             supabaseState.rpc = {
                 data: {
                     id: "p9",
@@ -1126,7 +1126,7 @@ describe("projects.routes", () => {
             });
         });
 
-        it("applies the creator's saved project-memory default", async () => {
+        it("applies the creator's saved matter-memory default", async () => {
             supabaseState.rpc = {
                 data: { id: "p11", name: "Quiet", user_id: "u1" },
                 error: null,
@@ -1151,7 +1151,7 @@ describe("projects.routes", () => {
             );
         });
 
-        it("defaults new projects to memory on when the preference is unreadable", async () => {
+        it("defaults new matters to memory on when the preference is unreadable", async () => {
             supabaseState.rpc = {
                 data: { id: "p12", name: "Legacy", user_id: "u1" },
                 error: null,
@@ -1171,7 +1171,7 @@ describe("projects.routes", () => {
             expect(res.body.memory_enabled).toBe(true);
         });
 
-        it("commits an explicit memory opt-out in the same project transaction", async () => {
+        it("commits an explicit memory opt-out in the same matter transaction", async () => {
             supabaseState.rpc = {
                 data: { id: "p10", name: "Private", user_id: "u1" },
                 error: null,
@@ -1208,8 +1208,8 @@ describe("projects.routes", () => {
     });
 
     // ── GET /projects/:projectId (detail, shared access helper) ───────────
-    describe("GET /projects/:projectId", () => {
-        it("returns 404 when the project does not exist", async () => {
+    describe("GET /matters/:projectId", () => {
+        it("returns 404 when the matter does not exist", async () => {
             supabaseState.tables.projects = { data: null, error: null };
 
       const res = await request(app)
@@ -1217,7 +1217,7 @@ describe("projects.routes", () => {
         .set(...AUTH);
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
         });
 
         it("returns 404 when the caller is neither owner nor shared", async () => {
@@ -1235,7 +1235,7 @@ describe("projects.routes", () => {
         .set(...AUTH);
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
             expect(checkProjectAccess).toHaveBeenCalledWith(
                 "p1",
                 "u1",
@@ -1340,7 +1340,7 @@ describe("projects.routes", () => {
     // already serve for a project-owned row, so tiering it here only meant
     // the collaborator list was one request away. What stays owner-only is
     // the MANAGEMENT surface, GET /projects/:projectId/access.
-    describe("GET /projects/:projectId/people", () => {
+    describe("GET /matters/:projectId/people", () => {
         const seedDirectProject = (projectRole: string) => {
             checkProjectAccess.mockResolvedValue({
                 ok: true,
@@ -1413,7 +1413,7 @@ describe("projects.routes", () => {
                 .set(...AUTH);
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
         });
 
         it("keeps the management surface owner-only", async () => {
@@ -1425,7 +1425,7 @@ describe("projects.routes", () => {
 
             expect(res.status).toBe(403);
             expect(res.body.detail).toBe(
-                "Only a project owner can change who has access.",
+                "Only a matter owner can change who has access.",
             );
         });
     });
@@ -1435,7 +1435,7 @@ describe("projects.routes", () => {
     // collaborator who may upload and delete documents is not meaningfully
     // restrained by being unable to remove the folder holding them. Only
     // viewers are refused.
-    describe("DELETE /projects/:projectId/folders/:folderId", () => {
+    describe("DELETE /matters/:projectId/folders/:folderId", () => {
         const roleAccess = (projectRole: string) => ({
             ok: true,
             isCreator: projectRole === "owner",
@@ -1452,7 +1452,7 @@ describe("projects.routes", () => {
             supabaseState.tables.documents = { data: [], error: null };
         });
 
-        it("allows a project owner (204)", async () => {
+        it("allows a matter owner (204)", async () => {
             const res = await request(app)
                 .delete("/projects/p1/folders/f1")
                 .set(...AUTH);
@@ -1474,24 +1474,24 @@ describe("projects.routes", () => {
                 .set(...AUTH);
             expect(res.status).toBe(403);
             expect(res.body.detail).toBe(
-                "You do not have permission to organize documents in this project.",
+                "You do not have permission to organize documents in this matter.",
             );
         });
 
-        it("still answers 404 when the project is invisible", async () => {
+        it("still answers 404 when the matter is invisible", async () => {
             checkProjectAccess.mockResolvedValue({ ok: false });
             const res = await request(app)
                 .delete("/projects/p1/folders/f1")
                 .set(...AUTH);
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
         });
     });
 
     // ── POST /projects/:projectId/folders (404 vs 403) ───────────────────
     // "Project not found" for a viewer who is looking straight at the
     // project is the bug: a refusal has to say it is a refusal.
-    describe("POST /projects/:projectId/folders", () => {
+    describe("POST /matters/:projectId/folders", () => {
         it("refuses a viewer with 403 and an intentional message", async () => {
             checkProjectAccess.mockResolvedValue({
                 ok: true,
@@ -1508,12 +1508,12 @@ describe("projects.routes", () => {
 
             expect(res.status).toBe(403);
             expect(res.body.detail).toBe(
-                "You do not have permission to organize documents in this project.",
+                "You do not have permission to organize documents in this matter.",
             );
             expect(supabaseState.inserts).toEqual([]);
         });
 
-        it("keeps 404 for a project the caller cannot see at all", async () => {
+        it("keeps 404 for a matter the caller cannot see at all", async () => {
             checkProjectAccess.mockResolvedValue({ ok: false });
 
             const res = await request(app)
@@ -1522,7 +1522,7 @@ describe("projects.routes", () => {
                 .send({ name: "Closing" });
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
         });
     });
 
@@ -1530,7 +1530,7 @@ describe("projects.routes", () => {
     // The list has to say what the caller may DO with each chat, or the
     // client is left gating on `user_id === me` — which this PR's model makes
     // wrong in both directions.
-    describe("GET /projects/:projectId/chats", () => {
+    describe("GET /matters/:projectId/chats", () => {
         const seedChats = () => {
             supabaseState.tables.chats = {
                 data: [
@@ -1612,7 +1612,7 @@ describe("projects.routes", () => {
             ]);
         });
 
-        it("never demotes a project admin on a colleague's chat", async () => {
+        it("never demotes a matter admin on a colleague's chat", async () => {
             seedChats();
             checkProjectAccess.mockResolvedValue({
                 ok: true,
@@ -1631,7 +1631,7 @@ describe("projects.routes", () => {
             ).toEqual(["owner", "owner", "owner"]);
         });
 
-        it("labels every chat viewer when the caller only views the project", async () => {
+        it("labels every chat viewer when the caller only views the matter", async () => {
             seedChats();
             checkProjectAccess.mockResolvedValue({
                 ok: true,
@@ -1653,7 +1653,7 @@ describe("projects.routes", () => {
     });
 
     // ── GET /projects/:projectId/documents (checkProjectAccess guard) ─────
-    describe("GET /projects/:projectId/documents", () => {
+    describe("GET /matters/:projectId/documents", () => {
         it("returns 404 when checkProjectAccess denies access", async () => {
             checkProjectAccess.mockResolvedValue({ ok: false });
 
@@ -1662,7 +1662,7 @@ describe("projects.routes", () => {
                 .set(...AUTH);
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
             expect(checkProjectAccess).toHaveBeenCalledTimes(1);
         });
 
@@ -1683,7 +1683,7 @@ describe("projects.routes", () => {
     });
 
     // ── PATCH /projects/:projectId ───────────────────────────────────────
-    describe("PATCH /projects/:projectId", () => {
+    describe("PATCH /matters/:projectId", () => {
         it("rejects the retired shared_with input", async () => {
             const res = await request(app)
                 .patch("/projects/p1")
@@ -1696,7 +1696,7 @@ describe("projects.routes", () => {
             );
         });
 
-        it("returns 404 when the update matches no owned project", async () => {
+        it("returns 404 when the update matches no owned matter", async () => {
             supabaseState.tables.projects = { data: null, error: null };
 
             const res = await request(app)
@@ -1705,7 +1705,7 @@ describe("projects.routes", () => {
                 .send({ name: "Renamed" });
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
         });
     });
 
@@ -1713,7 +1713,7 @@ describe("projects.routes", () => {
     // Pins the `container.delete` row of the matrix on the project container:
     // owner tier deletes, everything below it is refused with a 403 (a
     // stranger, who fails the access check outright, still gets 404).
-    describe("DELETE /projects/:projectId", () => {
+    describe("DELETE /matters/:projectId", () => {
         it("returns 404 when nothing was deleted", async () => {
             deleteProjectsByIds.mockResolvedValue(0);
 
@@ -1722,10 +1722,10 @@ describe("projects.routes", () => {
         .set(...AUTH);
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
         });
 
-        it("returns 204 when an org Admin deletes another creator's project", async () => {
+        it("returns 204 when an org Admin deletes another creator's matter", async () => {
             deleteProjectsByIds.mockResolvedValue(1);
             checkProjectAccess.mockResolvedValue({
                 ok: true,
@@ -1749,7 +1749,7 @@ describe("projects.routes", () => {
         });
 
         it.each(["member", "viewer"] as const)(
-            "returns 403 when a %s tries to delete the project",
+            "returns 403 when a %s tries to delete the matter",
             async (projectRole) => {
                 checkProjectAccess.mockResolvedValue({
                     ok: true,
@@ -1765,7 +1765,7 @@ describe("projects.routes", () => {
 
                 expect(res.status).toBe(403);
                 expect(res.body.detail).toBe(
-                    "Only a project owner can delete this project.",
+                    "Only a matter owner can delete this matter.",
                 );
                 // Refused before the cascade could run.
                 expect(deleteProjectsByIds).not.toHaveBeenCalled();
@@ -1780,7 +1780,7 @@ describe("projects.routes", () => {
                 .set(...AUTH);
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
             expect(deleteProjectsByIds).not.toHaveBeenCalled();
         });
 
@@ -1796,7 +1796,7 @@ describe("projects.routes", () => {
         });
     });
     // ── GET /projects/:projectId/export (tamper-evident manifest) ─────────
-    describe("GET /projects/:projectId/export", () => {
+    describe("GET /matters/:projectId/export", () => {
         function seedProjectWithOneVersion() {
             supabaseState.tables.projects = {
                 data: {
@@ -1852,7 +1852,7 @@ describe("projects.routes", () => {
             };
         }
 
-        it("returns 404 when the caller cannot access the project", async () => {
+        it("returns 404 when the caller cannot access the matter", async () => {
             checkProjectAccess.mockResolvedValue({ ok: false });
 
             const res = await request(app)
@@ -1860,7 +1860,7 @@ describe("projects.routes", () => {
                 .set(...AUTH);
 
             expect(res.status).toBe(404);
-            expect(res.body.detail).toBe("Project not found");
+            expect(res.body.detail).toBe("Matter not found");
         });
 
         it("returns the version hashes and the edit trail as an attachment", async () => {
@@ -1872,7 +1872,7 @@ describe("projects.routes", () => {
 
             expect(res.status).toBe(200);
             expect(res.headers["content-disposition"]).toMatch(
-                /attachment; filename="pandian-project-manifest-p1-/,
+                /attachment; filename="pandian-matter-manifest-p1-/,
             );
             expect(res.body.manifest_version).toBe(1);
             expect(res.body.project.name).toBe("Alpha");
@@ -1935,7 +1935,7 @@ describe("projects.routes", () => {
         it("does not leak the underlying error when the manifest build fails", async () => {
             supabaseState.tables.projects = {
                 data: null,
-        error: { message: 'relation "projects" does not exist' },
+        error: { message: 'relation "matters" does not exist' },
             };
 
             const res = await request(app)

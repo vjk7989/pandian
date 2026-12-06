@@ -67,13 +67,13 @@ import { log } from "../../lib/log";
 export { updateChatTitle };
 export type { ChatWriteResult };
 
-const PROJECT_SYSTEM_PROMPT_EXTRA = `PROJECT CONTEXT:
-You are operating within a project folder that contains a collection of legal documents the user has organised for a single matter. The user's questions will usually refer to one or more documents in this project — your job is to find the relevant files to work on. Use list_documents to see what is available and fetch_documents / read_document to pull in any documents you need before answering.
+const PROJECT_SYSTEM_PROMPT_EXTRA = `MATTER CONTEXT:
+You are operating within a matter folder that contains a collection of legal documents the user has organised for a single matter. The user's questions will usually refer to one or more documents in this matter — your job is to find the relevant files to work on. Use list_documents to see what is available and fetch_documents / read_document to pull in any documents you need before answering.
 
-A document may currently be displayed in the user's side panel; when provided, treat it as context for the user's likely focus, but do NOT assume it is the only or definitive document the user is asking about. If the request could apply to other files in the project, identify and read those as well. Prefer coverage across the relevant project documents over an over-narrow reading of only the displayed one.
+A document may currently be displayed in the user's side panel; when provided, treat it as context for the user's likely focus, but do NOT assume it is the only or definitive document the user is asking about. If the request could apply to other files in the matter, identify and read those as well. Prefer coverage across the relevant matter documents over an over-narrow reading of only the displayed one.
 
 REPLICATING A DOCUMENT:
-Copies created with replicate_document are saved as project documents in this project. After replication, use the returned doc_id for any requested edits.`;
+Copies created with replicate_document are saved as matter documents in this matter. After replication, use the returned doc_id for any requested edits.`;
 
 // Persist the assistant's turn for a project chat.
 //
@@ -199,7 +199,7 @@ export async function prepareProjectChatStream(
         db,
     );
     if (!projectAccess.ok)
-        return { ok: false, status: 404, detail: "Project not found" };
+        return { ok: false, status: 404, detail: "Matter not found" };
     // Memory bookkeeping never decides whether the user gets an answer: a
     // database error in the audience check is reported as a normal internal
     // failure instead of escaping as a rejected promise.
@@ -301,7 +301,7 @@ export async function prepareProjectChatStream(
         return {
             ok: false,
             status: 403,
-            detail: "You do not have permission to write in this project.",
+            detail: "You do not have permission to write in this matter.",
         };
 
     // A project chat draws on its project, and on attachments from the

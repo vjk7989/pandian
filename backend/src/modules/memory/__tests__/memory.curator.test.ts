@@ -154,14 +154,14 @@ describe("memory curator transcript isolation", () => {
     expect(transcript).not.toContain("private.pdf");
   });
 
-  it("allows attributed collaborator turns into shared project evidence", () => {
+  it("allows attributed collaborator turns into shared matter evidence", () => {
     const transcript = buildMemoryCuratorTranscript(
       messages,
       "current-user",
       "project",
     );
-    expect(transcript).toContain("Project member: Other member fact");
-    expect(transcript).toContain("Project member: My stable preference");
+    expect(transcript).toContain("Matter member: Other member fact");
+    expect(transcript).toContain("Matter member: My stable preference");
     expect(transcript).toContain("Use short clauses");
     expect(transcript).not.toContain("Legacy unattributed text");
   });
@@ -552,7 +552,7 @@ describe("scope-bound memory curator tool", () => {
     expect(svc.write).not.toHaveBeenCalled();
   });
 
-  it("re-checks canonical project edit access inside the tool", async () => {
+  it("re-checks canonical matter edit access inside the tool", async () => {
     const svc = services({
       checkProject: vi.fn(async () => ({ ok: false as const, status: 404 })) as never,
     });
@@ -919,8 +919,8 @@ describe("memoryJobFailure", () => {
   });
 });
 
-describe("shared project inactivity debounce", () => {
-  it("rejects an earlier actor's project token after another actor speaks", () => {
+describe("shared matter inactivity debounce", () => {
+  it("rejects an earlier actor's matter token after another actor speaks", () => {
     expect(
       matchesLatestConversationActivity({
         scheduledGeneration: 8,

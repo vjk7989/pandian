@@ -236,7 +236,7 @@ describe("AppSidebar account dropdown", () => {
     },
   );
 
-  it("expands the open project's recent items and leaves others collapsed", async () => {
+  it("expands the open matter's recent items and leaves others collapsed", async () => {
     vi.mocked(listProjectsPage).mockResolvedValue([
       { id: "open-project", name: "Open matter" },
       { id: "other-project", name: "Other matter" },
@@ -261,7 +261,7 @@ describe("AppSidebar account dropdown", () => {
     expect(listProjectChats).not.toHaveBeenCalledWith("other-project");
   });
 
-  it("gives the recent projects list more room while a project is expanded", async () => {
+  it("gives the recent matters list more room while a matter is expanded", async () => {
     const user = userEvent.setup();
     vi.mocked(listProjectsPage).mockResolvedValue([
       { id: "open-project", name: "Open matter" },
@@ -292,7 +292,7 @@ describe("AppSidebar account dropdown", () => {
     expect(
       document.querySelector('[data-slot="sidebar-logo"]'),
     ).toHaveClass("sidebar-fade-in");
-    expect(screen.getByText("Recent Projects").closest("button")).toHaveClass(
+    expect(screen.getByText("Recent Matters").closest("button")).toHaveClass(
       "sidebar-fade-in",
     );
   });

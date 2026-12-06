@@ -42,7 +42,7 @@ export function HistorySubjectIcon({ event, avatarSize }: { event: AuditEvent; a
   // "Playbook Run" from an item's kind) take the sidebar's Playbooks icon.
   if (type === "Playbook" || type.toLowerCase() === "playbook run")
     return <PlaybookSkeuoIcon className={className} />;
-  if (type === "Project") return <ClosedProjectSvgIcon className={className} />;
+  if (type === "Matter") return <ClosedProjectSvgIcon className={className} />;
   // Recipients without an authorized roster photo use the same monogram as
   // new share recipients. Never look up photos by an arbitrary event email.
   if (type === "Member" || type === "Recipient")

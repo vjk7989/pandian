@@ -53,7 +53,7 @@ export const PROJECT_EXTRA_TOOLS = [
     function: {
       name: "list_documents",
       description:
-        "List all documents available in the project. Returns each document's ID, filename, and file type. Call this to discover what documents are available before deciding which ones to read.",
+        "List all documents available in the matter. Returns each document's ID, filename, and file type. Call this to discover what documents are available before deciding which ones to read.",
       parameters: { type: "object", properties: {} },
     },
   },
@@ -189,7 +189,7 @@ export const TOOLS = [
     function: {
       name: "replicate_document",
       description:
-        "Copy an available document, Library Template, or workflow asset without changing the source. In a project chat, copies are saved to Project Documents; otherwise they are saved to Library Files. Always use this before editing or drafting from a Library Template or workflow asset. For an ordinary document, use it only when the user specifically asks for a copy/duplicate or a new document based on that file. Returns new doc_id slugs for read_document and edit_document.",
+        "Copy an available document, Library Template, or workflow asset without changing the source. In a matter chat, copies are saved to Matter Documents; otherwise they are saved to Library Files. Always use this before editing or drafting from a Library Template or workflow asset. For an ordinary document, use it only when the user specifically asks for a copy/duplicate or a new document based on that file. Returns new doc_id slugs for read_document and edit_document.",
       parameters: {
         type: "object",
         properties: {
@@ -322,7 +322,7 @@ export const TOOLS = [
     function: {
       name: "find_documents",
       description:
-        "Find a literal phrase across stored document text in the current project, Library Files, Library Templates, or one document in the current workspace. Matching is case-insensitive; punctuation and whitespace are literal. Returns one excerpt per matching document, exact version/revision identifiers, doc_id handles for read_document/find_in_document, next_offset, and extraction coverage. Follow next_offset for more documents. Pending, failed, or OCR-incomplete coverage means no match does NOT establish absence. Search current versions by default; supply version_id only with document scope for history. If a returned handle cannot be read, repeat find_documents to refresh it. Try alternative wording for conceptual questions, then read full clauses before concluding.",
+        "Find a literal phrase across stored document text in the current matter, Library Files, Library Templates, or one document in the current workspace. Matching is case-insensitive; punctuation and whitespace are literal. Returns one excerpt per matching document, exact version/revision identifiers, doc_id handles for read_document/find_in_document, next_offset, and extraction coverage. Follow next_offset for more documents. Pending, failed, or OCR-incomplete coverage means no match does NOT establish absence. Search current versions by default; supply version_id only with document scope for history. If a returned handle cannot be read, repeat find_documents to refresh it. Try alternative wording for conceptual questions, then read full clauses before concluding.",
       parameters: {
         type: "object",
         properties: {

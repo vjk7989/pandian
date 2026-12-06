@@ -395,7 +395,7 @@ export function TRView({ reviewId, projectId }: Props) {
                         // contacts shown on permission refusals, so silence
                         // here reads as "this review has no project".
                         notifyError(error, {
-                            action: "load this review's project",
+                            action: "load this review's matter",
                             dedupeKey: `tr-project:${projectId}`,
                         });
                     }),
@@ -429,7 +429,7 @@ export function TRView({ reviewId, projectId }: Props) {
                 // An empty picker is indistinguishable from "you have no
                 // projects", which is the wrong thing to conclude.
                 notifyError(error, {
-                    action: "load your projects",
+                    action: "load your matters",
                     dedupeKey: "tr-project-list",
                 });
             });
@@ -1569,7 +1569,7 @@ export function TRView({ reviewId, projectId }: Props) {
             setOwnerOnlyAction({
                 title: "Review creator only",
                 message:
-                    "Only the person who created this review can move it to another project.",
+                    "Only the person who created this review can move it to another matter.",
             });
             return;
         }
@@ -1735,7 +1735,7 @@ export function TRView({ reviewId, projectId }: Props) {
                         ...(projectId
                             ? [
                                   {
-                                      label: "Projects",
+                                      label: "Matters",
                                       onClick: () => router.push("/projects"),
                                   },
                                   loading
@@ -1746,7 +1746,7 @@ export function TRView({ reviewId, projectId }: Props) {
                                                 router.push(
                                                     `/projects/${projectId}`,
                                                 ),
-                                            title: "Back to project",
+                                            title: "Back to matter",
                                         }
                                       : {
                                             label: project?.name ?? "",
@@ -1754,7 +1754,7 @@ export function TRView({ reviewId, projectId }: Props) {
                                                 router.push(
                                                     `/projects/${projectId}`,
                                                 ),
-                                            title: "Back to project",
+                                            title: "Back to matter",
                                         },
                               ]
                             : [
@@ -2206,7 +2206,7 @@ export function TRView({ reviewId, projectId }: Props) {
                         onClose={() => setAddDocsOpen(false)}
                         onSelect={(docs: Document[]) => handleAddDocuments(docs)}
                         breadcrumb={[
-                            "Projects",
+                            "Matters",
                             project.name +
                                 (project.cm_number
                                     ? ` (#${project.cm_number})`
@@ -2300,7 +2300,7 @@ export function TRView({ reviewId, projectId }: Props) {
                 breadcrumbs={[
                     ...(project
                         ? [
-                              "Projects",
+                              "Matters",
                               project.name +
                                   (project.cm_number
                                       ? ` (#${project.cm_number})`
