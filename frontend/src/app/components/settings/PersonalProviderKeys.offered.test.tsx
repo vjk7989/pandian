@@ -119,8 +119,8 @@ describe("a backend that does not offer the Vercel AI Gateway (the desktop app)"
 
         await user.click(screen.getByRole("button", { name: "Choose model" }));
 
-        expect(screen.getByRole("menuitem", { name: /GPT 5\.5/ })).toBeVisible();
-        expect(screen.queryByRole("menuitem", { name: /GPT 5\.4/ })).not.toBeInTheDocument();
+        expect(screen.getByRole("menuitemradio", { name: /GPT 5\.5/ })).toBeVisible();
+        expect(screen.queryByRole("menuitemradio", { name: /GPT 5\.4/ })).not.toBeInTheDocument();
     });
 
     it("lays out no Vercel AI Gateway card while a later visit's profile loads", async () => {
@@ -151,7 +151,7 @@ describe("a backend that offers every provider (the web app)", () => {
             }),
         ).toBeVisible();
         await user.click(screen.getByRole("button", { name: "Choose model" }));
-        expect(screen.getByRole("menuitem", { name: /GPT 5\.4/ })).toBeVisible();
+        expect(screen.getByRole("menuitemradio", { name: /GPT 5\.4/ })).toBeVisible();
     });
 
     it("lays out the Vercel AI Gateway card while the profile loads", () => {

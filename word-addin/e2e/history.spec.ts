@@ -54,13 +54,13 @@ test("header dropdown loads 10 chats and fetches 10 more at the bottom", async (
   const search = dropdown.getByPlaceholder("Search chats…");
   await expect(search).toBeVisible();
   const list = page.getByTestId("chat-history-list-10");
-  await expect(list.getByRole("menuitem")).toHaveCount(10);
-  await expect(list.getByRole("menuitem", { name: /Chat 1.*10m/ })).toBeVisible();
+  await expect(list.getByRole("menuitemradio")).toHaveCount(10);
+  await expect(list.getByRole("menuitemradio", { name: /Chat 1.*10m/ })).toBeVisible();
   expect(requests).toEqual([{ limit: 11, offset: 0 }]);
 
   await search.fill("Chat 3");
-  await expect(list.getByRole("menuitem", { name: /Chat 3/ })).toBeVisible();
-  await expect(list.getByRole("menuitem")).toHaveCount(1);
+  await expect(list.getByRole("menuitemradio", { name: /Chat 3/ })).toBeVisible();
+  await expect(list.getByRole("menuitemradio")).toHaveCount(1);
   await search.clear();
 
   await list.evaluate((element) => {
@@ -69,7 +69,7 @@ test("header dropdown loads 10 chats and fetches 10 more at the bottom", async (
   });
 
   await expect.poll(() => requests).toContainEqual({ limit: 11, offset: 10 });
-  await expect(list.getByRole("menuitem")).toHaveCount(20);
+  await expect(list.getByRole("menuitemradio")).toHaveCount(20);
 });
 
 test("Chat History page searches and loads 20 more chats at the bottom", async ({
@@ -82,10 +82,10 @@ test("Chat History page searches and loads 20 more chats at the bottom", async (
   await addin.expectAuthedShell();
 
   await page.getByRole("button", { name: "Open menu" }).click();
-  const menuItems = page.getByRole("menuitem");
+  const menuItems = page.getByRole("menuitemradio");
   await expect(menuItems.nth(0)).toHaveText("Assistant");
   await expect(menuItems.nth(1)).toHaveText("Chat History");
-  const historyItem = page.getByRole("menuitem", { name: "Chat History" });
+  const historyItem = page.getByRole("menuitemradio", { name: "Chat History" });
   await expect(historyItem.locator("img")).toHaveCount(1);
   await historyItem.click();
 
@@ -167,7 +167,7 @@ test("history reports a failed request and retries it", async ({
     "Pandian is temporarily unavailable",
   );
   await dropdown.getByRole("button", { name: "Retry" }).click();
-  await expect(dropdown.getByRole("menuitem", { name: /Chat 1/ })).toBeVisible();
+  await expect(dropdown.getByRole("menuitemradio", { name: /Chat 1/ })).toBeVisible();
   expect(attempts).toBe(2);
 });
 
@@ -228,7 +228,7 @@ test("a dismissed history load cannot replace a newer chat selection", async ({
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Chat 1/ })
+    .getByRole("menuitemradio", { name: /Chat 1/ })
     .click();
   await expect.poll(() => firstDetailRequested).toBe(true);
 
@@ -240,7 +240,7 @@ test("a dismissed history load cannot replace a newer chat selection", async ({
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Chat 2/ })
+    .getByRole("menuitemradio", { name: /Chat 2/ })
     .click();
   await expect(page.getByText("Current stored question")).toBeVisible();
 

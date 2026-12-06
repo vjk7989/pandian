@@ -658,7 +658,7 @@ describe("OrganizationAccessEditor — public and private", () => {
                 name: "Role for sam@firm.example",
             }),
         );
-        await user.click(screen.getByRole("menuitem", { name: "Owner" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Owner" }));
         expect(onAssign).toHaveBeenCalledWith(
             expect.objectContaining({ user_id: "user-sam" }),
             "owner",

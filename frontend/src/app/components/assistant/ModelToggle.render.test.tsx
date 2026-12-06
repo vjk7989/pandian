@@ -212,8 +212,8 @@ describe("ModelToggle responsive trigger", () => {
 
         const selectedRow = screen
             .getAllByText("Gemini 3.8 Flash")
-            .find((element) => element.closest('[role="menuitem"]'))
-            ?.closest('[role="menuitem"]');
+            .find((element) => element.closest('[role="menuitemradio"]'))
+            ?.closest('[role="menuitemradio"]');
         expect(selectedRow).toHaveClass("theme-dropdown-item", "text-gray-900");
         expect(selectedRow).toHaveClass("rounded-md");
         expect(selectedRow).not.toHaveClass("rounded-xl");
@@ -236,8 +236,8 @@ describe("ModelToggle responsive trigger", () => {
 
         const modelRow = screen
             .getAllByText("Gemini 3.8 Flash")
-            .find((element) => element.closest('[role="menuitem"]'))
-            ?.closest('[role="menuitem"]');
+            .find((element) => element.closest('[role="menuitemradio"]'))
+            ?.closest('[role="menuitemradio"]');
         const providerRow = screen
             .getByText("Google")
             .closest('[role="menuitem"]');
@@ -479,7 +479,7 @@ describe("ModelToggle provider grouping", () => {
         );
 
         await user.click(screen.getByRole("button", { name: "Choose model" }));
-        const row = screen.getByRole("menuitem", { name: new RegExp(source) });
+        const row = screen.getByRole("menuitemradio", { name: new RegExp(source) });
         expect(row).toHaveTextContent(source);
         await user.click(row);
         expect(onChange).toHaveBeenCalledWith(id);

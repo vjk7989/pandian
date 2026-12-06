@@ -1057,7 +1057,7 @@ describe("matter chat workspace lifecycle", () => {
             screen.getByRole("button", { name: "New Chat" }),
             new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
         );
-        const rows = await screen.findAllByRole("menuitem");
+        const rows = await screen.findAllByRole("menuitemradio");
         expect(rows.map((row) => row.textContent)).toEqual([
             expect.stringContaining("Older"),
             expect.stringContaining("Latest"),
@@ -1173,7 +1173,7 @@ describe("leaving a matter chat mid-stream", () => {
             new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
         );
         fireEvent.click(
-            (await screen.findAllByRole("menuitem")).find((row) =>
+            (await screen.findAllByRole("menuitemradio")).find((row) =>
                 row.textContent?.includes("Other thread"),
             )!,
         );
@@ -1197,7 +1197,7 @@ describe("leaving a matter chat mid-stream", () => {
             screen.getByRole("button", { name: "Other thread" }),
             new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
         );
-        const completedRow = (await screen.findAllByRole("menuitem")).find(
+        const completedRow = (await screen.findAllByRole("menuitemradio")).find(
             (row) => row.textContent?.includes("Original thread"),
         )!;
         await waitFor(() =>
@@ -1238,7 +1238,7 @@ describe("leaving a matter chat mid-stream", () => {
             new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
         );
         fireEvent.click(
-            (await screen.findAllByRole("menuitem")).find((row) =>
+            (await screen.findAllByRole("menuitemradio")).find((row) =>
                 row.textContent?.includes("Other thread"),
             )!,
         );
@@ -1269,7 +1269,7 @@ describe("leaving a matter chat mid-stream", () => {
             new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
         );
         fireEvent.click(
-            (await screen.findAllByRole("menuitem")).find((row) =>
+            (await screen.findAllByRole("menuitemradio")).find((row) =>
                 row.textContent?.includes("Original thread"),
             )!,
         );

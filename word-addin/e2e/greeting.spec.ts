@@ -27,7 +27,7 @@ async function expectIconBesideGreeting(page: Page): Promise<void> {
 
 async function openSection(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name }).click();
+  await page.getByRole("menuitemradio", { name }).click();
 }
 
 test("the greeting lays out after a storage change made in Settings", async ({
@@ -62,7 +62,7 @@ test("the greeting lays out after a workspace switch made in Settings", async ({
 
   await openSection(page, "Settings");
   await page.getByRole("button", { name: "Workspace" }).click();
-  await page.getByRole("menuitem", { name: "Firm LLP" }).click();
+  await page.getByRole("menuitemradio", { name: "Firm LLP" }).click();
   await openSection(page, "Assistant");
 
   await expectIconBesideGreeting(page);

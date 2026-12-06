@@ -89,7 +89,7 @@ async function createReview(
     await page.getByRole("button", { name: "Choose model" }).click();
     const modelMenu = page.getByRole("menu");
     const firstModel = modelMenu
-        .locator('[role="menuitem"]:not([aria-expanded])')
+        .locator('[role="menuitemradio"]:not([aria-expanded])')
         .first();
     await expect(firstModel).toBeVisible();
     await firstModel.click();

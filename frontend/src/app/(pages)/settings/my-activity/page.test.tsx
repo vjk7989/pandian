@@ -313,10 +313,10 @@ describe("MyActivitySettingsPage", () => {
     );
     // Playbooks carries its sidebar icon like the other features.
     expect(
-      screen.getByRole("menuitem", { name: "Playbooks" }).querySelector("img"),
+      screen.getByRole("menuitemradio", { name: "Playbooks" }).querySelector("img"),
     ).not.toBeNull();
     await user.click(
-      screen.getByRole("menuitem", { name: "Word add-in" }),
+      screen.getByRole("menuitemradio", { name: "Word add-in" }),
     );
     await waitFor(() =>
       expect(mockedGetAuditHistory).toHaveBeenLastCalledWith(
@@ -327,7 +327,7 @@ describe("MyActivitySettingsPage", () => {
     await user.click(
       screen.getByRole("button", { name: "Filter by feature" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "All features" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "All features" }));
     await waitFor(() =>
       expect(mockedGetAuditHistory).toHaveBeenLastCalledWith(
         expect.objectContaining({ surface: undefined, page: 1 }),
@@ -336,7 +336,7 @@ describe("MyActivitySettingsPage", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Filter by status" }));
-    await user.click(screen.getByRole("menuitem", { name: "Completed" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Completed" }));
     await waitFor(() =>
       expect(mockedGetAuditHistory).toHaveBeenLastCalledWith(
         expect.objectContaining({ status: "completed", page: 1 }),
@@ -397,10 +397,10 @@ describe("MyActivitySettingsPage", () => {
     expect(within(row("Old matter")).getByTitle("Organization")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Filter by workspace" }));
-    expect(screen.getByRole("menuitem", { name: "All workspaces" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Personal" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Beacon Partners" })).toBeInTheDocument();
-    await user.click(screen.getByRole("menuitem", { name: "Acme LLP" }));
+    expect(screen.getByRole("menuitemradio", { name: "All workspaces" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: "Personal" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: "Beacon Partners" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: "Acme LLP" }));
     await waitFor(() =>
       expect(mockedGetAuditHistory).toHaveBeenLastCalledWith(
         expect.objectContaining({ workspace: "org-a", page: 1 }),
@@ -419,7 +419,7 @@ describe("MyActivitySettingsPage", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Filter by workspace" }));
-    await user.click(screen.getByRole("menuitem", { name: "All workspaces" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "All workspaces" }));
     await waitFor(() =>
       expect(mockedGetAuditHistory).toHaveBeenLastCalledWith(
         expect.objectContaining({ workspace: undefined, page: 1 }),
@@ -673,7 +673,7 @@ describe("MyActivitySettingsPage", () => {
     await user.click(
       screen.getByRole("button", { name: "Date range: Last 30 days" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Custom range" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Custom range" }));
     const applyButton = screen.getByRole("button", { name: "Apply" });
     expect(applyButton).toBeDisabled();
 
@@ -740,7 +740,7 @@ describe("MyActivitySettingsPage", () => {
         screen.getByRole("button", { name: /^Select date range:/ }),
       );
       await user.click(screen.getByRole("button", { name: /^Date range:/ }));
-      await user.click(screen.getByRole("menuitem", { name: label }));
+      await user.click(screen.getByRole("menuitemradio", { name: label }));
       await waitFor(() =>
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
       );
@@ -781,7 +781,7 @@ describe("MyActivitySettingsPage", () => {
       );
       await user.click(screen.getByRole("menuitem", { name: "Export" }));
       await user.click(screen.getByRole("button", { name: /^Date range:/ }));
-      await user.click(screen.getByRole("menuitem", { name: "Last month" }));
+      await user.click(screen.getByRole("menuitemradio", { name: "Last month" }));
       await user.click(screen.getByRole("button", { name: "Export CSV" }));
       await waitFor(() =>
         expect(mockedStartUserExport).toHaveBeenCalledWith(
@@ -1022,7 +1022,7 @@ describe("MyActivitySettingsPage", () => {
     act(intersect);
     const oldSignal = mockedGetAuditHistory.mock.calls[1][1]!;
     await user.click(screen.getByRole("button", { name: "Filter by status" }));
-    await user.click(screen.getByRole("menuitem", { name: "Failed" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Failed" }));
     expect(await screen.findByText("Filtered event")).toBeInTheDocument();
     expect(oldSignal.aborted).toBe(true);
     await act(async () =>
@@ -1126,11 +1126,11 @@ describe("MyActivitySettingsPage", () => {
     render(<MyActivitySettingsPage />);
     await screen.findByText(EVENT.title!);
     await user.click(screen.getByRole("button", { name: "Filter by status" }));
-    await user.click(screen.getByRole("menuitem", { name: "Completed" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Completed" }));
     await user.click(
       screen.getByRole("button", { name: "Sort by affected" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Ascending" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Ascending" }));
     await user.click(
       screen.getByRole("button", { name: "Search my activity…" }),
     );
@@ -1153,7 +1153,7 @@ describe("MyActivitySettingsPage", () => {
       screen.getByRole("dialog", { name: "Export My Activity" }),
     );
     await user.click(modal.getByRole("button", { name: /^Date range:/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Custom range" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Custom range" }));
     fireEvent.change(modal.getByLabelText("From"), {
       target: { value: "2026-05-17" },
     });
@@ -1204,7 +1204,7 @@ describe("MyActivitySettingsPage", () => {
       );
       await user.click(screen.getByRole("menuitem", { name: "Export" }));
       await user.click(screen.getByRole("button", { name: /^Date range:/ }));
-      await user.click(screen.getByRole("menuitem", { name: "Custom range" }));
+      await user.click(screen.getByRole("menuitemradio", { name: "Custom range" }));
       fireEvent.change(screen.getByLabelText(field), { target: { value } });
       expect(screen.getByRole("alert")).toHaveTextContent(message);
       expect(screen.getByLabelText(field)).toHaveAttribute(
@@ -1242,7 +1242,7 @@ describe("MyActivitySettingsPage", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "Export" }));
     await user.click(screen.getByRole("button", { name: /^Date range:/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Custom range" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Custom range" }));
     await user.click(screen.getByRole("button", { name: "From calendar" }));
     const fromCalendar = screen.getByRole("dialog", { name: "From calendar" });
     expect(fromCalendar).toHaveClass(
@@ -1295,20 +1295,20 @@ describe("MyActivitySettingsPage", () => {
     expect(preset).toHaveClass("h-8", "bg-app-surface-active");
     expect(preset).not.toHaveClass("liquid-glass-subtle", "liquid-glass-hover");
     await user.click(preset);
-    await user.click(screen.getByRole("menuitem", { name: "Custom range" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Custom range" }));
     expect(screen.getByLabelText("From")).toHaveClass("h-8", "text-xs");
     expect(screen.getByLabelText("To")).toHaveClass("h-8", "text-xs");
     await user.click(screen.getByRole("button", { name: "From calendar" }));
     await user.click(screen.getByRole("button", { name: "Month: May" }));
     await user.click(
-      screen.getByRole("menuitem", { name: "February" }),
+      screen.getByRole("menuitemradio", { name: "February" }),
     );
     expect(
       screen.getByRole("button", { name: "Month: February" }),
     ).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Year: 2026" }));
     await user.click(
-      screen.getByRole("menuitem", { name: "2024" }),
+      screen.getByRole("menuitemradio", { name: "2024" }),
     );
     const calendar = screen.getByRole("dialog", { name: "From calendar" });
     await user.click(calendar.querySelector('[data-day="2024-02-29"] button')!);
@@ -1330,7 +1330,7 @@ describe("MyActivitySettingsPage", () => {
       screen.getByRole("button", { name: /^Select date range:/ }),
     );
     await user.click(screen.getByRole("button", { name: /^Date range:/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Custom range" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Custom range" }));
     await user.click(screen.getByRole("button", { name: "From calendar" }));
     expect(
       screen.getByRole("dialog", { name: "From calendar" }),
@@ -1371,7 +1371,7 @@ describe("MyActivitySettingsPage", () => {
       screen.getByRole("dialog", { name: "Export audit log" }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Date range:/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Last 7 days" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Last 7 days" }));
     await user.click(screen.getByRole("button", { name: "Export CSV" }));
     expect(mockedStartUserExport).toHaveBeenCalledWith(
       "audit-csv",
@@ -1398,7 +1398,7 @@ describe("MyActivitySettingsPage", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "Export" }));
     await user.click(screen.getByRole("button", { name: /^Date range:/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Custom range" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Custom range" }));
     fireEvent.change(screen.getByLabelText("From"), {
       target: { value: "2026-05-20" },
     });
@@ -1413,7 +1413,7 @@ describe("MyActivitySettingsPage", () => {
       screen.getByRole("button", { name: "Date range: Last 30 days" }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Date range:/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Custom range" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Custom range" }));
     expect(screen.getByLabelText("From")).toHaveValue("2026-05-17");
     expect(screen.getByLabelText("To")).toHaveValue("2026-06-15");
   });

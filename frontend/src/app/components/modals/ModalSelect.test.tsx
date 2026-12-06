@@ -20,7 +20,7 @@ describe("ModalSelect", () => {
         expect(menu).toHaveClass("z-[250]");
         expect(container).not.toContainElement(menu);
         expect(container.querySelector("button")).toHaveClass("text-sm");
-        expect(screen.getByRole("menuitem", { name: "French" })).toHaveClass(
+        expect(screen.getByRole("menuitemradio", { name: "French" })).toHaveClass(
             "text-xs",
         );
     });
@@ -42,7 +42,7 @@ describe("ModalSelect", () => {
 
         await waitFor(() =>
             expect(
-                screen.getByRole("menuitem", { name: "Singapore" }),
+                screen.getByRole("menuitemradio", { name: "Singapore" }),
             ).toHaveFocus(),
         );
     });

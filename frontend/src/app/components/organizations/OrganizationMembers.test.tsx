@@ -243,7 +243,7 @@ describe("OrganizationMembers", () => {
       await user.click(
         screen.getByRole("button", { name: "Sort by name" }),
       );
-      await user.click(screen.getByRole("menuitem", { name: "Descending" }));
+      await user.click(screen.getByRole("menuitemradio", { name: "Descending" }));
 
       // Descending by name, but owners still come before members.
       expect(listed()).toEqual(["Olive", "Abe", "Zed", "Amy"]);
@@ -502,7 +502,7 @@ describe("OrganizationMembers", () => {
     });
     expect(roleTab).toHaveClass("bg-gray-100", "text-gray-600");
     await user.click(roleTab);
-    await user.click(screen.getByRole("menuitem", { name: "Admin" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Admin" }));
 
     await waitFor(() =>
       expect(mocks.updateOrgMember).toHaveBeenCalledWith(
@@ -530,7 +530,7 @@ describe("OrganizationMembers", () => {
     await user.click(
       screen.getByRole("button", { name: "Change role for William Chen" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Member" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Member" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
@@ -644,7 +644,7 @@ describe("OrganizationMembers", () => {
     await user.click(
       screen.getByRole("button", { name: "Change role for William Chen" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Member" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Member" }));
 
     // Losing your own owner rights is confirmed before it happens.
     expect(screen.getByText("Give up owner access?")).toBeInTheDocument();
@@ -694,7 +694,7 @@ describe("OrganizationMembers", () => {
     await user.click(
       screen.getByRole("button", { name: "Change role for William Chen" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Member" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Member" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     await waitFor(() =>
@@ -1103,9 +1103,9 @@ describe("OrganizationMembers", () => {
       screen.getByRole("button", { name: "Change role for Jane Lee" }),
     );
     expect(
-      screen.getAllByRole("menuitem").map((item) => item.textContent),
+      screen.getAllByRole("menuitemradio").map((item) => item.textContent),
     ).toEqual(["Owner", "Admin", "Member"]);
-    await user.click(screen.getByRole("menuitem", { name: "Owner" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Owner" }));
 
     await waitFor(() =>
       expect(mocks.updateOrgMember).toHaveBeenCalledWith(
@@ -1125,7 +1125,7 @@ describe("OrganizationMembers", () => {
     await user.click(
       screen.getByRole("button", { name: "Change role for William Chen" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Admin" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Admin" }));
 
     expect(screen.getByText("Step down to admin?")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Continue" }));

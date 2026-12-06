@@ -193,7 +193,7 @@ describe("WorkflowDetailPage access mutations", () => {
 
         const rolePill = await openAccess(user);
         await user.click(rolePill);
-        await user.click(screen.getByRole("menuitem", { name: "Owner" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Owner" }));
 
         await waitFor(() =>
             expect(shareWorkflow).toHaveBeenCalledWith("workflow-1", {
@@ -217,7 +217,7 @@ describe("WorkflowDetailPage access mutations", () => {
 
         const rolePill = await openAccess(user);
         await user.click(rolePill);
-        await user.click(screen.getByRole("menuitem", { name: "Owner" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Owner" }));
 
         expect(
             await screen.findByText(
@@ -263,7 +263,7 @@ describe("WorkflowDetailPage access mutations", () => {
 
         const rolePill = await openAccess(user);
         await user.click(rolePill);
-        await user.click(screen.getByRole("menuitem", { name: "Owner" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Owner" }));
 
         expect(
             await screen.findByText("Only owners can share this workflow."),

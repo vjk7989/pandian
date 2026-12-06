@@ -207,7 +207,7 @@ async function openChatFromHistory(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByTestId("chat-history-list-10")
-    .getByRole("menuitem", { name: /Unfinished answer/ })
+    .getByRole("menuitemradio", { name: /Unfinished answer/ })
     .click();
 }
 
@@ -332,12 +332,12 @@ test("a finished local turn is not advertised as running when the chat is reopen
   await addin.expectAuthedShell();
 
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("menuitemradio", { name: "Settings" }).click();
   const cloudSwitch = page.getByRole("switch", { name: "Save chats in the cloud" });
   await cloudSwitch.click();
   await expect(cloudSwitch).not.toBeChecked();
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Assistant" }).click();
+  await page.getByRole("menuitemradio", { name: "Assistant" }).click();
 
   for (let round = 0; round < 3; round += 1) {
     await page.getByPlaceholder("How can I help?").fill(`Quick local question ${round}`);
@@ -347,7 +347,7 @@ test("a finished local turn is not advertised as running when the chat is reopen
 
   await page.getByRole("button", { name: "New chat" }).click();
   await page.getByRole("button", { name: "Chat history" }).click();
-  await page.getByRole("menu").getByRole("menuitem", { name: /Quick local question 0/ }).click();
+  await page.getByRole("menu").getByRole("menuitemradio", { name: /Quick local question 0/ }).click();
   await expect(page.getByText("Done in one frame.").first()).toBeVisible();
   await page.waitForTimeout(1500);
   expect(resumeUrls).toHaveLength(0);
@@ -406,14 +406,14 @@ test("a local turn remains resumable after transport retries are exhausted", asy
   await addin.gotoTaskpane({ token: TOKEN });
   await addin.expectAuthedShell();
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("menuitemradio", { name: "Settings" }).click();
   const cloudSwitch = page.getByRole("switch", {
     name: "Save chats in the cloud",
   });
   await cloudSwitch.click();
   await expect(cloudSwitch).not.toBeChecked();
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Assistant" }).click();
+  await page.getByRole("menuitemradio", { name: "Assistant" }).click();
 
   await page.getByPlaceholder("How can I help?").fill("Resume this answer");
   await page.getByRole("button", { name: "Send" }).click();
@@ -432,7 +432,7 @@ test("a local turn remains resumable after transport retries are exhausted", asy
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Resume this answer/ })
+    .getByRole("menuitemradio", { name: /Resume this answer/ })
     .click();
 
   await expect.poll(() => resumeCount).toBe(3);

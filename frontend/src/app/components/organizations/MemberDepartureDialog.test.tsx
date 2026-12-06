@@ -73,7 +73,7 @@ const chooseSuccessor = async (
   name: string,
 ) => {
   await user.click(screen.getByLabelText("Hand over to"));
-  await user.click(await screen.findByRole("menuitem", { name }));
+  await user.click(await screen.findByRole("menuitemradio", { name }));
 };
 
 beforeEach(() => {
@@ -159,7 +159,7 @@ describe("a member who alone owns matters and workflows", () => {
     renderDialog();
     await user.click(await screen.findByLabelText("Hand over to"));
 
-    const options = (await screen.findAllByRole("menuitem")).map(
+    const options = (await screen.findAllByRole("menuitemradio")).map(
       (option) => option.textContent,
     );
     // A member with no name is offered by their address.
@@ -308,10 +308,10 @@ describe("removing several members together", () => {
     expect(mocks.getOrgMemberHandover).toHaveBeenCalledWith("org-1", "sam", ["sam", "robin"]);
     await user.click(screen.getByLabelText("Hand over to"));
     expect(
-      (await screen.findAllByRole("menuitem")).map((o) => o.textContent),
+      (await screen.findAllByRole("menuitemradio")).map((o) => o.textContent),
     ).toEqual(["Dana Owner (dana@firm.example)", "pat@firm.example"]);
     await user.click(
-      screen.getByRole("menuitem", { name: "Dana Owner (dana@firm.example)" }),
+      screen.getByRole("menuitemradio", { name: "Dana Owner (dana@firm.example)" }),
     );
     await user.click(confirmButton());
 

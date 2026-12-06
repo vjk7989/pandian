@@ -127,12 +127,12 @@ describe("table filters", () => {
             screen.getByRole("button", { name: "Filter by file type" }),
         );
 
-        expect(screen.getByRole("menuitem", { name: "PDF" })).toHaveAttribute(
+        expect(screen.getByRole("menuitemradio", { name: "PDF" })).toHaveAttribute(
             "data-selected",
             "true",
         );
         expect(
-            screen.getByRole("menuitem", { name: "All file types" }),
+            screen.getByRole("menuitemradio", { name: "All file types" }),
         ).not.toHaveAttribute("data-selected");
     });
 });

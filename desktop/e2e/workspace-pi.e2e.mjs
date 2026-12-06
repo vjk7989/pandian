@@ -108,7 +108,7 @@ try {
   await page.getByRole("button", { name: "Choose model", exact: true }).click(deadline);
   const localGroup = page.getByRole("menuitem", { name: "Local", exact: true });
   if ((await localGroup.getAttribute("aria-expanded")) !== "true") await localGroup.click();
-  await page.getByRole("menuitem", { name: "Local Fixture", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Local Fixture", exact: true }).click();
   console.log("Selected local model in the original assistant composer.");
   await input.fill(prompt);
   await input.press("Enter");

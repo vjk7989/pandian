@@ -43,8 +43,8 @@ test("shows the Review mode pill in the composer, selected by default", async ({
   await expect(pill).toHaveText(/Review/);
 
   await pill.click();
-  const review = page.getByRole("menuitem", { name: /Review/ });
-  const direct = page.getByRole("menuitem", { name: /Edit/ });
+  const review = page.getByRole("menuitemradio", { name: /Review/ });
+  const direct = page.getByRole("menuitemradio", { name: /Edit/ });
   await expect(review).toHaveAttribute("data-selected", "true");
   await expect(direct).not.toHaveAttribute("data-selected", "true");
   await expect(direct).toContainText(
@@ -63,7 +63,7 @@ async function chooseApplyMode(
   mode: "Review" | "Edit",
 ): Promise<void> {
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: new RegExp(mode) }).click();
+  await page.getByRole("menuitemradio", { name: new RegExp(mode) }).click();
   await expect(page.getByTestId("edit-apply-toggle")).toHaveText(
     new RegExp(mode),
   );

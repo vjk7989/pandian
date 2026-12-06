@@ -224,7 +224,7 @@ describe("AssistantChatColumn header", () => {
             screen.queryByRole("button", { name: "New chat" }),
         ).not.toBeInTheDocument();
         press(screen.getByRole("button", { name: "Chat history" }));
-        fireEvent.click(screen.getByRole("menuitem", { name: /Lease review/ }));
+        fireEvent.click(screen.getByRole("menuitemradio", { name: /Lease review/ }));
 
         expect(onLoadChat).toHaveBeenCalledWith("chat-2");
     });
@@ -256,7 +256,7 @@ describe("AssistantChatColumn header", () => {
         fireEvent.click(screen.getByRole("menuitem", { name: "Load chat" }));
 
         fireEvent.click(
-            await screen.findByRole("menuitem", { name: /Board minutes/ }),
+            await screen.findByRole("menuitemradio", { name: /Board minutes/ }),
         );
         expect(
             screen.queryByRole("menuitem", { name: "Rename" }),
@@ -269,10 +269,10 @@ describe("AssistantChatColumn header", () => {
         press(screen.getByRole("button", { name: "Chat history" }));
 
         expect(
-            screen.getByRole("menuitem", { name: /Board minutes/ }),
+            screen.getByRole("menuitemradio", { name: /Board minutes/ }),
         ).toBeInTheDocument();
         expect(
-            screen.queryByRole("menuitem", { name: /Lease review/ }),
+            screen.queryByRole("menuitemradio", { name: /Lease review/ }),
         ).not.toBeInTheDocument();
     });
 

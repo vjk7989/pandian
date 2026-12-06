@@ -1238,14 +1238,14 @@ describe("playbooks page", () => {
       within(table).getByRole("button", { name: "Filter by outcome" }),
     );
     await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Has issues" }),
+      await screen.findByRole("menuitemradio", { name: "Has issues" }),
     );
     expect(rows()).toEqual(["Select flagged.docx"]);
     await userEvent.click(
       within(table).getByRole("button", { name: "Filter by outcome" }),
     );
     await userEvent.click(
-      await screen.findByRole("menuitem", { name: "All Outcomes" }),
+      await screen.findByRole("menuitemradio", { name: "All Outcomes" }),
     );
 
     // A running review offers no delete.

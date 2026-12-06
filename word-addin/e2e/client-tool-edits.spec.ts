@@ -40,7 +40,7 @@ async function chooseApplyMode(
   mode: "Review" | "Edit",
 ): Promise<void> {
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: new RegExp(mode) }).click();
+  await page.getByRole("menuitemradio", { name: new RegExp(mode) }).click();
   await expect(page.getByTestId("edit-apply-toggle")).toHaveText(
     new RegExp(mode),
   );
@@ -620,7 +620,7 @@ test("restores tool-applied cards and anchors from the persisted edit rows", asy
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Client tool edits/ })
+    .getByRole("menuitemradio", { name: /Client tool edits/ })
     .click();
 
   // The card restores through the ordinary message.edits path: reviewable
@@ -699,7 +699,7 @@ test("a reloaded failed tool edit still explains itself", async ({
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Ambiguous edit chat/ })
+    .getByRole("menuitemradio", { name: /Ambiguous edit chat/ })
     .click();
 
   await expect(
@@ -801,7 +801,7 @@ test("a proposed row whose change is already in the document restores as applied
   await page.getByRole("button", { name: "Chat history" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /Interrupted tool turn/ })
+    .getByRole("menuitemradio", { name: /Interrupted tool turn/ })
     .click();
 
   // The document is the authority. Re-validating instead would find the

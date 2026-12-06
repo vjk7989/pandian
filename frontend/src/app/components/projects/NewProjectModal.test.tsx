@@ -109,7 +109,7 @@ async function fillAndAdd(
             screen.getByRole("button", { name: /Role for the new recipient/ }),
         );
         await user.click(
-            screen.getByRole("menuitem", {
+            screen.getByRole("menuitemradio", {
                 name: role[0].toUpperCase() + role.slice(1),
             }),
         );
@@ -503,7 +503,7 @@ describe("NewProjectModal sharing", () => {
         await user.click(
             screen.getByRole("button", { name: /Role for the new recipient/ }),
         );
-        await user.click(screen.getByRole("menuitem", { name: "Viewer" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Viewer" }));
         await user.type(
             screen.getByPlaceholderText("Add by email..."),
             "two@firm.test",
@@ -514,7 +514,7 @@ describe("NewProjectModal sharing", () => {
         await user.click(
             screen.getByRole("button", { name: "Role for one@firm.test" }),
         );
-        await user.click(screen.getByRole("menuitem", { name: "Editor" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Editor" }));
         expect(
             screen.getByRole("button", { name: "Role for two@firm.test" }),
         ).toHaveTextContent("Viewer");
@@ -676,7 +676,7 @@ describe("NewProjectModal sharing", () => {
         expect(trigger).toHaveTextContent("Editor");
         await user.click(trigger);
         expect(
-            screen.getAllByRole("menuitem").map((item) => item.textContent),
+            screen.getAllByRole("menuitemradio").map((item) => item.textContent),
         ).toEqual(["Owner", "Editor", "Viewer"]);
     });
 

@@ -250,9 +250,9 @@ describe("ProjectsOverview tabs", () => {
             screen.getByRole("button", { name: "Filter by access" }),
         );
         expect(
-            screen.getAllByRole("menuitem").map((item) => item.textContent),
+            screen.getAllByRole("menuitemradio").map((item) => item.textContent),
         ).toEqual(["All Access", "Public", "Private"]);
-        await user.click(screen.getByRole("menuitem", { name: "Public" }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Public" }));
 
         expect(setActiveTab).toHaveBeenCalledWith("public");
     });

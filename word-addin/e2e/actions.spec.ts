@@ -7,7 +7,7 @@ async function gotoActions(addin: Addin): Promise<void> {
   await addin.gotoTaskpane({ token: TOKEN });
   await addin.expectAuthedShell();
   await addin.page.getByRole("button", { name: "Open menu" }).click();
-  await addin.page.getByRole("menuitem", { name: "Quick Actions" }).click();
+  await addin.page.getByRole("menuitemradio", { name: "Quick Actions" }).click();
   await expect(
     addin.page.getByTestId("quick-actions-full-screen"),
   ).toBeVisible();
@@ -133,7 +133,7 @@ test("creates a named quick action from the top bar", async ({
   await expect(modal).toBeVisible();
   await modal.getByLabel("Workflow used").click();
   await page
-    .getByRole("menuitem", { name: "Review clauses", exact: true })
+    .getByRole("menuitemradio", { name: "Review clauses", exact: true })
     .click();
   await expect(modal.getByLabel("Name")).toHaveValue("Review clauses");
   await modal.getByLabel("Name").fill("Clause check");
@@ -175,7 +175,7 @@ test("inactive actions disappear from the Assistant initial view", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Assistant" }).click();
+  await page.getByRole("menuitemradio", { name: "Assistant" }).click();
   await expect(
     page.getByRole("button", { name: "Proofread agreement" }),
   ).toHaveCount(0);

@@ -83,7 +83,7 @@ test("an unowned backend 5xx preserves its exception, operation, route, status, 
 
   const nextEvent = sentry.next();
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Workflows" }).click();
+  await page.getByRole("menuitemradio", { name: "Workflows" }).click();
 
   const event = await nextEvent;
   const exception = (event.exception as { values: { value: string; stacktrace: { frames: unknown[] } }[] }).values[0]!;
@@ -133,7 +133,7 @@ test.describe("5xx ownership is explicit, never inferred from a recognized code"
 
         const nextEvent = owned ? null : sentry.next();
         await page.getByRole("button", { name: "Open menu" }).click();
-        await page.getByRole("menuitem", { name: "Workflows" }).click();
+        await page.getByRole("menuitemradio", { name: "Workflows" }).click();
         await expect.poll(() => answered).toBe(true);
 
         if (nextEvent) {
@@ -162,7 +162,7 @@ test("a transport failure is reported as a warning grouped by endpoint", async (
 
   const nextEvent = sentry.next();
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name: "Workflows" }).click();
+  await page.getByRole("menuitemradio", { name: "Workflows" }).click();
 
   const event = await nextEvent;
   expect(event.level).toBe("warning");
@@ -238,7 +238,7 @@ test("a failed grouped cleanup after Accept all is reported once, never swallowe
   await addin.gotoTaskpane({ documentText: originals.join(".\n"), untrackSyncFailures: 1 });
   await addin.expectAuthedShell();
   await page.getByTestId("edit-apply-toggle").click();
-  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  await page.getByRole("menuitemradio", { name: /Edit/ }).click();
   await page.getByPlaceholder("How can I help?").fill("Shorten the recitals");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(4);

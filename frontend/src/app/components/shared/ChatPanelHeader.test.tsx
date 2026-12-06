@@ -155,7 +155,7 @@ describe("ChatPanelHeader", () => {
                 ["Earlier draft", "1h"],
                 ["Yesterday's notes", "1d"],
             ]) {
-                const row = screen.getByRole("menuitem", {
+                const row = screen.getByRole("menuitemradio", {
                     name: new RegExp(title),
                 });
                 const time = within(row).getByText(elapsed);
@@ -166,12 +166,12 @@ describe("ChatPanelHeader", () => {
             }
             expect(
                 screen
-                    .getByRole("menuitem", { name: "Legacy chat" })
+                    .getByRole("menuitemradio", { name: "Legacy chat" })
                     .querySelector("time"),
             ).toBeNull();
             expect(
                 screen
-                    .getByRole("menuitem", { name: "Invalid timestamp" })
+                    .getByRole("menuitemradio", { name: "Invalid timestamp" })
                     .querySelector("time"),
             ).toBeNull();
         } finally {
@@ -255,7 +255,7 @@ describe("ChatPanelHeader", () => {
             screen.getByRole("button", { name: "Updated advice" }),
         );
         expect(
-            screen.getByRole("menuitem", { name: "Earlier advice" }),
+            screen.getByRole("menuitemradio", { name: "Earlier advice" }),
         ).toBeVisible();
     });
 
@@ -363,7 +363,7 @@ describe("ChatPanelHeader", () => {
 
         await user.click(screen.getByRole("button", { name: "Current draft" }));
         await user.click(
-            screen.getByRole("menuitem", { name: "Earlier advice" }),
+            screen.getByRole("menuitemradio", { name: "Earlier advice" }),
         );
 
         expect(onLoad).toHaveBeenCalledWith("chat-2");
@@ -390,10 +390,10 @@ describe("ChatPanelHeader", () => {
 
         await user.click(screen.getByRole("button", { name: "Current draft" }));
         expect(
-            screen.getByRole("menuitem", { name: "Current draft" }),
+            screen.getByRole("menuitemradio", { name: "Current draft" }),
         ).toHaveAttribute("aria-current", "page");
         await user.click(
-            screen.getByRole("menuitem", { name: "Current draft" }),
+            screen.getByRole("menuitemradio", { name: "Current draft" }),
         );
         expect(onLoad).not.toHaveBeenCalled();
         expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -402,10 +402,10 @@ describe("ChatPanelHeader", () => {
 
         await user.type(screen.getByRole("searchbox"), "witness");
         expect(
-            screen.queryByRole("menuitem", { name: "Earlier advice" }),
+            screen.queryByRole("menuitemradio", { name: "Earlier advice" }),
         ).toBeNull();
         expect(
-            screen.getByRole("menuitem", { name: "Witness notes" }),
+            screen.getByRole("menuitemradio", { name: "Witness notes" }),
         ).toBeVisible();
     });
 
@@ -435,7 +435,7 @@ describe("ChatPanelHeader", () => {
         );
 
         toggleHistory("Newer created");
-        const rows = screen.getAllByRole("menuitem");
+        const rows = screen.getAllByRole("menuitemradio");
         expect(rows.map((row) => row.textContent)).toEqual([
             expect.stringContaining("Recently active"),
             expect.stringContaining("Newer created"),
@@ -470,7 +470,7 @@ describe("ChatPanelHeader", () => {
         );
 
         toggleHistory("Loading chat");
-        const loadingRow = screen.getByRole("menuitem", {
+        const loadingRow = screen.getByRole("menuitemradio", {
             name: /Loading chat/,
         });
         expect(
@@ -480,7 +480,7 @@ describe("ChatPanelHeader", () => {
         ).toBeVisible();
         expect(loadingRow.querySelector("time")).not.toBeNull();
 
-        const completedRow = screen.getByRole("menuitem", {
+        const completedRow = screen.getByRole("menuitemradio", {
             name: /Complete chat/,
         });
         expect(

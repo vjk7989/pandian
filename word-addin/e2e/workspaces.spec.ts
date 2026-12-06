@@ -42,14 +42,14 @@ async function recordHistory(
 
 async function openSection(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("menuitem", { name }).click();
+  await page.getByRole("menuitemradio", { name }).click();
 }
 
 /** Chooses the workspace in Settings, then returns to the Assistant. */
 async function chooseWorkspace(page: Page, name: string): Promise<void> {
   await openSection(page, "Settings");
   await page.getByRole("button", { name: "Workspace" }).click();
-  await page.getByRole("menuitem", { name }).click();
+  await page.getByRole("menuitemradio", { name }).click();
   await expect(page.getByRole("button", { name: "Workspace" })).toHaveText(name);
   await openSection(page, "Assistant");
 }
@@ -72,8 +72,10 @@ test("the menu has no Workspace section", async ({ addin, page }) => {
   await addin.gotoTaskpane({ token: TOKEN });
   await addin.expectAuthedShell();
   await page.getByRole("button", { name: "Open menu" }).click();
-  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
-  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+  await expect(page.getByRole("menuitemradio", { name: "Settings" })).toBeVisible();
+  await expect(
+    page.getByRole("menuitemradio", { name: /Workspace|Firm LLP|Personal/ }),
+  ).toHaveCount(0);
 });
 
 test("a chat started in an organization lists and starts there", async ({
@@ -107,7 +109,7 @@ test("a chat started in an organization lists and starts there", async ({
 
   await page.getByRole("button", { name: "Chat history" }).click();
   await expect(
-    page.getByTestId("chat-history-list-10").getByRole("menuitem", { name: /Firm review/ }),
+    page.getByTestId("chat-history-list-10").getByRole("menuitemradio", { name: /Firm review/ }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
 
