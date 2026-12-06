@@ -250,6 +250,42 @@ const printLogTails = () => {
 
 let app = launchApp();
 
+// Ending the run, on every path. spawn()'s stdio is already "ignore", so the
+// app holds none of CI's handles; what can keep a step alive is a live tree
+// (backend, frontend, GoTrue, PostgREST) or the detached postgres that
+// pg_ctl starts, plus open CDP sockets. So: kill the tree, stop postgres,
+// and always process.exit, with a hard timer behind it.
+const PG_CTL = path.join(
+  DEV ? path.join(DESKTOP, "local-stack") : path.join(path.dirname(APP_BINARY), "resources", "local-stack"),
+  "bin", "pg", "bin", process.platform === "win32" ? "pg_ctl.exe" : "pg_ctl",
+);
+let ending = false;
+const endRun = async (code) => {
+  if (ending) return;
+  ending = true;
+  setTimeout(() => process.exit(1), 60_000).unref();
+  const exitCode = code ?? (process.exitCode === 1 ? 1 : 0);
+  try {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/PID", String(app.pid), "/T", "/F"], { stdio: "ignore", timeout: 20_000 });
+      spawnSync(PG_CTL, ["stop", "-D", path.join(USER_DATA_DIR, "local", "pgdata"), "-m", "immediate"],
+        { stdio: "ignore", timeout: 20_000 });
+    } else {
+      app.kill();
+      // Give the supervisor's before-quit shutdown a moment (clean pg stop).
+      await sleep(4_000);
+    }
+  } catch { /* nothing left to stop */ }
+  process.exit(exitCode);
+};
+// CI must never sit until the job timeout: after 20 minutes, show the logs,
+// stop everything and fail.
+setTimeout(() => {
+  fail("local e2e exceeded 20 minutes");
+  printLogTails();
+  void endRun(1);
+}, 20 * 60_000).unref();
+
 try {
   let { browser, page } = await connectApp();
 
@@ -461,14 +497,18 @@ try {
 } catch (err) {
   fail(err.message);
   printLogTails();
-  try {
-    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
-    const page = browser.contexts()[0]?.pages()[0];
-    if (page) await shot(page, "local-99-failure");
-    await browser.close();
-  } catch { /* app already gone */ }
+  // A hung app must not hang the failure path too: bound the screenshot.
+  await Promise.race([
+    (async () => {
+      try {
+        const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`, { timeout: 10_000 });
+        const page = browser.contexts()[0]?.pages()[0];
+        if (page) await shot(page, "local-99-failure");
+        await browser.close();
+      } catch { /* app already gone */ }
+    })(),
+    sleep(20_000),
+  ]);
 } finally {
-  app.kill();
-  // Give the supervisor's before-quit shutdown a moment (clean pg stop).
-  await sleep(4_000);
+  await endRun();
 }
