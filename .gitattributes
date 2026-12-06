@@ -6,3 +6,6 @@
 #   git checkout origin/main -- package-lock.json && npm install
 package-lock.json merge=binary
 bun.lock merge=binary
+
+# The carried GoTrue patch must keep LF so git apply matches the LF clone on Windows runners.
+desktop/scripts/patches/*.patch -text

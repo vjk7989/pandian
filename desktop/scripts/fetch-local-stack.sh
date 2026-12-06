@@ -133,7 +133,7 @@ echo "==> GoTrue (supabase/auth) $GOTRUE_VERSION"
 # GoTrue applies them itself at boot and refuses to start without them.
 if [ ! -x "$DEST/gotrue$EXE" ] || ! file "$DEST/gotrue$EXE" | grep -q "$GOTRUE_BINARY_KIND"; then
   command -v go >/dev/null || { echo "Go toolchain required ($GO_HINT)" >&2; exit 1; }
-  git clone --depth 1 --branch "$GOTRUE_VERSION" \
+  git -c core.autocrlf=false clone --depth 1 --branch "$GOTRUE_VERSION" \
     https://github.com/supabase/auth "$WORK/auth" 2>/dev/null
   [ "$(git -C "$WORK/auth" rev-parse HEAD)" = "$GOTRUE_COMMIT" ] \
     || { echo "GoTrue $GOTRUE_VERSION is not commit $GOTRUE_COMMIT" >&2; exit 1; }
@@ -149,6 +149,10 @@ if [ ! -x "$DEST/gotrue$EXE" ] || ! file "$DEST/gotrue$EXE" | grep -q "$GOTRUE_B
 else
   echo "    already present, skipping"
 fi
+
+# Windows: make the binaries self-sufficient (libpq beside PostgREST, app-local
+# VC++ runtime, unused Postgres DLLs pruned) and audit every DLL import.
+if [ -n "$EXE" ]; then node scripts/win-dll-closure.mjs "$DEST"; fi
 
 # Notices are independent of the binary cache, so older cached installations
 # acquire them too. All files come from the exact pinned upstream versions.

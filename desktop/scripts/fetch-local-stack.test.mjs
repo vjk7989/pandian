@@ -26,13 +26,13 @@ const fwd = (p) => p.replace(/\\/g, '/');
 // /usr/bin to PATH, which would shadow the uname/curl/unzip stubs with the
 // real tools (and let curl hit the network). usr/bin/bash.exe keeps PATH as
 // given; Git's usr/bin is appended as a fallback for tar, mktemp, etc.
-const GIT_USR_BIN = 'C:/Program Files/Git/usr/bin';
-const BASH = process.platform === 'win32' && fs.existsSync(`${GIT_USR_BIN}/bash.exe`)
-  ? `${GIT_USR_BIN}/bash.exe`
-  : 'bash';
-const PATH_TAIL = process.platform === 'win32' && fs.existsSync(GIT_USR_BIN)
-  ? `${path.delimiter}${GIT_USR_BIN}`
-  : '';
+const GIT_USR_BIN = process.platform === 'win32'
+  ? [process.env.ProgramW6432, process.env.ProgramFiles, 'C:/Program Files']
+    .filter(Boolean).map((d) => `${d.replaceAll('\\', '/')}/Git/usr/bin`)
+    .find((d) => fs.existsSync(`${d}/bash.exe`))
+  : undefined;
+const BASH = GIT_USR_BIN ? `${GIT_USR_BIN}/bash.exe` : 'bash';
+const PATH_TAIL = GIT_USR_BIN ? `${path.delimiter}${GIT_USR_BIN}` : '';
 const GOTRUE_PATCH = 'gotrue-v2.189.0-windows-reuseport.patch';
 const GOTRUE_COMMIT = /GOTRUE_COMMIT="([0-9a-f]{40})"/.exec(SCRIPT_TEXT)?.[1];
 const PE = 'PE32+ executable (console) x86-64, for MS Windows';
@@ -93,7 +93,7 @@ printf '#!/bin/sh\necho gotrue stub\n' > "$out"`,
 echo "git $*" >> "$STUB_LOG"
 [ -n "$STUB_GIT_HEAD" ] || exit 97
 case "$1" in
-  clone) for dir; do :; done; mkdir -p "$dir/migrations"; echo m > "$dir/migrations/1.sql" ;;
+  clone|-c) for dir; do :; done; mkdir -p "$dir/migrations"; echo m > "$dir/migrations/1.sql" ;;
   -C)
     [ "$3" = rev-parse ] && echo "$STUB_GIT_HEAD"
     if [ "$3" = apply ]; then
@@ -140,6 +140,7 @@ function mkRoot() {
   fs.mkdirSync(path.join(desktop, 'scripts', 'patches'));
   fs.copyFileSync(path.join(HERE, 'patches', GOTRUE_PATCH), path.join(desktop, 'scripts', 'patches', GOTRUE_PATCH));
   fs.writeFileSync(path.join(desktop, 'scripts', 'relocate-postgrest.mjs'), RECORDER_MJS('relocate'));
+  fs.writeFileSync(path.join(desktop, 'scripts', 'win-dll-closure.mjs'), RECORDER_MJS('closure'));
   fs.writeFileSync(path.join(desktop, 'scripts', 'fetch-service-notices.mjs'), RECORDER_MJS('notices'));
   const stubs = path.join(root, 'stubs');
   fs.mkdirSync(stubs);
@@ -232,22 +233,26 @@ function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
   };
   // Hard guard: refuse to run the script unless every stub wins PATH lookup,
   // so a shadowed curl/npm/git can never reach the network.
-  const probe = spawnSync(BASH, ['-c', 'for c in "$@"; do command -v "$c"; done', '_', ...stubbed], {
+  // Directories are compared as bash sees them (`pwd -P`), so /tmp vs
+  // /private/tmp on macOS and C:\ vs /c/ forms on Windows cannot disagree.
+  const dirsOf = spawnSync(BASH, ['-c',
+    'for c in "$@"; do p=$(command -v "$c") || exit 1; (cd "$(dirname "$p")" && pwd -P); done', '_', ...stubbed], {
     env: fullEnv, encoding: 'utf8',
   });
-  const stubDir = fwd(path.join(ctx.root, 'stubs')).replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`);
-  const resolved = probe.stdout.split('\n').filter(Boolean);
-  assert.equal(resolved.length, stubbed.length, `stub probe failed: ${probe.stdout}${probe.stderr}`);
+  const stubDirP = spawnSync(BASH, ['-c', 'cd "$1" && pwd -P', '_', fwd(path.join(ctx.root, 'stubs'))], { encoding: 'utf8' }).stdout.trim();
+  const resolved = dirsOf.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  assert.ok(stubDirP, 'could not resolve the stub dir');
+  assert.equal(resolved.length, stubbed.length, `stub probe failed: ${dirsOf.stdout}${dirsOf.stderr}`);
   if (omit.length) {
     const absent = spawnSync(BASH, ['-c', 'for c in "$@"; do command -v "$c"; done', '_', ...omit], {
       env: fullEnv, encoding: 'utf8',
     });
     assert.equal(absent.stdout.trim(), '', `omitted command still on PATH: ${absent.stdout}; refusing to run`);
   }
-  for (const r of resolved) {
-    assert.ok(fwd(r).toLowerCase().startsWith(stubDir.toLowerCase()) || fwd(r).toLowerCase().startsWith(fwd(path.join(ctx.root, 'stubs')).toLowerCase()),
-      `stub shadowed by ${r}; refusing to run`);
-  }
+  resolved.forEach((d, n) => {
+    assert.equal(d.toLowerCase(), stubDirP.toLowerCase(),
+      `stub ${stubbed[n]} shadowed by a command in ${d}; refusing to run`);
+  });
   const before = snapshot(ctx.desktop);
   const r = spawnSync(BASH, [fwd(path.join(ctx.desktop, 'scripts', 'fetch-local-stack.sh'))], {
     cwd: ctx.root,
@@ -456,6 +461,7 @@ test('AC2/AC3: MINGW verified PostgREST zip yields postgrest.exe and never runs 
   assert.ok(fs.existsSync(path.join(ctx.dest, 'postgrest.exe')));
   assert.deepEqual(r.ran('tar'), [], 'the zip must not go through tar -xJ');
   assert.deepEqual(r.ran('relocate'), [], 'relocate-postgrest must not run on Windows');
+  assert.deepEqual(r.ran('closure'), ['closure local-stack/bin']);
   assert.equal(r.ran('notices').length, 1);
   assertNoNetworkOrBuild(r);
   assertOnlyDestWritten(r);
@@ -471,6 +477,7 @@ test('AC3: Darwin arm64 invokes relocate-postgrest on DEST', () => {
   const r = run(ctx, { os: 'Darwin', arch: 'arm64' });
   assert.equal(r.status, 0, show(r));
   assert.deepEqual(r.ran('relocate'), ['relocate local-stack/bin']);
+  assert.deepEqual(r.ran('closure'), [], 'the DLL closure is Windows-only');
   assert.deepEqual(r.ran('npm'), []);
   assert.deepEqual(r.ran('curl'), []);
   assertNoNetworkOrBuild(r);
@@ -557,7 +564,7 @@ test('GoTrue: MINGW builds gotrue.exe from the pinned commit with the carried pa
     env: { STUB_GO_OK: '1', STUB_GIT_HEAD: GOTRUE_COMMIT, STUB_FILE_KIND: PE },
   });
   assert.equal(r.status, 0, show(r));
-  assert.match(r.ran('git')[0], /^git clone --depth 1 --branch v2\.189\.0 https:\/\/github\.com\/supabase\/auth /);
+  assert.match(r.ran('git')[0], /^git -c core.autocrlf=false clone --depth 1 --branch v2\.189\.0 https:\/\/github\.com\/supabase\/auth /);
   assert.equal(r.ran('git').filter((l) => / rev-parse HEAD$/.test(l)).length, 1);
   const apply = r.ran('git').filter((l) => / apply /.test(l));
   assert.equal(apply.length, 1, show(r));
@@ -568,6 +575,7 @@ test('GoTrue: MINGW builds gotrue.exe from the pinned commit with the carried pa
   assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue-migrations', '1.sql')));
   assert.ok(r.ran('file').some((l) => l.endsWith('/gotrue.exe')), 'post-build check must inspect gotrue.exe');
   assert.deepEqual(r.ran('relocate'), []);
+  assert.deepEqual(r.ran('closure'), ['closure local-stack/bin']);
   assertOnlyDestWritten(r);
 });
 
