@@ -51,9 +51,15 @@ test("a stop during boot ends the boot and leaves nothing running", {
   fs.writeFileSync(path.join(userData, "local", "pgdata", "PG_VERSION"), "16\n");
 
   const originalResources = process.resourcesPath;
+  const originalUserDataDir = process.env.PANDIAN_USER_DATA_DIR;
   process.resourcesPath = path.join(tmp, "resources");
+  // The isolated-profile contract: dataPaths keeps everything under userData/local
+  // on every OS (Linux and Windows would otherwise use XDG / LOCALAPPDATA).
+  process.env.PANDIAN_USER_DATA_DIR = userData;
   t.after(() => {
     process.resourcesPath = originalResources;
+    if (originalUserDataDir === undefined) delete process.env.PANDIAN_USER_DATA_DIR;
+    else process.env.PANDIAN_USER_DATA_DIR = originalUserDataDir;
   });
   const app = { isPackaged: true, getPath: () => userData };
 
