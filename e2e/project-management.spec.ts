@@ -16,7 +16,7 @@ import { createProject } from "./helpers";
 
 /**
  * Navigate to the projects list and return the table row for `projectName`.
- * Rows are <div class="group"> inside <main>. The sidebar "Recent Projects"
+ * Rows are <div class="group"> inside <main>. The sidebar "Recent Matters"
  * list sits outside <main> and also renders project names in div.group rows
  * (and keeps a stale copy after a rename or delete), so every row lookup in
  * this file is scoped to main.
@@ -45,13 +45,13 @@ async function waitForProjectLoaded(
 
 // ─── Test 1: Rename a project inline ─────────────────────────────────────────
 
-test("rename a project via Edit details", async ({ page }) => {
+test("rename a matter via Edit details", async ({ page }) => {
     const projectName = `E2E Proj ${Date.now()}`;
     await createProject(page, projectName);
 
     /* Navigate to the projects list (where the rename UI lives) and grab the
        row. Each project row is a <div class="group"> inside <main>; the
-       sidebar "Recent Projects" list sits outside main, so scoping to main
+       sidebar "Recent Matters" list sits outside main, so scoping to main
        keeps the lookup to the table row. */
     const row = await gotoProjectRow(page, projectName);
 
@@ -90,13 +90,13 @@ test("rename a project via Edit details", async ({ page }) => {
 
 // ─── Test 2: Delete a project ─────────────────────────────────────────────────
 
-test("delete a project", async ({ page }) => {
+test("delete a matter", async ({ page }) => {
     const projectName = `E2E Proj ${Date.now()}`;
     await createProject(page, projectName);
 
     /*
      * Back to the projects list.
-     * Rows are scoped to main div.group — the sidebar "Recent Projects" list
+     * Rows are scoped to main div.group — the sidebar "Recent Matters" list
      * (outside main) also shows the name, so an unscoped lookup would match
      * two elements.
      *
@@ -137,7 +137,7 @@ test("delete a project", async ({ page }) => {
 
 // ─── Test 3: Create a folder inside a project ────────────────────────────────
 
-test("create a folder inside a project", async ({ page }) => {
+test("create a folder inside a matter", async ({ page }) => {
     const projectName = `E2E Proj ${Date.now()}`;
     /* Folder creation must work before the project has any documents. */
     await createProject(page, projectName);

@@ -89,6 +89,15 @@ available on the process path.
   `curl -i http://localhost:3001/observability/sentry-test`, or run the local
   sink in `scripts/sentry-sink.mjs`. Details in [observability.md](observability.md).
 
+## Getting help
+
+When Pandian shows an error with a **Contact support** button, it opens a
+**public** issue on GitHub (github.com/vjk7989/pandian) pre-filled with
+technical details only: the error kind and code, the HTTP status, a request id,
+the app version, the client (web app or Word add-in) and the time. The issue opens with a line saying it is public. Describe
+the problem yourself, and do not paste client names, case details, documents
+or anything else confidential into it.
+
 ## Useful checks
 
 ```bash

@@ -38,13 +38,13 @@ export type ProjectAccessFailure =
 const NOT_FOUND: ProjectAccessFailure = {
   ok: false,
   kind: "not_found",
-  detail: "Project not found",
+  detail: "Matter not found",
 };
 
 const CANNOT_MANAGE: ProjectAccessFailure = {
   ok: false,
   kind: "forbidden",
-  detail: "Only a project owner can change who has access.",
+  detail: "Only a matter owner can change who has access.",
 };
 
 // GET /projects/:projectId/access — the grant list, for whoever may manage
@@ -125,7 +125,7 @@ export async function grantProjectAccess(
     return {
       ok: false,
       kind: "validation",
-      detail: "You cannot share a project with yourself.",
+      detail: "You cannot share a matter with yourself.",
     };
 
   if (access.project.org_id) {

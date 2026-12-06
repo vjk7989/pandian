@@ -279,7 +279,7 @@ export function buildMemoryCuratorTranscript(
     const inputContent = inputInWindow ? textFromContent(input.content) : "";
     if (inputContent) {
       lines.push(
-        `${scope === "user" ? "User" : "Project member"}: ${inputContent}`,
+        `${scope === "user" ? "User" : "Matter member"}: ${inputContent}`,
       );
     }
     const events = Array.isArray(row.content) ? row.content : [row.content];
@@ -877,8 +877,8 @@ export async function runMemoryCuratorScope(
 ): Promise<CuratorScopeOutcome> {
   const scopePolicy =
     args.file.scope === "user"
-      ? `This is app-wide memory for one user. Keep only durable, cross-project user facts, explicit preferences, recurring working conventions, and stable personal context directly supported by that user's words. Never copy project-specific or client-confidential matter facts into app memory. Personalisation is the sole source of truth for profile facts: never add or preserve the user's display name, organisation, jurisdiction, practice setting, professional title, or practice areas in memory.md. The saved-personalisation input, when present, lists authoritative values that must be excluded. Existing memory containing any such profile fact should be changed to remove it even when no new memory is added. Never infer missing Personalisation fields from the transcript.`
-      : `This is shared project memory. Keep only durable matter facts, definitions, participant roles, explicit decisions, and working conventions that will help project members later. Do not store unrelated personal preferences. Assume every project member can read the result.`;
+      ? `This is app-wide memory for one user. Keep only durable, cross-matter user facts, explicit preferences, recurring working conventions, and stable personal context directly supported by that user's words. Never copy facts specific to a single matter, or client-confidential facts, into app memory. Personalisation is the sole source of truth for profile facts: never add or preserve the user's display name, organisation, jurisdiction, practice setting, professional title, or practice areas in memory.md. The saved-personalisation input, when present, lists authoritative values that must be excluded. Existing memory containing any such profile fact should be changed to remove it even when no new memory is added. Never infer missing Personalisation fields from the transcript.`
+      : `This is shared matter memory. Keep only durable matter facts, definitions, participant roles, explicit decisions, and working conventions that will help matter members later. Do not store unrelated personal preferences. Assume every matter member can read the result.`;
   const evidence = [
     fenced("existing-memory", args.current.content || "(empty)"),
     fenced("conversation-transcript", args.transcript),
@@ -915,7 +915,7 @@ export async function runMemoryCuratorScope(
         `The bound file's current revision is ${args.current.revision}.`,
         "Conservatively update the existing Markdown: deduplicate, correct only when the user explicitly corrected a fact, keep it concise and structured, and delete stale claims only with clear evidence.",
         "If and only if the file should change, call write_memory_file once with that exact expectedRevision, the complete replacement Markdown, and a concise changeSummary. If nothing notable should be retained, call no tool.",
-        "The replacement must remain under 14 KiB UTF-8. The tool is already bound to the correct scope and file; never try to name or select a scope, owner, project, or path.",
+        "The replacement must remain under 14 KiB UTF-8. The tool is already bound to the correct scope and file; never try to name or select a scope, owner, matter, or path.",
       ].join("\n\n"),
       runTools: async (calls) => {
         const results = [];

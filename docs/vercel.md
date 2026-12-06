@@ -9,6 +9,13 @@ to host, no Docker to install and no keys to copy by hand.
 > Vercel's Services, Container runtime and Daemons, which this deployment
 > uses, are in beta.
 
+## Before the first deploy
+
+A Vercel deployment is public, so it must not run in single-user mode (which has
+no login and accepts only local host names). Before the first deploy, set
+`PANDIAN_SINGLE_USER=0` for **both** the backend and the frontend. Without it the
+Host guard answers 421 on your Vercel domain.
+
 ## What the button does
 
 1. Copies the repository into your Git account and creates a Vercel project.

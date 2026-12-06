@@ -96,7 +96,7 @@ export const ACTION_LABELS: Record<string, string> = {
 
 export const SURFACE_LABELS: Record<string, string> = {
   assistant: "Assistant",
-  project: "Project",
+  project: "Matter",
   word: "Word add-in",
   tabular: "Tabular",
   playbooks: "Playbooks",
@@ -321,12 +321,12 @@ export function auditDestination(
   if (event.project_id)
     return {
       href: `/projects/${encodeURIComponent(event.project_id)}`,
-      label: "Open project",
+      label: "Open matter",
     };
   const access = auditPrivateAccess(event);
   if (access && ["project", "chat", "tabular_review"].includes(access.kind)) {
     const target = {
-      project: { path: "/projects/", label: "Open project" },
+      project: { path: "/projects/", label: "Open matter" },
       chat: { path: "/assistant/chat/", label: "Open chat" },
       tabular_review: { path: "/tabular-reviews/", label: "Open review" },
     }[access.kind as "project" | "chat" | "tabular_review"];

@@ -157,8 +157,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         tabId: "privacy-data",
         tab: "Privacy & Data",
         title: "Delete data",
-        description: "Delete all your chats, tabular reviews, projects or memory.",
-        keywords: ["delete chats", "delete all chats", "clear history", "delete projects", "delete reviews", "delete memory", "wipe", "erase", "purge", "remove data", "clear everything", "gdpr"],
+        description: "Delete all your chats, tabular reviews, matters or memory.",
+        keywords: ["delete chats", "delete all chats", "clear history", "delete matters", "delete projects", "delete reviews", "delete memory", "wipe", "erase", "purge", "remove data", "clear everything", "gdpr"],
         href: "/settings/privacy-data#delete-data",
     },
 

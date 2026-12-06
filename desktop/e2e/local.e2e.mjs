@@ -255,18 +255,18 @@ try {
 
   // 3. Create a project through the real wizard.
   await page.goto(`${FRONTEND_URL}/projects`);
-  const createBtn = page.getByRole("button", { name: "New project", exact: true });
+  const createBtn = page.getByRole("button", { name: "New matter", exact: true });
   await createBtn.waitFor({ timeout: 15_000 });
   await createBtn.click();
-  await page.getByPlaceholder("Add project name").fill(PROJECT_NAME);
+  await page.getByPlaceholder("Add matter name").fill(PROJECT_NAME);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("dialog", { name: "Add Documents", exact: true })
-    .getByRole("button", { name: "Create project", exact: true })
+    .getByRole("button", { name: "Create matter", exact: true })
     .click({ timeout: 15_000 });
   await page.getByText(PROJECT_NAME, { exact: false }).first().waitFor({ timeout: 20_000 });
-  console.log(`✓ project "${PROJECT_NAME}" created (data in local postgres)`);
+  console.log(`✓ matter "${PROJECT_NAME}" created (data in local postgres)`);
   await shot(page, "local-03-project");
 
   // 4. Upload a PDF to the library → exercises the fs storage driver's write
@@ -399,7 +399,7 @@ try {
   const relaunchLog = readFileSync(path.join(USER_DATA_DIR, "local", "logs", "postgres.log"), "utf8").slice(pgLog.length);
   assert(!/(FATAL|PANIC|database system was not properly shut down)/.test(relaunchLog),
     "warm boot must not pay crash recovery or fail");
-  console.log(`✓ returning user: relaunch on the same workspace → product in ${(warmBootMs / 1000).toFixed(1)}s, project + upload still there`);
+  console.log(`✓ returning user: relaunch on the same workspace → product in ${(warmBootMs / 1000).toFixed(1)}s, matter + upload still there`);
   await shot(page, "local-05-returning");
 
   writeFileSync(

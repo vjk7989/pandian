@@ -294,13 +294,13 @@ function UseWorkflowModalForWorkspace({ workflow, onClose, skipSelect = false }:
         wf.metadata.type === "assistant"
             ? [
                   { value: "workspace" as const, label: "Assistant" },
-                  { value: "project" as const, label: "Project assistant" },
+                  { value: "project" as const, label: "Matter assistant" },
               ]
             : [
                   { value: "workspace" as const, label: "Tabular reviews" },
                   {
                       value: "project" as const,
-                      label: "Project tabular reviews",
+                      label: "Matter tabular reviews",
                   },
               ];
 
@@ -430,7 +430,7 @@ function UseWorkflowModalForWorkspace({ workflow, onClose, skipSelect = false }:
 
                         {inProject && (
                             <div>
-                                <FieldLabel htmlFor="workflow-project">Project</FieldLabel>
+                                <FieldLabel htmlFor="workflow-project">Matter</FieldLabel>
                                 <ModalSelect
                                     id="workflow-project"
                                     value={selectedProjectId ?? ""}
@@ -444,10 +444,10 @@ function UseWorkflowModalForWorkspace({ workflow, onClose, skipSelect = false }:
                                     }}
                                     placeholder={
                                         dirLoading
-                                            ? "Loading projects..."
+                                            ? "Loading matters..."
                                             : projects.length
-                                              ? "Select project..."
-                                              : "No projects found"
+                                              ? "Select matter..."
+                                              : "No matters found"
                                     }
                                     disabled={dirLoading || projects.length === 0}
                                 />

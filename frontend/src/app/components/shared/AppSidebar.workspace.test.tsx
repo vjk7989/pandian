@@ -134,7 +134,7 @@ describe("AppSidebar workspace switcher", () => {
     expect(history.queryByRole("status", { name: "Running review review running" })).toBeNull();
   });
 
-  it("combines chats and project and standalone reviews in History by last update", async () => {
+  it("combines chats and matter and standalone reviews in History by last update", async () => {
     state.chats = [{
       id: "chat", title: "Discussion", user_id: "u1", project_id: null, is_owner: true,
       created_at: "2026-09-01T00:00:00Z", updated_at: "2026-10-14T00:00:00Z",
@@ -324,7 +324,7 @@ describe("AppSidebar workspace switcher", () => {
     // `hidden`: the open menu takes the rest of the page out of the
     // accessibility tree.
     expect(
-      screen.getByRole("button", { name: "Recent Projects", hidden: true }),
+      screen.getByRole("button", { name: "Recent Matters", hidden: true }),
     ).toHaveClass("text-xs", "font-semibold");
     expect(label).not.toHaveClass("uppercase");
     expect(label).not.toHaveClass("tracking-wider");
@@ -485,7 +485,7 @@ describe("AppSidebar workspace switcher", () => {
     expect(onToggle).toHaveBeenCalledOnce();
   });
 
-  it("loads the active workspace's recent projects, and reloads them on a switch", async () => {
+  it("loads the active workspace's recent matters, and reloads them on a switch", async () => {
     state.organizations = [ACME];
     vi.mocked(listProjectsPage).mockImplementation(async (options) =>
       options?.workspace === ACME.id
@@ -518,7 +518,7 @@ describe("AppSidebar workspace switcher", () => {
     expect(await screen.findByText("My own matter")).toBeInTheDocument();
   });
 
-  it.each(["personal", ACME.id])("paginates only projects the user created in %s", async (workspaceId) => {
+  it.each(["personal", ACME.id])("paginates only matters the user created in %s", async (workspaceId) => {
     state.workspaceId = workspaceId;
     state.organizations = [ACME];
     const ownProjects = Array.from({ length: 12 }, (_, index) =>
@@ -569,7 +569,7 @@ describe("AppSidebar workspace switcher", () => {
     expect(listProjectsPage).toHaveBeenCalledTimes(callCount);
   });
 
-  it("ignores a recent-project page from before a workspace round trip", async () => {
+  it("ignores a recent-matter page from before a workspace round trip", async () => {
     state.organizations = [ACME];
     const firstPage = Array.from({ length: 11 }, (_, i) => project(`fresh-${i}`, `Fresh ${i}`));
     let resolveOld!: (rows: ReturnType<typeof project>[]) => void;
@@ -592,18 +592,18 @@ describe("AppSidebar workspace switcher", () => {
     expect(screen.queryByText("Org matter")).not.toBeInTheDocument();
   });
 
-  it("lines the empty projects placeholder up with the Recent Projects button", async () => {
+  it("lines the empty matters placeholder up with the Recent Matters button", async () => {
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
-    const placeholder = await screen.findByText("No projects yet");
-    const button = screen.getByRole("button", { name: "Recent Projects" });
+    const placeholder = await screen.findByText("No matters yet");
+    const button = screen.getByRole("button", { name: "Recent Matters" });
     const horizontalPadding = (element: HTMLElement) =>
       [...element.classList].filter((name) => /^px-/.test(name));
     expect(horizontalPadding(placeholder)).toEqual(horizontalPadding(button));
     expect(horizontalPadding(placeholder)).toEqual(["px-1.5"]);
   });
 
-  it("does not narrow the recent projects outside a workspace provider", async () => {
+  it("does not narrow the recent matters outside a workspace provider", async () => {
     state.workspaceId = null;
     state.organizations = null;
     render(<AppSidebar isOpen onToggle={vi.fn()} />);

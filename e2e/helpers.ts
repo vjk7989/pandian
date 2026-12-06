@@ -48,7 +48,7 @@ export async function expectSavedAnswer(page: Page, expectedText: string) {
 }
 
 /**
- * Creates a new project via the "New project" modal and waits until
+ * Creates a new matter via the "New matter" modal and waits until
  * NewProjectModal's onCreated handler redirects to /projects/<id>.
  *
  * Pass `filePath` to also upload a document during creation.
@@ -79,12 +79,12 @@ export async function createProject(
     await page.goto("/projects");
     await expect(page).toHaveURL(/\/projects/, { timeout: 10_000 });
 
-    /* The Plus icon button in the header has aria-label="New project" */
-    const createBtn = page.getByRole("button", { name: "New project" });
+    /* The Plus icon button in the header has aria-label="New matter" */
+    const createBtn = page.getByRole("button", { name: "New matter" });
     await expect(createBtn).toBeVisible({ timeout: 10_000 });
     await createBtn.click();
 
-    const nameInput = page.getByPlaceholder("Project name");
+    const nameInput = page.getByPlaceholder("Matter name");
     await expect(nameInput).toBeVisible({ timeout: 5_000 });
     await nameInput.fill(projectName);
 
@@ -121,6 +121,6 @@ export async function createProject(
        The documents step's primary action is a button whose label flips to
        "Creating…" while in flight. */
     const navTimeout = filePath ? 30_000 : 15_000;
-    await page.getByRole("button", { name: "Create project" }).click();
+    await page.getByRole("button", { name: "Create matter" }).click();
     await page.waitForURL(/\/projects\/.+/, { timeout: navTimeout });
 }

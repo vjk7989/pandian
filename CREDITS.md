@@ -1,14 +1,62 @@
-# Open-source credits
+# Credits
 
-Mike is built with the work of open-source maintainers and contributors. Thank
-you for making these projects available and for the care that goes into them.
+## Based on Mike
 
-This page highlights the projects behind Mike's document tools, applications,
-infrastructure, and development workflow, including optional local integrations.
+Pandian is based on **Mike** by Open Legal Products, Inc., released under the
+MIT License. Mike is the application Pandian started from; Pandian adapts it for
+Indian advocates and runs it as a local, single-user tool. The upstream
+copyright and permission notice is kept here as the MIT License requires, and
+in [LICENSE](LICENSE):
+
+> MIT License
+>
+> Copyright (c) 2026 Open Legal Products, Inc.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+The system workflows are the content of the upstream
+[mike-workflows](https://github.com/Open-Legal-Products/mike-workflows)
+repository, which keeps its own license.
+
+## Services and tools Pandian works with
+
+| Project | How Pandian uses it |
+| --- | --- |
+| [Indian Kanoon](https://indiankanoon.org/) and its [API](https://api.indiankanoon.org/) | Search and full text of Indian judgments, with your own API token. Judgments remain the property of their courts and the service is Indian Kanoon's. |
+| [Firecrawl](https://www.firecrawl.dev/) | Optional web search and page reading, hosted or self-hosted; also the fallback for Indian Kanoon searches when no token is set. |
+| [Agent-Reach](https://github.com/Panniantong/Agent-Reach) | Optional local, read-only reader for web pages (`agent-reach read`). |
+| [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-typescript) | Runs the `cli/claude` model backend on your own Claude Code login. |
+| [Model Context Protocol SDK](https://github.com/modelcontextprotocol/typescript-sdk) | MCP connectors, and Pandian's own MCP server. |
+
+## Open-source credits
+
+Pandian is built with the work of open-source maintainers and contributors.
+Thank you for making these projects available and for the care that goes into
+them.
+
+This page highlights the projects behind Pandian's document tools,
+applications, infrastructure, and development workflow, including optional
+local integrations.
 
 ## Documents and spreadsheets
 
-| Project | How Mike uses it |
+| Project | How Pandian uses it |
 | --- | --- |
 | [LibreOffice](https://www.libreoffice.org/) | Server-side office-document conversion, including PDF renditions. |
 | [libreoffice-convert](https://github.com/elwerene/libreoffice-convert) | Node.js integration with LibreOffice's conversion tools. |
@@ -27,7 +75,7 @@ infrastructure, and development workflow, including optional local integrations.
 
 ## Application and interface
 
-| Project | How Mike uses it |
+| Project | How Pandian uses it |
 | --- | --- |
 | [Node.js](https://nodejs.org/) | JavaScript runtime for the backend and application tooling. |
 | [TypeScript](https://www.typescriptlang.org/) | Typed application code across the web app, backend, and Word add-in. |
@@ -47,7 +95,7 @@ infrastructure, and development workflow, including optional local integrations.
 
 ## AI, data, and infrastructure
 
-| Project | How Mike uses it |
+| Project | How Pandian uses it |
 | --- | --- |
 | [Pi](https://github.com/earendil-works/pi) | Desktop model streaming and recovery of local chat writes. |
 | [AI SDK](https://github.com/vercel/ai) | Language-model integrations, streaming, and tool calls. |
@@ -68,7 +116,7 @@ infrastructure, and development workflow, including optional local integrations.
 
 ## Development and testing
 
-| Project | How Mike uses it |
+| Project | How Pandian uses it |
 | --- | --- |
 | [Vitest](https://vitest.dev/) | Unit and integration tests. |
 | [Testing Library](https://testing-library.com/) and [jsdom](https://github.com/jsdom/jsdom) | Component and browser-DOM tests. |

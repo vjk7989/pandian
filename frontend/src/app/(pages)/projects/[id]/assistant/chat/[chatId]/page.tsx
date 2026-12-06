@@ -716,7 +716,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         if (!canEditContent) {
             // Only accuse somebody of lacking a role once we know they do.
             if (projectRole) {
-                setEditorGateAction("upload documents to this project");
+                setEditorGateAction("upload documents to this matter");
             }
             return;
         }
@@ -1446,7 +1446,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                     triggerClassName="h-6 w-6 text-gray-500 hover:text-gray-900"
                                     items={[
                                         {
-                                            label: "Select project",
+                                            label: "Select matter",
                                             icon: FolderOpen,
                                             onSelect: () =>
                                                 void projectPicker.openPicker(),
@@ -1459,7 +1459,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                             disabled: !canEditContent,
                                         },
                                         {
-                                            label: "Go to project page",
+                                            label: "Go to matter page",
                                             icon: ArrowUpRight,
                                             onSelect: () =>
                                                 router.push(
@@ -1758,7 +1758,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                     onClose={() => setAddDocumentsOpen(false)}
                     onSelect={(documents) => addUploadedDocuments(documents)}
                     breadcrumb={[
-                        "Projects",
+                        "Matters",
                         project.name +
                             (project.cm_number
                                 ? ` (${project.cm_number})`
@@ -1772,7 +1772,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
             <WarningPopup
                 open={!!projectPicker.error}
                 onClose={projectPicker.clearError}
-                title="Projects could not be loaded"
+                title="Matters could not be loaded"
                 message={projectPicker.error ?? ""}
             />
             <WarningPopup
@@ -1794,9 +1794,9 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 loading={projectPicker.loading}
                 selectedId={projectPicker.selectedId}
                 onSelect={projectPicker.setSelectedId}
-                breadcrumbs={["IDE", "Select project"]}
+                breadcrumbs={["IDE", "Select matter"]}
                 primaryAction={{
-                    label: "Select project",
+                    label: "Select matter",
                     type: "button",
                     onClick: selectProject,
                     disabled: !projectPicker.selectedId,

@@ -6,6 +6,44 @@ storage instead of the infrastructure bundled with Docker Compose.
 To run everything on Vercel with a Marketplace Supabase project instead, see
 [Deploy on Vercel](vercel.md).
 
+## Network exposure and single-user mode
+
+Pandian is built to run for one person on their own machine. By default it is
+in **single-user mode**: there is no login, and every request is treated as
+coming from one built-in local user, so whoever can reach the server has full
+access to every document and setting.
+
+- The backend binds to `127.0.0.1` and, unless `PANDIAN_ALLOW_REMOTE=1` is set,
+  refuses any `HOST` other than `127.0.0.1`, `localhost` or `::1` while
+  single-user mode is on.
+- Docker Compose publishes every service port (web app, backend, Supabase
+  gateway, Postgres on 54322, object storage and its console on 9000 and 9001,
+  the mail inbox and its SMTP port on 8025 and 1025, Redis) on `127.0.0.1`
+  only. The
+  backend container itself listens on all interfaces because Compose sets
+  `PANDIAN_ALLOW_REMOTE=1` for it; the loopback port mapping is what keeps it
+  private. Do not widen the port mappings.
+- To serve Pandian beyond the machine (a LAN, a VPN, the internet) you need all
+  three of these:
+  1. `PANDIAN_ALLOW_REMOTE=1`, which allows a non-loopback bind.
+  2. `PANDIAN_ALLOWED_HOSTS`, a comma-separated list of the host names you
+     serve it on (no ports). The backend accepts only these, plus `localhost`,
+     `127.0.0.1` and `::1`, in the `Host` header and answers anything else with
+     421, which blocks DNS rebinding. Under Compose put it in the root `.env`, not
+     `backend/.env`.
+  3. Your own authenticating reverse proxy in front (for example one that
+     requires a login or a client certificate). Pandian does not authenticate
+     in this mode; `PANDIAN_ALLOW_REMOTE` alone gives full access to anyone who
+     reaches the port.
+- For several users, or any public deployment (including
+  [Vercel](vercel.md)), set `PANDIAN_SINGLE_USER=0`. Sign-in, accounts,
+  organisations and the ownership checks then apply as in the upstream
+  project, and the sections below on Supabase Auth, email and single sign-on
+  apply.
+
+When you upgrade an installation, apply database migrations before starting
+the new backend (see [Upgrade order and rollback](#upgrade-order-and-rollback)).
+
 ## Prerequisites
 
 - Node.js 22.19 or newer. The backend's HTTP client (undici 8) needs it;
@@ -14,8 +52,9 @@ To run everything on Vercel with a Marketplace Supabase project instead, see
 - A Supabase project
 - A Cloudflare R2, MinIO, or other S3-compatible bucket
 - At least one supported model-provider API key, or an accessible Ollama server
-- Optional: Indian Kanoon bulk data for case-law tools without a token (each
-  user can instead add their own Indian Kanoon token in Settings > Connectors)
+- Optional: an [Indian Kanoon](indiankanoon.md) API token for case-law tools
+  (each user adds their own in Settings > Connectors; paid per request), and
+  Firecrawl for the web-search fallback ([Web search](web-search.md#firecrawl))
 - LibreOffice when DOC/DOCX-to-PDF conversion is required
 
 ## Database setup
@@ -511,10 +550,10 @@ browser uploads work from anywhere other than the machine running the stack:
   It defaults to `http://localhost:${STORAGE_PORT:-9000}`, which is correct
   only when the browser runs on the same machine. For any other host, set it
   to a URL that reaches the storage service from users' browsers: a
-  dedicated https host such as `https://storage.pandian.example` on the reverse
+  dedicated https host such as `https://storage.your-pandian.example` on the reverse
   proxy in front of Pandian, forwarded to `storage:9000` with the `Host` header
   preserved (the signature covers it). Do not use a path on the app's host
-  (`https://pandian.example/storage`): the URL is signed path-style, so the
+  (`https://your-pandian.example/storage`): the URL is signed path-style, so the
   prefix is part of the signature, and a proxy that strips it breaks the
   signature (403) while one that keeps it makes storage look for a bucket
   named `storage` (404). The storage port itself is bound to `127.0.0.1` because it carries the

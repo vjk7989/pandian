@@ -22,10 +22,12 @@ covers every other model, or all models when neither is.
   per search on top of tokens).
 - **A search service** (Pandian's search): Pandian calls the
   [Brave Search](https://brave.com/search/api/),
-  [Tavily](https://docs.tavily.com/) or
-  [DeepSeek Search](https://api-docs.deepseek.com/guides/search/) API from the
-  backend. It works with any model and needs that service's API key. Tavily
-  and DeepSeek also read pages for Pandian; with Brave, Pandian reads pages itself.
+  [Tavily](https://docs.tavily.com/),
+  [DeepSeek Search](https://api-docs.deepseek.com/guides/search/) or
+  [Firecrawl](https://www.firecrawl.dev/) API from the backend. It works with
+  any model and needs that service's API key (Firecrawl can also be
+  [self-hosted](#firecrawl) without one). Tavily, DeepSeek and Firecrawl also
+  read pages for Pandian; with Brave, Pandian reads pages itself.
 - **Off**: those models do not search.
 
 A choice never stands in for another. If a search service is chosen and no
@@ -59,6 +61,34 @@ answer's, set by the effort the assistant chooses (at most 60 searches and 100
 pages each), and together an answer's subagents make at most 150 searches and
 open at most 250 pages. A page already opened in the answer is not fetched
 again. At most, one answer makes 158 searches and opens 262 pages.
+
+## Firecrawl
+
+[Firecrawl](https://www.firecrawl.dev/) searches the web and reads pages.
+Pandian also uses it to search indiankanoon.org when no Indian Kanoon token is
+set (see [Indian Kanoon](indiankanoon.md#web-search-fallback)). Choose it
+under **Settings > Features > Web Search** and save a Firecrawl key, or:
+
+- Set `FIRECRAWL_API_KEY` in `backend/.env` for a deployment-wide key on
+  api.firecrawl.dev.
+- Or run Firecrawl yourself and set `FIRECRAWL_BASE_URL` to its address, for
+  example `http://127.0.0.1:3002`. Pandian then needs no key: settings show
+  "Self-hosted Firecrawl configured — no key needed" and Firecrawl can be
+  chosen without one. Only a valid `http://` or `https://` URL counts. Any
+  other value (a bare host, a word such as `false`) is treated as unset, so
+  Firecrawl falls back to api.firecrawl.dev and needs a key. If a key is saved or set, it is sent to
+  your Firecrawl as well.
+
+## Agent-Reach (optional page reader)
+
+[Agent-Reach](https://github.com/Panniantong/Agent-Reach) is a local command-line
+tool that can read pages a plain fetch reads badly. It is optional: Pandian
+uses it only if the `agent-reach` command is installed on the machine that runs
+the backend, and only for these hosts (and their subdomains): youtube.com,
+youtu.be, reddit.com, x.com, twitter.com, bilibili.com, xiaohongshu.com,
+linkedin.com and github.com. It is read-only: Pandian only ever runs
+`agent-reach read <url>`. If it is missing or fails, the page reader fetches
+the page itself. There is no setting for it.
 
 ## Search service keys
 
