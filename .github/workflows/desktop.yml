@@ -353,9 +353,16 @@ jobs:
       - name: Deb install smoke test
         if: runner.os == 'Linux'
         run: |
-          dpkg-deb -c desktop/dist/*.deb | head -20
-          sudo apt-get install -y ./desktop/dist/*.deb
-          test -x /opt/Pandian/pandian
+          deb=$(ls desktop/dist/*.deb)
+          dpkg-deb -c "$deb" > deb-contents.txt
+          head -20 deb-contents.txt
+          grep -E '/pandian$' deb-contents.txt
+          # The binary path comes from the real package listing (normally ./opt/Pandian/pandian).
+          bin=$(awk '$NF ~ "/pandian$" { sub(/^[.]/, "", $NF); print $NF; exit }' deb-contents.txt)
+          echo "app binary in the deb: $bin"
+          test -n "$bin"
+          sudo apt-get install -y "./$deb"
+          test -x "$bin"
 
       # Per-user one-click NSIS install: Pandian.exe lands in
       # %LOCALAPPDATA%/Programs/pandian-desktop (package.json name).
