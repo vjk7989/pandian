@@ -1,4 +1,4 @@
-# CI for the portable desktop app and the macOS-only bundled web stack.
+# CI for the portable desktop app and the bundled web stack (macOS, Windows, Linux).
 #
 # Until this workflow existed nothing in CI ran a line of desktop/, so the
 # branch drifted from main silently: main merged a migration written for
@@ -26,9 +26,10 @@
 # first launch shows there, and a loopback page standing in for a
 # self-hosted server.
 #
-# The packaged job runs on macos-15 and windows-2025 (NSIS installer, silent
-# install smoke test); the two workspace suites that need POSIX tools stay
-# macOS-only. The unit job also runs on windows-2025 (bundled Postgres, same tests), and
+# The packaged job runs on macos-15, windows-2025 (NSIS installer, silent
+# install smoke test) and ubuntu-24.04 (deb and AppImage under xvfb, deb install
+# smoke test); the two workspace suites that need POSIX tools skip Windows.
+# The unit job also runs on windows-2025 and ubuntu-24.04 (bundled Postgres, same tests), and
 # native-windows fetches the whole Windows stack and audits its DLL closure
 # and versions. The bash scripts
 # are run as `bash desktop/scripts/x.sh` on Windows, never through `npm run`,
@@ -111,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        os: [macos-15, windows-2025, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -209,7 +210,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        os: [macos-15, windows-2025, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -231,8 +232,10 @@ jobs:
 
       # GoTrue has no usable macOS release binary (the darwin-arm64 asset is
       # Linux ELF — see fetch-local-stack.sh), so the pinned tag is built
-      # from source; on Windows too. Cached with the other binaries below.
+      # from source; on Windows too. Linux uses the release asset, so no Go
+      # there. Cached with the other binaries below.
       - uses: actions/setup-go@v7
+        if: runner.os != 'Linux'
         with:
           go-version: stable
           cache: false
@@ -299,17 +302,23 @@ jobs:
           MAC_DIST_DIR=$(node -p 'process.arch === "arm64" ? "mac-arm64" : "mac"')
           PANDIAN_NATIVE_BIN="$PWD/desktop/dist/$MAC_DIST_DIR/Pandian.app/Contents/Resources/local-stack/bin" node --test --test-name-pattern='actual PostgREST input' desktop/src/local/postgrest-linkage.test.js
 
-      - name: Packaged first-run + returning-user e2e
-        run: npm run e2e:local --prefix desktop
+      # Ubuntu 24.04 blocks the unprivileged user namespaces Electron's sandbox
+      # needs; Linux e2e runs under a virtual display.
+      - name: Allow Electron's sandbox on Ubuntu 24.04
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-      # The next two suites need POSIX tools, so they run on macOS only.
+      - name: Packaged first-run + returning-user e2e
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run e2e:local --prefix desktop
+
+      # The next two suites need POSIX tools, so they skip Windows.
       - name: Model tool call and saved answer through the full desktop workspace
-        if: runner.os == 'macOS'
-        run: npm run e2e:workspace-pi --prefix desktop
+        if: runner.os != 'Windows'
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run e2e:workspace-pi --prefix desktop
 
       - name: Interrupted, unsaved, stopped and refused turns through the full desktop workspace
-        if: runner.os == 'macOS'
-        run: npm run e2e:pi-recovery --prefix desktop
+        if: runner.os != 'Windows'
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run e2e:pi-recovery --prefix desktop
 
       - name: Upload e2e artifacts (screenshots, summary)
         if: always()
@@ -328,6 +337,25 @@ jobs:
           path: desktop/dist/*.exe
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload the Linux packages
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pandian-linux-packages
+          path: |
+            desktop/dist/*.deb
+            desktop/dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+      # electron-builder's deb installs under /opt/<productName>.
+      - name: Deb install smoke test
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb -c desktop/dist/*.deb | head -20
+          sudo apt-get install -y ./desktop/dist/*.deb
+          test -x /opt/Pandian/pandian
 
       # Per-user one-click NSIS install: Pandian.exe lands in
       # %LOCALAPPDATA%/Programs/pandian-desktop (package.json name).
