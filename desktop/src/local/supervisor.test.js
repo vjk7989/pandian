@@ -85,3 +85,19 @@ test("refuses to start the backend on an Electron whose Node is below the backen
   // The Node this test runs on (the same floor applies to it).
   assert.doesNotThrow(() => assertBackendNodeSupported(backendDir));
 });
+
+test("findSoffice looks in the platform's LibreOffice locations", () => {
+  const { findSoffice } = require("./supervisor");
+  const env = { ProgramFiles: "C:/Program Files", "ProgramFiles(x86)": "C:/Program Files (x86)" };
+  const only = (target) => (p) => p === target;
+  const x86 = path.win32.join("C:/Program Files (x86)", "LibreOffice", "program", "soffice.exe");
+  assert.equal(findSoffice("win32", env, only(x86)), x86);
+  assert.equal(findSoffice("win32", {}, () => true), null, "no Program Files variables, nothing to check");
+  assert.equal(findSoffice("win32", env, () => false), null);
+  for (const p of ["/usr/bin/soffice", "/usr/bin/libreoffice", "/usr/lib/libreoffice/program/soffice"]) {
+    assert.equal(findSoffice("linux", {}, only(p)), p);
+  }
+  const mac = "/Applications/LibreOffice.app/Contents/MacOS/soffice";
+  assert.equal(findSoffice("darwin", {}, only(mac)), mac);
+  assert.equal(findSoffice("darwin", {}, only("/usr/bin/soffice")), null, "macOS ignores Linux paths");
+});
