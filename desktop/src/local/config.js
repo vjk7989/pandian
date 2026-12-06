@@ -56,13 +56,21 @@ function stackPaths(app, platform = process.platform) {
 
 // Per-install mutable state, quarantined under userData/local so wiping it
 // resets the local product without touching shell settings.
-// Linux keeps it under the XDG data directory instead (ADR-22); macOS and
-// Windows stay under Electron's userData.
+// Linux keeps it under the XDG data directory and Windows under %LOCALAPPDATA%
+// (a live Postgres cluster does not belong in a roaming profile), both ADR-22;
+// macOS stays under Electron's userData. PANDIAN_USER_DATA_DIR (an isolated
+// test or demo profile) keeps everything under that directory on every OS.
 function dataPaths(app, platform = process.platform, env = process.env) {
-  const xdg = env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : null;
-  const root = platform === "linux"
-    ? path.join(xdg ?? path.join(app.getPath("home"), ".local", "share"), "Pandian", "local")
-    : path.join(app.getPath("userData"), "local");
+  const isolated = Boolean(env.PANDIAN_USER_DATA_DIR);
+  let root = path.join(app.getPath("userData"), "local");
+  if (!isolated && platform === "linux") {
+    const xdg = env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : null;
+    root = path.join(xdg ?? path.join(app.getPath("home"), ".local", "share"), "Pandian", "local");
+  } else if (!isolated && platform === "win32") {
+    // Windows environment names are case-insensitive.
+    const key = Object.keys(env).find((k) => k.toUpperCase() === "LOCALAPPDATA");
+    if (key && env[key]) root = path.join(env[key], "Pandian", "local");
+  }
   return {
     root,
     pgdata: path.join(root, "pgdata"),

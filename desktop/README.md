@@ -265,7 +265,9 @@ and rejects browser requests. Keys remain in the server processes; no placeholde
 key or Supabase token is baked into frontend JavaScript. Documents are plain files
 under `userData/local/storage` (backend `STORAGE_DRIVER=fs`); downloads use
 expiring HMAC blob-token URLs instead of S3 presigning. Postgres data lives
-in `userData/local/pgdata`; each service logs to `userData/local/logs/`.
+in `userData/local/pgdata`; each service logs to `userData/local/logs/`. On Windows the `local` directory is `%LOCALAPPDATA%\Pandian\local` and on
+Linux `$XDG_DATA_HOME/Pandian/local` (default `~/.local/share/Pandian/local`),
+unless `PANDIAN_USER_DATA_DIR` is set.
 
 ```bash
 npm run local:fetch    # once: postgres + postgrest binaries, gotrue built from source (needs go)
@@ -336,9 +338,11 @@ first. New clusters use the builtin `C.UTF-8` locale.
 non-thread-safe default-locale lookup when no locale variable is set, and the
 runtime's threads race on it and abort (ADR-23).
 
-**Data and logs.** The workspace lives under `%APPDATA%\Pandian\local`:
-`pgdata`, `storage`, `secrets.json` and `logs\`. Each service logs to
-`logs\<service>.log`; if the stack fails to start, the error and stack are
+**Data and logs.** The workspace lives under `%LOCALAPPDATA%\Pandian\local`,
+not the roaming profile, because it holds a live Postgres cluster: `pgdata`,
+`storage`, `secrets.json` and `logs\`. (Settings stay in `%APPDATA%\Pandian`.
+With `PANDIAN_USER_DATA_DIR` set, as the test suites do, everything stays under
+that directory.) Each service logs to `%LOCALAPPDATA%\Pandian\local\logs\<service>.log`; if the stack fails to start, the error and stack are
 appended to `logs\boot.log`, which is the first place to look.
 
 **Ports.** The services bind to fixed loopback ports 42810-42815. If the
