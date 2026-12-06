@@ -56,8 +56,13 @@ function stackPaths(app, platform = process.platform) {
 
 // Per-install mutable state, quarantined under userData/local so wiping it
 // resets the local product without touching shell settings.
-function dataPaths(app) {
-  const root = path.join(app.getPath("userData"), "local");
+// Linux keeps it under the XDG data directory instead (ADR-22); macOS and
+// Windows stay under Electron's userData.
+function dataPaths(app, platform = process.platform, env = process.env) {
+  const xdg = env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : null;
+  const root = platform === "linux"
+    ? path.join(xdg ?? path.join(app.getPath("home"), ".local", "share"), "Pandian", "local")
+    : path.join(app.getPath("userData"), "local");
   return {
     root,
     pgdata: path.join(root, "pgdata"),

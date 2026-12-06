@@ -141,13 +141,14 @@ function functionBody(source, name) {
   throw new Error(`unbalanced braces in ${name}`);
 }
 
-test("STATIC GUARD: localStackAvailable allows darwin/arm64 and win32/x64 only", () => {
+test("STATIC GUARD: localStackAvailable allows darwin/arm64, win32/x64 and linux/x64 only", () => {
   const body = functionBody(read("main.js"), "localStackAvailable");
   const gate = body.split("\n").find((l) => l.includes("supported ="));
   assert.ok(gate, "a `supported =` platform gate line");
   assert.match(gate, /isMac\s*&&\s*process\.arch\s*===\s*"arm64"/);
   assert.match(gate, /process\.platform\s*===\s*"win32"\s*&&\s*process\.arch\s*===\s*"x64"/);
-  assert.doesNotMatch(body, /linux/i, "no linux condition");
+  assert.match(gate, /process\.platform\s*===\s*"linux"\s*&&\s*process\.arch\s*===\s*"x64"/);
+  assert.doesNotMatch(gate, /linux"[^)]*"arm64"/, "no linux/arm64");
   assert.doesNotMatch(gate, /"x64"[^)]*isMac|isMac[^)]*"x64"/, "no darwin/x64");
   assert.doesNotMatch(gate, /win32"[^)]*"arm64"/, "no win32/arm64");
   assert.match(body, /if \(!supported\) return false;/);
