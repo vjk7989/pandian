@@ -2,7 +2,7 @@
 // package-desktop's script sequence, check-app-size's layouts and path guard,
 // and the electron-builder / package.json wiring.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -268,11 +268,26 @@ test("the local stack is a top-level extraResource, so Windows ships it like Mac
   assert.deepEqual(localConfig.files, ["src/**/*", "!src/**/*.test.*", "package.json"]);
 });
 
-test("the mac block and shared keys are unchanged from HEAD", () => {
-  const head = JSON.parse(execFileSync("git", ["show", "HEAD:desktop/electron-builder.local.json"], { cwd: desktop, encoding: "utf8" }));
-  assert.deepEqual(localConfig.mac, head.mac);
+// The config as it was at 9ffc79ec, before the Windows blocks were added.
+const BASELINE = {
+  appId: "com.vjk7989.pandian",
+  productName: "Pandian",
+  directories: { output: "dist" },
+  files: ["src/**/*", "!src/**/*.test.*", "package.json"],
+  extraResources: [{ from: "local-stack", to: "local-stack", filter: ["**/*"] }],
+  mac: {
+    category: "public.app-category.productivity",
+    target: ["dir"],
+    identity: "-",
+    icon: "assets/icon-1024.png",
+  },
+};
+
+test("the mac block and shared keys equal the 9ffc79ec baseline plus only win and nsis", () => {
+  assert.deepEqual(localConfig.mac, BASELINE.mac);
   const { win, nsis, ...rest } = localConfig;
-  assert.deepEqual(rest, head);
+  assert.ok(win && nsis);
+  assert.deepEqual(rest, BASELINE);
 });
 
 test("dist:local targets the host OS; the signed scripts still force --mac", () => {
