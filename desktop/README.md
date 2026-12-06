@@ -363,6 +363,55 @@ characters (259 minus room for the install prefix), which
 not run on Windows. The set-up screen ("Set up Pandian on this Mac") is
 macOS-only; on Windows the first launch goes straight to the progress page.
 
+## Self-contained local mode on Linux
+
+The same local stack runs on Linux x64 only, on glibc-based distributions. CI
+tests it on Ubuntu 24.04.
+
+**Packages.** The Linux build produces a `.deb` and an AppImage. The `.deb`
+installs under `/opt/Pandian` (electron-builder uses the product name), with
+the executable at `/opt/Pandian/pandian`; CI reads the real path from the
+package listing before it checks the install. The AppImage runs from wherever
+you put it, after `chmod +x`.
+
+**Ubuntu 24.04 and the sandbox.** Ubuntu 24.04 restricts unprivileged user
+namespaces through AppArmor, which Electron's sandbox needs, so the app may not
+start. Either allow them system-wide:
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+```
+
+(add `kernel.apparmor_restrict_unprivileged_userns=0` to a file in
+`/etc/sysctl.d/` to keep it across reboots), or add an AppArmor profile for the
+installed `/opt/Pandian/pandian` binary that grants the `userns` permission.
+CI uses the sysctl on its Ubuntu 24.04 runner before the packaged e2e, which
+runs under a virtual display (`xvfb-run`).
+
+**Data and logs.** The workspace lives under `$XDG_DATA_HOME/Pandian/local`,
+falling back to `~/.local/share/Pandian/local`: `pgdata`, `storage`,
+`secrets.json` and `logs/`. Each service logs to `logs/<service>.log`; if the
+stack fails to start, the error and stack are appended to `logs/boot.log`.
+Settings stay in Electron's user data directory. With `PANDIAN_USER_DATA_DIR`
+set, as the test suites do, everything stays under that directory instead.
+Uninstalling keeps the workspace.
+
+**Building from source.** Node 22.19 or newer and bash are enough; there is no
+Go step, because `local:fetch` downloads the official GoTrue and PostgREST
+release binaries. Staging drops the musl-only native packages, which are dead
+weight under Electron's glibc.
+
+**Extraction.** On Linux the backend normally launches its document-extraction
+child through `prlimit` with an address-space limit. Under Electron that limit
+is omitted, because Electron's V8 reserves far more virtual address space at
+startup and the child would crash with SIGTRAP; the data limit, core limit and
+heap cap still apply (ADR-24).
+
+**Ports.** The services bind to the same fixed loopback ports, 42810-42815.
+
+**OpenSSL.** The bundled Postgres build ships OpenSSL 1.1, used only by the
+`pgcrypto` extension (ADR-22).
+
 ## Signing & notarization (for a distributable release)
 
 The development builds use an ad-hoc signature for local testing. To hand a `.dmg` to end users
