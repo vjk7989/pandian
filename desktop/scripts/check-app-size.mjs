@@ -37,10 +37,12 @@ const PARTS = [
 ];
 const TOTAL_BUDGET = BUDGETS.total;
 // Windows MAX_PATH allows 259 characters plus the terminator. The per-user
-// NSIS install root is C:Users<user>AppDataLocalProgramsPandian:
-// "C:Users\" is 9, a SAM account name at most 20, and
-// "AppDataLocalProgramsPandian\" is 32, so the root takes at most 61.
-const MAX_PATH_LENGTH = 259 - (9 + 20 + 32); // 198
+// NSIS install root is C:\Users\<user>\AppData\Local\Programs\pandian-desktop\
+// (the folder is package.json "name", not productName): "C:\Users\" is 9, a
+// SAM account name at most 20, and "\AppData\Local\Programs\pandian-desktop\"
+// is 40, so the root takes at most 69. The longest path today is 187, so this
+// passes with a 3-character margin: a known tight spot.
+const MAX_PATH_LENGTH = 259 - (9 + 20 + 40); // 190
 
 const counted = new Set();
 function diskUsage(target) {

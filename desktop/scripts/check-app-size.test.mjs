@@ -32,12 +32,12 @@ test("accepts a win-unpacked layout within budget", () => {
   assert.match(result.stdout, /Electron runtime/);
 });
 
-test("fails and lists local-stack paths over 198 characters", () => {
+test("fails and lists local-stack paths over 190 characters", () => {
   const root = winUnpacked(true);
   const result = run(root);
   fs.rmSync(root, { recursive: true, force: true });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /exceed 198 characters/);
+  assert.match(result.stderr, /exceed 190 characters/);
   assert.match(result.stderr, /resources\/local-stack\/app\/backend\/d{40}/);
 });
 

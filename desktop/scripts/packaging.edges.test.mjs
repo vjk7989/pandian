@@ -12,7 +12,7 @@ const desktop = path.join(import.meta.dirname, "..");
 const sizeScript = path.join(import.meta.dirname, "check-app-size.mjs");
 const packageScript = path.join(import.meta.dirname, "package-desktop.mjs");
 const MiB = 1024 * 1024;
-const LIMIT = 198;
+const LIMIT = 190;
 
 const tempRoot = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 const runSize = (root) => spawnSync(process.execPath, [sizeScript, root], { encoding: "utf8" });
@@ -55,9 +55,9 @@ function pathOfLength(prefix, length) {
 
 const STACK = "resources/local-stack/app/backend/";
 
-// --- check-app-size: the 198-character guard -------------------------------
+// --- check-app-size: the 190-character guard -------------------------------
 
-test("a local-stack path of exactly 198 characters passes", () => {
+test("a local-stack path of exactly 190 characters passes", () => {
   const root = winTreeWithFile(pathOfLength(STACK, LIMIT));
   const result = runSize(root);
   fs.rmSync(root, { recursive: true, force: true });
@@ -65,14 +65,14 @@ test("a local-stack path of exactly 198 characters passes", () => {
   assert.doesNotMatch(result.stderr, /exceed/);
 });
 
-test("a local-stack path of 199 characters fails and is printed with its length", () => {
+test("a local-stack path of 191 characters fails and is printed with its length", () => {
   const relative = pathOfLength(STACK, LIMIT + 1);
   const root = winTreeWithFile(relative);
   const result = runSize(root);
   fs.rmSync(root, { recursive: true, force: true });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /1 path\(s\) under resources\/local-stack exceed 198 characters/);
-  assert.ok(result.stderr.includes(`  199 ${relative}`), result.stderr);
+  assert.match(result.stderr, /1 path\(s\) under resources\/local-stack exceed 190 characters/);
+  assert.ok(result.stderr.includes(`  191 ${relative}`), result.stderr);
 });
 
 // On POSIX a backslash is not a separator, so the backslash spelling names a different path.
@@ -99,16 +99,16 @@ test("lists the longest offenders first and at most ten", () => {
   const backend = path.join(root, "resources", "local-stack", "app", "backend");
   const deep = path.join(backend, ...Array(3).fill("d".repeat(40)));
   fs.mkdirSync(deep, { recursive: true });
-  // 12 files whose names make paths of 199..210 characters.
+  // 12 files whose names make paths of 191..202 characters.
   const base = `${STACK}${Array(3).fill("d".repeat(40)).join("/")}/`.length;
-  for (let i = 0; i < 12; i += 1) fs.writeFileSync(path.join(deep, "f".repeat(199 - base + i)), "x");
+  for (let i = 0; i < 12; i += 1) fs.writeFileSync(path.join(deep, "f".repeat(191 - base + i)), "x");
   const result = runSize(root);
   fs.rmSync(root, { recursive: true, force: true });
   assert.equal(result.status, 1);
   const lengths = result.stderr.split("\n").filter((line) => /^ {2}\d+ /.test(line)).map((line) => Number(line.trim().split(" ")[0]));
   assert.equal(lengths.length, 10);
   assert.deepEqual(lengths, [...lengths].sort((a, b) => b - a));
-  assert.equal(lengths[0], 210);
+  assert.equal(lengths[0], 202);
   assert.match(result.stderr, /^12 path\(s\)/m);
 });
 
