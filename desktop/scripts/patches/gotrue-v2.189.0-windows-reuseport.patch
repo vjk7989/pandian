@@ -1,0 +1,77 @@
+diff --git a/cmd/reuseport_unix.go b/cmd/reuseport_unix.go
+new file mode 100644
+index 0000000..9b36ea4
+--- /dev/null
++++ b/cmd/reuseport_unix.go
+@@ -0,0 +1,20 @@
++//go:build !windows
++
++package cmd
++
++import (
++	"syscall"
++
++	"golang.org/x/sys/unix"
++)
++
++// reusePortControl sets SO_REUSEPORT on the listening socket.
++func reusePortControl(network, address string, c syscall.RawConn) error {
++	var serr error
++	if err := c.Control(func(fd uintptr) {
++		serr = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_REUSEPORT, 1) // #nosec G115
++	}); err != nil {
++		return err
++	}
++	return serr
++}
+diff --git a/cmd/reuseport_windows.go b/cmd/reuseport_windows.go
+new file mode 100644
+index 0000000..d0f77b5
+--- /dev/null
++++ b/cmd/reuseport_windows.go
+@@ -0,0 +1,10 @@
++//go:build windows
++
++package cmd
++
++import "syscall"
++
++// reusePortControl is a no-op: Windows has no SO_REUSEPORT.
++func reusePortControl(network, address string, c syscall.RawConn) error {
++	return nil
++}
+diff --git a/cmd/serve_cmd.go b/cmd/serve_cmd.go
+index e6c8db6..1d12f06 100644
+--- a/cmd/serve_cmd.go
++++ b/cmd/serve_cmd.go
+@@ -5,11 +5,8 @@ import (
+ 	"net"
+ 	"net/http"
+ 	"sync"
+-	"syscall"
+ 	"time"
+ 
+-	"golang.org/x/sys/unix"
+-
+ 	"github.com/pkg/errors"
+ 	"github.com/sirupsen/logrus"
+ 	"github.com/spf13/cobra"
+@@ -187,17 +184,7 @@ func serve(ctx context.Context) {
+ 		}
+ 	}()
+ 
+-	lc := net.ListenConfig{
+-		Control: func(network, address string, c syscall.RawConn) error {
+-			var serr error
+-			if err := c.Control(func(fd uintptr) {
+-				serr = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_REUSEPORT, 1) // #nosec G115
+-			}); err != nil {
+-				return err
+-			}
+-			return serr
+-		},
+-	}
++	lc := net.ListenConfig{Control: reusePortControl}
+ 	listener, err := lc.Listen(ctx, "tcp", addr)
+ 	if err != nil {
+ 		log.WithError(err).Fatal("http server listen failed")
