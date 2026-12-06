@@ -20,8 +20,10 @@ test -f frontend/.next/standalone/frontend/server.js || { echo "run local:build 
 # Also cover cached fetch output when staging directly. This must precede
 # electron-builder signing; rewriting a signed release invalidates its seal.
 case "$(uname -s)" in
+  Darwin) node desktop/scripts/relocate-postgrest.mjs desktop/local-stack/bin ;;
   MINGW*|MSYS*) node desktop/scripts/win-dll-closure.mjs desktop/local-stack/bin ;;
-  *) node desktop/scripts/relocate-postgrest.mjs desktop/local-stack/bin ;;
+  Linux) ;; # the static PostgREST build links nothing outside itself: no relocation
+  *) echo "Unsupported platform $(uname -s): staging runs on macOS, Linux or Windows (Git Bash)" >&2; exit 1 ;;
 esac
 
 APP="desktop/local-stack/app"
