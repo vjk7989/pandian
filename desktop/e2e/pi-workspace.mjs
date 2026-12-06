@@ -30,10 +30,13 @@ export async function launchWorkspace(userData, env = {}, args = []) {
  */
 export async function openAssistant(app) {
   const page = await app.firstWindow();
-  const setup = page.getByRole("heading", { name: FILE_ACCESS_HEADING });
   const input = page.getByPlaceholder("How can I help?");
-  await setup.or(input).first().waitFor({ timeout: 120_000 });
-  if (await setup.isVisible()) await continueSetup(page).catch(() => {});
+  // The set-up screen is macOS-only; elsewhere the boot page leads straight on.
+  if (process.platform === "darwin") {
+    const setup = page.getByRole("heading", { name: FILE_ACCESS_HEADING });
+    await setup.or(input).first().waitFor({ timeout: 120_000 });
+    if (await setup.isVisible()) await continueSetup(page).catch(() => {});
+  }
   // The local stack boots behind the set-up screen; wait for the product.
   await page.waitForURL(/\/(assistant|onboarding\/profile)/, { timeout: 120_000 });
   await completeOnboardingIfRequired(page);
