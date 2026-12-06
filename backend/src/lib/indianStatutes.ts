@@ -43,7 +43,8 @@ function normalizeAct(act: string): string | null {
 function normalizeSection(section: string): string {
   return section
     .replace(/\s+/g, "")
-    .replace(/^(\d+)([a-z]+)/, (_m, n: string, l: string) => n + l.toUpperCase());
+    .replace(/\([^)]*\)/g, (g) => g.toLowerCase())
+    .replace(/^(\d+)([a-z]+)/i, (_m, n: string, l: string) => n + l.toUpperCase());
 }
 
 const ROWS = (data as { rows: StatuteMapping[] }).rows;

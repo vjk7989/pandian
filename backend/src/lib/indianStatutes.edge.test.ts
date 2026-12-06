@@ -107,6 +107,13 @@ describe("mapSection edge cases", () => {
     }
   });
 
+  it("lowercases letters inside parentheses and uppercases the base suffix", () => {
+    expect(mapSection("BNS", "125(A)")?.to).toEqual({ act: "IPC", section: "337" });
+    expect(mapSection("BNS", "137(1)(B)")?.to).toEqual({ act: "IPC", section: "361" });
+    expect(mapSection("CrPC", "436a")?.to).toEqual({ act: "BNSS", section: "479" });
+    expect(mapSection("BNS", "125(C)")).toBeNull();
+  });
+
   it("keeps acts apart when the same section number exists in two acts", () => {
     expect(mapSection("IPC", "354")?.to).toEqual({ act: "BNS", section: "74" });
     expect(mapSection("CrPC", "354")?.to).toEqual({ act: "BNSS", section: "393" });
