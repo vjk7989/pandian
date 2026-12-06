@@ -330,7 +330,7 @@ jobs:
           retention-days: 7
 
       # Per-user one-click NSIS install: Pandian.exe lands in
-      # %LOCALAPPDATA%ProgramsPandian.
+      # %LOCALAPPDATA%/Programs/Pandian.
       - name: Installer smoke test
         if: runner.os == 'Windows'
         shell: pwsh
@@ -338,5 +338,5 @@ jobs:
           $setup = Get-Item desktop/dist/*.exe
           $process = Start-Process $setup.FullName -ArgumentList "/S" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
-          $binary = Join-Path $env:LOCALAPPDATA "ProgramsPandianPandian.exe"
+          $binary = Join-Path $env:LOCALAPPDATA 'Programs' 'Pandian' 'Pandian.exe'
           if (-not (Test-Path $binary)) { throw "Installed app not found at $binary" }
