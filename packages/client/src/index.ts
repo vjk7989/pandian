@@ -35,3 +35,4 @@ export * from "./sentryEvent";
 export * from "./sentryPrivacy";
 
 export * from "./sentryVolume";
+export * from "./hostAllow";

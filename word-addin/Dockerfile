@@ -63,6 +63,9 @@ FROM node:22-slim
 WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY word-addin/server.mjs ./server.mjs
-ENV NODE_ENV=production PORT=3200
+# A container must listen on every interface; publish the port on 127.0.0.1
+# (or list the names clients use in PANDIAN_ALLOWED_HOSTS, or set
+# PANDIAN_SINGLE_USER=0 for a hosted multi-user deployment).
+ENV NODE_ENV=production PORT=3200 PANDIAN_ALLOW_REMOTE=1
 EXPOSE 3200
 CMD ["node", "server.mjs"]

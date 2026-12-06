@@ -1010,3 +1010,24 @@ of on the next fresh install.
 
 See [Safe local testing](safe-local-testing.md), the [security policy](../SECURITY.md),
 and [Troubleshooting](troubleshooting.md) for related guidance.
+
+### Host guard (single-user mode)
+
+In single-user local mode (the default) both the backend and the web app answer
+only requests whose `Host` is `localhost`, `127.0.0.1` or `::1`, plus the names
+in `PANDIAN_ALLOWED_HOSTS` (comma-separated, no wildcards); anything else gets
+HTTP 421. This stops a malicious site from using DNS rebinding to reach the
+local user's data. The Word add-in's host server (`word-addin/server.mjs`)
+applies the same list, and in single-user mode it binds `127.0.0.1` unless
+`PANDIAN_ALLOW_REMOTE=1` (its container image sets that, so publish its port on
+`127.0.0.1`). A deployment reached under another name must list it in
+`PANDIAN_ALLOWED_HOSTS` for the backend, the frontend and the add-in host.
+Under Docker Compose both services read `PANDIAN_SINGLE_USER` and
+`PANDIAN_ALLOWED_HOSTS` from the **root** `.env` (Compose passes them on), not
+from `backend/.env`. A hosted multi-user deployment, which authenticates every
+request, sets `PANDIAN_SINGLE_USER=0` on every service, which turns the guard
+off.
+
+Next's redirects for the removed sign-in paths (`/login`, `/signup`, ...)
+answer before the guard runs: they carry a fixed relative `Location: /` and no
+data, so this is accepted.
