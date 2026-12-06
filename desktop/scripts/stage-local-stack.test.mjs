@@ -22,7 +22,7 @@ const fwd = (p) => p.replaceAll('\\', '/');
 const roots = [];
 after(() => { for (const r of roots) fs.rmSync(r, { recursive: true, force: true }); });
 
-function stage(unameS, { postgres = 'postgres' } = {}) {
+function stage(unameS, { postgres = 'postgres', stop = 'stage-source-notices.mjs', musl = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-test-'));
   roots.push(root);
   const put = (rel, body = '#!/bin/sh'+String.fromCharCode(10), mode = 0o755) => {
@@ -36,16 +36,28 @@ function stage(unameS, { postgres = 'postgres' } = {}) {
   put('backend/dist/index.js');
   put('backend/dist/workflow-catalog/catalog.json');
   put('frontend/.next/standalone/frontend/server.js');
+  // Inputs the later copy steps need when the run is not stopped early.
+  for (const f of ['package.json', 'package-lock.json', 'schema.sql', 'scripts/check-node-version.cjs', 'migrations/1.sql']) put(`backend/${f}`, '{}');
+  put('frontend/.next/standalone/frontend/node_modules/x/index.js', '');
   const log = path.join(root, 'node.log');
   fs.writeFileSync(log, '');
   put('stubs/uname', `#!/usr/bin/env bash\necho "${unameS}"\n`);
-  put('stubs/node', `#!/usr/bin/env bash\necho "node $*" >> "${fwd(log)}"\ncase "$1" in *stage-source-notices.mjs) exit 99 ;; esac\n`);
+  put('stubs/node', `#!/usr/bin/env bash\necho "node $*" >> "${fwd(log)}"\ncase "$1" in *${stop}) exit 99 ;; -p) echo ;; esac\n`);
+  // `npm ci` in the staged backend installs, among others, the musl natives.
+  const installed = musl
+    ? ['@napi-rs/canvas-linux-x64-gnu', '@napi-rs/canvas-linux-x64-musl', '@img/sharp-linux-x64', '@img/sharp-linuxmusl-x64', 'foo-musl', 'musl-free', '@s/foo-musleabihf']
+    : [];
+  put('stubs/npm', `#!/usr/bin/env bash\nif [ "$1" = ci ]; then mkdir -p node_modules ${installed.map((d) => `node_modules/${d}`).join(' ')}; fi\n`);
   const PATH = [fwd(path.join(root, 'stubs')), ...(GIT_USR_BIN ? [GIT_USR_BIN] : []), process.env.PATH ?? process.env.Path].join(path.delimiter);
   const r = spawnSync(BASH, [fwd(path.join(root, 'desktop', 'scripts', 'stage-local-stack.sh'))], {
     cwd: root, env: { PATH, HOME: fwd(root) }, encoding: 'utf8',
   });
   assert.ifError(r.error);
-  return { status: r.status, stderr: r.stderr, calls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) };
+  const modules = path.join(root, 'desktop', 'local-stack', 'app', 'backend', 'node_modules');
+  const left = fs.existsSync(modules)
+    ? fs.readdirSync(modules).flatMap((n) => (n.startsWith('@') ? fs.readdirSync(path.join(modules, n)).map((m) => `${n}/${m}`) : [n])).sort()
+    : [];
+  return { status: r.status, stderr: r.stderr, stdout: r.stdout, left, calls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) };
 }
 
 const native = (calls) => calls.filter((c) => /relocate-postgrest|win-dll-closure/.test(c));
@@ -74,4 +86,20 @@ test('an unsupported OS fails clearly before staging anything', () => {
   assert.notEqual(r.status, 99);
   assert.match(r.stderr, /Unsupported platform FreeBSD/);
   assert.deepEqual(native(r.calls), []);
+});
+
+test('Linux drops the musl-only native packages from the staged backend and keeps the gnu ones', () => {
+  const r = stage('Linux', { stop: 'never-matches', musl: true });
+  assert.equal(r.status, 0, `${r.stderr}${r.stdout}`);
+  assert.deepEqual(r.left, ['@img/sharp-linux-x64', '@napi-rs/canvas-linux-x64-gnu', 'musl-free']);
+  assert.match(r.stdout, /removing @napi-rs\/canvas-linux-x64-musl/);
+  assert.match(r.stdout, /removing foo-musl/);
+});
+
+test('macOS and Windows leave every native package alone', () => {
+  for (const [os_, exe] of [['Darwin', 'postgres'], ['MINGW64_NT-10.0-26100', 'postgres.exe']]) {
+    const r = stage(os_, { postgres: exe, stop: 'never-matches', musl: true });
+    assert.equal(r.status, 0, `${os_}: ${r.stderr}${r.stdout}`);
+    assert.equal(r.left.length, 7, `${os_}: ${r.left}`);
+  }
 });

@@ -59,6 +59,20 @@ fi
 echo "==> backend: bundle dist and keep only the packages loaded from disk"
 node desktop/scripts/bundle-backend.mjs "$APP/backend"
 
+# Linux: Electron is glibc, so the musl builds of native packages are dead weight
+# (npm installs both because some, like @napi-rs/canvas, declare no libc).
+# Package directories only (node_modules/x and node_modules/@scope/x); the gnu
+# builds are never matched.
+if [ "$(uname -s)" = "Linux" ]; then
+  echo "==> backend: drop musl-only native packages"
+  for dir in "$APP"/backend/node_modules/*-musl "$APP"/backend/node_modules/*-musleabihf "$APP"/backend/node_modules/*linuxmusl* \
+    "$APP"/backend/node_modules/@*/*-musl "$APP"/backend/node_modules/@*/*-musleabihf "$APP"/backend/node_modules/@*/*linuxmusl*; do
+    [ -d "$dir" ] || continue
+    echo "    removing ${dir#"$APP"/backend/node_modules/}"
+    rm -rf "$dir"
+  done
+fi
+
 # The standalone output is traced from the repository root, so it holds
 # frontend/server.js next to the node_modules it needs (see
 # desktop/src/local/config.js).
