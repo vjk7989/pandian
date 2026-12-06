@@ -116,6 +116,7 @@ export function SidebarChatItem({
             // A stable handle for browser tests, which should not depend on
             // the row's size or styling.
             data-slot="sidebar-chat-row"
+            data-chat-id={chat.id}
             className={cn(
                 "group relative flex h-7 w-full items-center rounded-md transition-colors",
                 isActive
