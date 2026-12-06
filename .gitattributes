@@ -9,3 +9,7 @@ bun.lock merge=binary
 
 # The carried GoTrue patch must keep LF so git apply matches the LF clone on Windows runners.
 desktop/scripts/patches/*.patch -text
+# SQL is applied by the packaged app and diffed against baselines: CRLF would put a carriage return in function bodies.
+*.sql text eol=lf
+# Bash needs LF, including under Git Bash on Windows.
+*.sh text eol=lf

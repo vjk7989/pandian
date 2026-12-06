@@ -231,6 +231,14 @@ function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
     STUB_PGRST_SHA256: p.pgrstSha256 ?? '',
     ...env,
   };
+  // A host may legitimately have an omitted command installed (CI runners
+  // install Go on purpose): drop every PATH entry holding it for this run only.
+  // The guard below still refuses if it resolves afterwards.
+  if (omit.length) {
+    const has = (dir, c) => ['', '.exe', '.cmd', '.bat'].some((x) => fs.existsSync(path.join(dir, c + x)));
+    fullEnv.PATH = fullEnv.PATH.split(path.delimiter)
+      .filter((dir) => !omit.some((c) => dir && has(dir, c))).join(path.delimiter);
+  }
   // Hard guard: refuse to run the script unless every stub wins PATH lookup,
   // so a shadowed curl/npm/git can never reach the network.
   // Directories are compared as bash sees them (`pwd -P`), so /tmp vs
