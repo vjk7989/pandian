@@ -36,8 +36,11 @@ const PARTS = [
   { name: "Frontend", dir: path.join(resources, "local-stack", "app", "frontend"), budget: BUDGETS.frontend },
 ];
 const TOTAL_BUDGET = BUDGETS.total;
-// Windows MAX_PATH is 260; keep a margin for the install directory.
-const MAX_PATH_LENGTH = 180;
+// Windows MAX_PATH allows 259 characters plus the terminator. The per-user
+// NSIS install root is C:Users<user>AppDataLocalProgramsPandian:
+// "C:Users\" is 9, a SAM account name at most 20, and
+// "AppDataLocalProgramsPandian\" is 32, so the root takes at most 61.
+const MAX_PATH_LENGTH = 259 - (9 + 20 + 32); // 198
 
 const counted = new Set();
 function diskUsage(target) {
