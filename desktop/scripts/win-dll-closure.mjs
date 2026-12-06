@@ -166,8 +166,11 @@ export function closeStack(bin, { systemRoot = process.env.SystemRoot || 'C:\\Wi
   }
   for (const f of libpqDeps) if (path.dirname(f) !== bin) copy(f, bin);
   for (const name of needsVc) {
-    const src = path.join(systemRoot, 'System32', name);
-    if (!fs.existsSync(src)) throw new Error(`${name} is imported but missing from ${path.dirname(src)}`);
+    const sys32 = path.join(systemRoot, 'System32');
+    // Case-insensitive, like the closure's own name resolution (case-sensitive file systems).
+    const file = list(sys32).find((f) => lower(f) === name);
+    if (!file) throw new Error(`${name} is imported but missing from ${sys32}`);
+    const src = path.join(sys32, file);
     copy(src, pgBin);
     copy(src, bin);
   }

@@ -142,13 +142,14 @@ echo "==> GoTrue (supabase/auth) $GOTRUE_VERSION"
 # GoTrue applies them itself at boot and refuses to start without them.
 if [ ! -x "$DEST/gotrue$EXE" ] || ! file "$DEST/gotrue$EXE" | grep -q "$GOTRUE_BINARY_KIND"; then
   if [ -n "${GOTRUE_ASSET:-}" ]; then
-    # Linux: the release tarball holds gotrue (static ELF) and migrations/.
+    # Linux: the release tarball holds migrations/ and the static ELF `auth`,
+    # with `gotrue` a symlink to it; cp -L installs the real file, never a link.
     curl -fsSL -o "$WORK/$GOTRUE_ASSET"       "https://github.com/supabase/auth/releases/download/$GOTRUE_VERSION/$GOTRUE_ASSET"
     [ "$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex"))' "$WORK/$GOTRUE_ASSET")" = "$GOTRUE_SHA256" ]       || { echo "GoTrue asset sha256 mismatch" >&2; exit 1; }
     mkdir "$WORK/auth"
     tar -xzf "$WORK/$GOTRUE_ASSET" -C "$WORK/auth"
     rm -f "$DEST/gotrue"; rm -rf "$DEST/gotrue-migrations"
-    mv "$WORK/auth/gotrue" "$DEST/gotrue"
+    cp -L "$WORK/auth/gotrue" "$DEST/gotrue"
     mv "$WORK/auth/migrations" "$DEST/gotrue-migrations"
   else
     command -v go >/dev/null || { echo "Go toolchain required ($GO_HINT)" >&2; exit 1; }
