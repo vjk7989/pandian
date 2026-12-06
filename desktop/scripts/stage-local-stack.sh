@@ -8,14 +8,21 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-test -x desktop/local-stack/bin/pg/bin/postgres || { echo "run local:fetch first"; exit 1; }
+case "$(uname -s)" in
+  MINGW*|MSYS*) POSTGRES_EXE="desktop/local-stack/bin/pg/bin/postgres.exe" ;;
+  *) POSTGRES_EXE="desktop/local-stack/bin/pg/bin/postgres" ;;
+esac
+test -x "$POSTGRES_EXE" || { echo "run local:fetch first"; exit 1; }
 test -f backend/dist/index.js || { echo "run local:build first"; exit 1; }
 test -f backend/dist/workflow-catalog/catalog.json || { echo "run local:build to bundle offline workflows"; exit 1; }
 test -f frontend/.next/standalone/frontend/server.js || { echo "run local:build first"; exit 1; }
 
 # Also cover cached fetch output when staging directly. This must precede
 # electron-builder signing; rewriting a signed release invalidates its seal.
-node desktop/scripts/relocate-postgrest.mjs desktop/local-stack/bin
+case "$(uname -s)" in
+  MINGW*|MSYS*) node desktop/scripts/win-dll-closure.mjs desktop/local-stack/bin ;;
+  *) node desktop/scripts/relocate-postgrest.mjs desktop/local-stack/bin ;;
+esac
 
 APP="desktop/local-stack/app"
 rm -rf "$APP"
