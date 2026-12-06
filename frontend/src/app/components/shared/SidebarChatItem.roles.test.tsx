@@ -57,6 +57,8 @@ describe("SidebarChatItem role gates", () => {
         // e2e/chat-management.spec.ts finds the row by this, hovers it, and
         // opens its menu from its last button.
         const row = container.querySelector('[data-slot="sidebar-chat-row"]')!;
+        // The stable handle for finding one chat's row, whatever its position.
+        expect(row).toHaveAttribute("data-chat-id", chat({ is_owner: true }).id);
         expect(row).toContainElement(
             screen.getByRole("button", { name: "Quarterly filing" }),
         );
