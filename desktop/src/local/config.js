@@ -21,7 +21,16 @@ const BACKEND_URL = `http://localhost:${PORTS.backend}`;
 
 // Where the binaries and built app live. Dev mode runs straight out of the
 // repo checkout; the packaged app carries the same layout in resources.
-function stackPaths(app) {
+function exe(name, platform) {
+  return platform === "win32" && !/\.exe$/i.test(name) ? `${name}.exe` : name;
+}
+
+// Postgres binaries (initdb, pg_ctl, postgres) carry .exe on Windows.
+function pgExe(name, platform = process.platform) {
+  return exe(name, platform);
+}
+
+function stackPaths(app, platform = process.platform) {
   const repoRoot = path.resolve(__dirname, "..", "..", "..");
   const base = app.isPackaged
     ? path.join(process.resourcesPath, "local-stack")
@@ -29,9 +38,9 @@ function stackPaths(app) {
   return {
     bin: path.join(base, "bin"),
     pgBin: path.join(base, "bin", "pg", "bin"),
-    gotrue: path.join(base, "bin", "gotrue"),
+    gotrue: path.join(base, "bin", exe("gotrue", platform)),
     gotrueMigrations: path.join(base, "bin", "gotrue-migrations"),
-    postgrest: path.join(base, "bin", "postgrest"),
+    postgrest: path.join(base, "bin", exe("postgrest", platform)),
     backendDir: app.isPackaged
       ? path.join(base, "app", "backend")
       : path.join(repoRoot, "backend"),
@@ -64,5 +73,6 @@ module.exports = {
   GATEWAY_URL,
   BACKEND_URL,
   stackPaths,
+  pgExe,
   dataPaths,
 };

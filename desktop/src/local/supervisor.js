@@ -29,9 +29,14 @@ const { loadOrCreateSecrets } = require("./secrets");
 const { startGateway } = require("./gateway");
 const { localEnvironment } = require("./environment");
 const { installBundledWorkflows } = require("./workflows");
+const postgres = require("./postgres");
 
 const children = []; // [{name, proc}] in boot order
 let gatewayServer = null;
+// Postgres paths once started. On Windows pg_ctl detaches the server, so there
+// is no child to track: stop goes through this instead, and readiness comes
+// from the TCP probe in startLocalStack.
+let pgContext = null;
 let running = false;
 // A boot in flight, and whether a stop has asked it to give up. Quitting
 // during the first-run boot (about a minute) must still stop every child,
@@ -169,26 +174,6 @@ function hydratePgSymlinks(paths) {
   }
 }
 
-function initdbIfNeeded(paths, dirs, secrets, status) {
-  if (fs.existsSync(path.join(dirs.pgdata, "PG_VERSION"))) return;
-  status("Creating local database (first run)…");
-  const pwfile = path.join(dirs.root, ".pgpw");
-  fs.writeFileSync(pwfile, secrets.dbPassword + "\n", { mode: 0o600 });
-  try {
-    const res = spawnSync(
-      path.join(paths.pgBin, "initdb"),
-      ["-D", dirs.pgdata, "-U", "postgres", "-E", "UTF8",
-       "--auth=scram-sha-256", `--pwfile=${pwfile}`],
-      { encoding: "utf8", env: localEnvironment() },
-    );
-    if (res.status !== 0) {
-      throw new Error(`initdb failed: ${(res.stderr || "").slice(0, 2000)}`);
-    }
-  } finally {
-    fs.rmSync(pwfile, { force: true });
-  }
-}
-
 function findSoffice() {
   const candidate = "/Applications/LibreOffice.app/Contents/MacOS/soffice";
   return fs.existsSync(candidate) ? candidate : null;
@@ -241,24 +226,19 @@ async function startLocalStack(app, status = () => {}) {
   try {
     // 1. Postgres
     hydratePgSymlinks(paths);
-    initdbIfNeeded(paths, dirs, secrets, status);
+    postgres.initdbIfNeeded({
+      pgBin: paths.pgBin, pgdata: dirs.pgdata, root: dirs.root,
+      password: secrets.dbPassword, status,
+    });
     status("Starting database…");
-    // A previous hard kill (crash, force-quit) can leave a stale pid file
-    // that blocks startup; postgres validates it itself, but only if the
-    // stale process id is not in use. Remove it only when no postgres owns it.
-    const pidFile = path.join(dirs.pgdata, "postmaster.pid");
-    if (fs.existsSync(pidFile)) {
-      const pid = Number(fs.readFileSync(pidFile, "utf8").split("\n")[0]);
-      try {
-        process.kill(pid, 0); // alive — a previous instance still runs
-      } catch {
-        fs.rmSync(pidFile, { force: true });
-      }
-    }
-    spawnService("postgres", path.join(paths.pgBin, "postgres"),
-      ["-D", dirs.pgdata, "-p", String(PORTS.postgres),
-       "-c", "listen_addresses=127.0.0.1", "-k", ""],
-      { dirs });
+    const pg = { pgBin: paths.pgBin, pgdata: dirs.pgdata };
+    pgContext = pg;
+    postgres.prepareStart(pg);
+    throwIfAborted();
+    postgres.start({
+      ...pg, logsDir: dirs.logs,
+      spawnService: (name, bin, args) => spawnService(name, bin, args, { dirs }),
+    });
     await waitFor("postgres", () => pgReachable(secrets));
     await schema.bootstrapRoles((fn) => withPg(secrets, fn), secrets.dbPassword);
     throwIfAborted();
@@ -426,19 +406,24 @@ async function stopLocalStack(paths) {
     try {
       // SIGINT is postgres "fast shutdown" (rollback + clean stop) and a
       // normal terminate for the Node/Go services.
-      proc.kill(name === "postgres" ? "SIGINT" : "SIGTERM");
+      if (name === "postgres") postgres.stop(proc, pgContext);
+      else proc.kill("SIGTERM");
     } catch { /* already gone */ }
   }
   const deadline = Date.now() + 10_000;
   while (children.some((c) => !hasExited(c.proc)) && Date.now() < deadline) {
     await sleep(50);
   }
-  for (const { proc } of children) {
+  // Windows: no postgres child exists; pg_ctl stops it, after the services.
+  if (pgContext && process.platform === "win32") postgres.stop(null, pgContext);
+  for (const { name, proc } of children) {
     if (!hasExited(proc)) {
-      try { proc.kill("SIGKILL"); } catch { /* already gone */ }
+      if (name === "postgres") postgres.kill(proc);
+      else try { proc.kill("SIGKILL"); } catch { /* already gone */ }
     }
   }
   children.length = 0;
+  pgContext = null;
 }
 
 function localStackRunning() {
