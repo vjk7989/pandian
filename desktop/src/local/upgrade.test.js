@@ -27,6 +27,8 @@ const { spawn, spawnSync } = require("node:child_process");
 const { Client } = require("pg");
 const schema = require("./schema");
 const { TRANSACTION_BLOCK_ERROR } = require("./sql");
+const postgres = require("./postgres");
+const { pgExe } = require("./config");
 
 // Same pin as schema-drift.yml, for the same reason: the first published Pandian
 // commit, where schema.sql and the migrations were in agreement. Advance both together.
@@ -34,10 +36,11 @@ const BASELINE_REF = "8b1ee42df2a05d42346ec410ed96e4c1f7ea2d61";
 
 const REPO = path.resolve(__dirname, "..", "..", "..");
 const BACKEND = path.join(REPO, "backend");
-const PG_BIN = path.join(__dirname, "..", "..", "local-stack", "bin", "pg", "bin");
+const PG_BIN = process.env.PANDIAN_PG_BIN
+  || path.join(__dirname, "..", "..", "local-stack", "bin", "pg", "bin");
 const FINGERPRINT_SQL = path.join(BACKEND, "scripts", "schema-fingerprint.sql");
 
-const pgAvailable = fs.existsSync(path.join(PG_BIN, "postgres"));
+const pgAvailable = fs.existsSync(path.join(PG_BIN, pgExe("postgres")));
 const gitHasBaseline =
   spawnSync("git", ["-C", REPO, "cat-file", "-e", `${BASELINE_REF}^{commit}`]).status === 0;
 const required = process.env.PANDIAN_REQUIRE_LOCAL_STACK === "1";
@@ -74,15 +77,21 @@ async function freePort() {
 async function startCluster() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pandian-upgrade-test-"));
   const pgdata = path.join(dir, "pgdata");
-  const res = spawnSync(path.join(PG_BIN, "initdb"),
+  const res = spawnSync(path.join(PG_BIN, pgExe("initdb")),
     ["-D", pgdata, "-U", "postgres", "-E", "UTF8", "--auth=trust"], { encoding: "utf8" });
   if (res.status !== 0) throw new Error(`initdb failed: ${res.stderr}`);
   const port = await freePort();
-  const proc = spawn(path.join(PG_BIN, "postgres"),
-    ["-D", pgdata, "-p", String(port), "-c", "listen_addresses=127.0.0.1", "-k", "", "-c", "fsync=off"],
-    { stdio: ["ignore", "ignore", "pipe"] });
+  fs.mkdirSync(path.join(dir, "logs"));
+  let proc = null;
   let stderr = "";
-  proc.stderr.on("data", (d) => { stderr += d; });
+  // Windows starts through pg_ctl and returns no child; POSIX spawns directly.
+  const spawnService = (_name, bin, args) => {
+    proc = spawn(bin, [...args, "-c", "fsync=off"], { stdio: ["ignore", "ignore", "pipe"] });
+    proc.stderr.on("data", (d) => { stderr += d; });
+    return proc;
+  };
+  const pg = { pgBin: PG_BIN, pgdata };
+  postgres.start({ ...pg, logsDir: path.join(dir, "logs"), port, spawnService });
   const withPg = async (fn) => {
     const client = new Client({ host: "127.0.0.1", port, user: "postgres", database: "postgres" });
     await client.connect();
@@ -90,14 +99,14 @@ async function startCluster() {
   };
   const deadline = Date.now() + 30_000;
   for (;;) {
-    if (proc.exitCode !== null) throw new Error(`postgres exited: ${stderr}`);
+    if (proc && proc.exitCode !== null) throw new Error(`postgres exited: ${stderr}`);
     try { await withPg((c) => c.query("select 1")); break; } catch { /* booting */ }
     if (Date.now() > deadline) throw new Error(`postgres never came up: ${stderr}`);
     await sleep(200);
   }
   const stop = async () => {
-    proc.kill("SIGINT");
-    await new Promise((r) => { proc.on("exit", r); setTimeout(r, 10_000); });
+    postgres.stop(proc, pg);
+    if (proc) await new Promise((r) => { proc.on("exit", r); setTimeout(r, 10_000); });
     fs.rmSync(dir, { recursive: true, force: true });
   };
   return { withPg, stop };
