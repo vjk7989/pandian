@@ -123,11 +123,12 @@ export function runMapStatuteSection(args: unknown): string {
   const act = parsed.data.act.trim();
   const section = stripSectionPrefix(parsed.data.section);
   const exact = mapSection(act, section);
+  const subs = section.includes("(")
+    ? []
+    : subSectionMappings(act, section.replace(/\s+/g, ""));
   const matches = exact
-    ? [exact]
-    : section.includes("(")
-      ? []
-      : subSectionMappings(act, section.replace(/\s+/g, ""));
+    ? [exact, ...subs.filter((m) => m.from.section !== exact.from.section)]
+    : subs;
   if (matches.length === 0) {
     return JSON.stringify({
       found: false,

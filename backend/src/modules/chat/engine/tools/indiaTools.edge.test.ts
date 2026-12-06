@@ -90,14 +90,15 @@ describe("map_statute_section: lettered sections", () => {
     expect(r.matches[0].to).toEqual(to);
   });
 
-  it("reports IPC 376A (not in the data file) as not found instead of guessing", () => {
-    const r = map("IPC", "376A");
+  it("reports IPC 377 (repealed, no BNS equivalent) as not found instead of guessing", () => {
+    const r = map("IPC", "377");
     expect(r.found).toBe(false);
     expect(r.message).toMatch(/unverified/);
   });
 
   it("maps BNS 61 (bare) back to IPC 120B", () => {
     expect(map("BNS", "61").matches).toEqual([
+      expect.objectContaining({ to: { act: "IPC", section: "120A" } }),
       expect.objectContaining({ to: { act: "IPC", section: "120B" } }),
     ]);
   });
