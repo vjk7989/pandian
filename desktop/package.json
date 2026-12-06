@@ -3,7 +3,9 @@
   "productName": "Pandian",
   "version": "0.1.0",
   "private": true,
-  "description": "Pandian desktop app for macOS and Windows",
+  "description": "Pandian desktop app for macOS, Windows and Linux",
+  "author": "Pandian <noreply@users.noreply.github.com>",
+  "homepage": "https://github.com/vjk7989/pandian",
   "main": "src/main.js",
   "engines": {
     "node": ">=22.19.0"

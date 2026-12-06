@@ -30,6 +30,7 @@ export function packagedAppBinary(desktopDir) {
     const directory = process.arch === "x64" ? "win-unpacked" : `win-${process.arch}-unpacked`;
     return path.join(desktopDir, "dist", directory, "Pandian.exe");
   }
+  if (process.platform === "linux") return path.join(desktopDir, "dist", "linux-unpacked", "pandian");
   return path.join(
     desktopDir,
     "dist",

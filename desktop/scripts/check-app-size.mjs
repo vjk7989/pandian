@@ -1,10 +1,10 @@
-// Fail when the packaged app (Mac .app or Windows win-unpacked) outgrows its size budget, and print what
+// Fail when the packaged app (Mac .app, Windows win-unpacked or Linux linux-unpacked) outgrows its size budget, and print what
 // each part takes, so a dependency or packaging change that bloats the
 // download is noticed when it lands.
 //
-// Usage: node scripts/check-app-size.mjs [path/to/Pandian.app | path/to/win-unpacked]
+// Usage: node scripts/check-app-size.mjs [path/to/Pandian.app | path/to/win-unpacked | path/to/linux-unpacked]
 // (default: the dist:local output for this OS). Sizes are disk usage in MiB, as
-// `du -sm` reports them (file sizes on Windows). On Windows it also fails when
+// `du -sm` reports them (file sizes on Windows). On Windows only, it also fails when
 // a path under resources/local-stack is longer than MAX_PATH_LENGTH.
 import fs from "node:fs";
 import path from "node:path";
@@ -12,11 +12,15 @@ import path from "node:path";
 const desktop = path.join(import.meta.dirname, "..");
 const defaultApp = process.platform === "win32"
   ? path.join(desktop, "dist", "win-unpacked")
+  : process.platform === "linux"
+  ? path.join(desktop, "dist", "linux-unpacked")
   : path.join(desktop, "dist", process.arch === "arm64" ? "mac-arm64" : "mac", "Pandian.app");
 const app = path.resolve(process.argv[2] ?? defaultApp);
 const isMac = fs.existsSync(path.join(app, "Contents"));
-const isWin = !isMac && fs.existsSync(path.join(app, "resources"));
-if (!isMac && !isWin) throw new Error(`No packaged app at ${app}; run dist:local first`);
+// win-unpacked and linux-unpacked share the layout; Linux has the `pandian` executable.
+const isLinux = !isMac && fs.existsSync(path.join(app, "resources")) && fs.existsSync(path.join(app, "pandian"));
+const isWin = !isMac && !isLinux && fs.existsSync(path.join(app, "resources"));
+if (!isMac && !isWin && !isLinux) throw new Error(`No packaged app at ${app}; run dist:local first`);
 
 const MiB = 1024 * 1024;
 const resources = isMac ? path.join(app, "Contents", "Resources") : path.join(app, "resources");
@@ -24,9 +28,13 @@ const resources = isMac ? path.join(app, "Contents", "Resources") : path.join(ap
 // 743, backend 85, frontend 152, shell 1). Raise one deliberately, with the
 // reason, when the app has to grow. Backend 115 (measured 110): Phase 2 adds
 // the Claude Agent SDK runtime package (JS only, ADR-16), the MCP server and
-// the India tools. Windows starts from the Mac numbers (not yet measured).
-const BUDGETS = { mac: { total: 780, backend: 115, frontend: 165 }, win: { total: 780, backend: 115, frontend: 165 } }[isMac ? "mac" : "win"];
-// On Windows the Electron runtime is everything outside resources/, which the
+// the India tools. Windows and Linux start from the Mac numbers (not yet measured).
+const BUDGETS = {
+  mac: { total: 780, backend: 115, frontend: 165 },
+  win: { total: 780, backend: 115, frontend: 165 },
+  linux: { total: 780, backend: 115, frontend: 165 },
+}[isMac ? "mac" : isLinux ? "linux" : "win"];
+// On Windows and Linux the Electron runtime is everything outside resources/, which the
 // "Everything else" row below reports.
 const PARTS = [
   ...(isMac ? [{ name: "Electron framework", dir: path.join(app, "Contents", "Frameworks") }] : []),

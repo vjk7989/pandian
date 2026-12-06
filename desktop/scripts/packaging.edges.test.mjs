@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import test from "node:test";
 
 const desktop = path.join(import.meta.dirname, "..");
@@ -217,11 +218,11 @@ function runPackage(args) {
 }
 
 const isWinX64 = process.platform === "win32" && process.arch === "x64";
-const localSkip = isWinX64 || (process.platform === "darwin" && process.arch === "arm64")
+const localSkip = isWinX64 || ["darwin-arm64", "linux-x64"].includes(`${process.platform}-${process.arch}`)
   ? false
-  : "only darwin-arm64 and win32-x64 take the local:* branch";
+  : "only darwin-arm64, win32-x64 and linux-x64 take the local:* branch";
 
-test("win32-x64 / darwin-arm64 run local:fetch, local:build, local:stage, dist:local in order", { skip: localSkip }, () => {
+test("win32-x64 / darwin-arm64 / linux-x64 run local:fetch, local:build, local:stage, dist:local in order", { skip: localSkip }, () => {
   const calls = runPackage([]);
   assert.deepEqual(calls.map((c) => c.argv), [
     ["run", "local:fetch"],
@@ -275,7 +276,7 @@ test("the local stack is a top-level extraResource, so Windows ships it like Mac
   assert.deepEqual(localConfig.files, ["src/**/*", "!src/**/*.test.*", "package.json"]);
 });
 
-// The config as it was at 9ffc79ec, before the Windows blocks were added.
+// The config as it was at 9ffc79ec, before the Windows and Linux blocks were added.
 const BASELINE = {
   appId: "com.vjk7989.pandian",
   productName: "Pandian",
@@ -290,11 +291,66 @@ const BASELINE = {
   },
 };
 
-test("the mac block and shared keys equal the 9ffc79ec baseline plus only win and nsis", () => {
+test("the mac block and shared keys equal the 9ffc79ec baseline plus only win, nsis and linux", () => {
   assert.deepEqual(localConfig.mac, BASELINE.mac);
-  const { win, nsis, ...rest } = localConfig;
-  assert.ok(win && nsis);
+  const { win, nsis, linux, ...rest } = localConfig;
+  assert.ok(win && nsis && linux);
   assert.deepEqual(rest, BASELINE);
+});
+
+test("electron-builder.local.json builds deb and AppImage for Linux", () => {
+  assert.deepEqual(localConfig.linux, {
+    target: ["deb", "AppImage"],
+    executableName: "pandian",
+    category: "Office",
+    icon: "assets/icon-1024.png",
+  });
+  assert.ok(fs.existsSync(path.join(desktop, localConfig.linux.icon)), "Linux icon exists");
+  assert.equal(localConfig.linux.extraResources, undefined);
+});
+
+test("package.json carries the deb maintainer and homepage", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(desktop, "package.json"), "utf8"));
+  assert.equal(pkg.author, "Pandian <noreply@users.noreply.github.com>");
+  assert.equal(pkg.homepage, "https://github.com/vjk7989/pandian");
+});
+
+test("packagedAppBinary on linux is dist/linux-unpacked/pandian", async () => {
+  const { packagedAppBinary } = await import(pathToFileURL(path.join(desktop, "e2e", "helpers.mjs")).href);
+  const real = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { value: "linux" });
+  try {
+    assert.equal(packagedAppBinary("/d"), path.join("/d", "dist", "linux-unpacked", "pandian"));
+  } finally {
+    Object.defineProperty(process, "platform", real);
+  }
+});
+
+// --- check-app-size: Linux layout ------------------------------------------
+
+function linuxTree(longPath) {
+  const root = tempRoot("edge-linux-");
+  writeSized(path.join(root, "pandian"), 1 * MiB);
+  writeSized(path.join(root, "resources", "local-stack", "app", "backend", "server.js"), 3 * MiB);
+  writeSized(path.join(root, "resources", "local-stack", "app", "frontend", "page.js"), 4 * MiB);
+  if (longPath) {
+    const file = path.join(root, ...pathOfLength(STACK, 250).split("/"));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "x");
+  }
+  return root;
+}
+
+test("the linux-unpacked layout reports each part and does not apply the Windows path guard", () => {
+  const root = linuxTree(true);
+  const result = runSize(root);
+  fs.rmSync(root, { recursive: true, force: true });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(rowMiB(result.stdout, "Backend"), 3);
+  assert.equal(rowMiB(result.stdout, "Frontend"), 4);
+  assert.equal(rowMiB(result.stdout, "Electron runtime (everything else)"), 1);
+  assert.equal(rowMiB(result.stdout, "Total"), 8);
+  assert.doesNotMatch(result.stderr, /exceed/);
 });
 
 test("dist:local targets the host OS; the signed scripts still force --mac", () => {

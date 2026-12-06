@@ -25,6 +25,12 @@
     "perMachine": false,
     "deleteAppDataOnUninstall": false
   },
+  "linux": {
+    "target": ["deb", "AppImage"],
+    "executableName": "pandian",
+    "category": "Office",
+    "icon": "assets/icon-1024.png"
+  },
   "mac": {
     "category": "public.app-category.productivity",
     "target": [
