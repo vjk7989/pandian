@@ -56,6 +56,11 @@ export default defineConfig({
                 find: /^@pandian\/client$/,
                 replacement: resolvePath("../packages/client/src/index.ts"),
             },
+            // The add-in's icon alias, the folder webpack.config.js maps.
+            {
+                find: /^@icons\/(.*)$/,
+                replacement: resolvePath("./public/icons/$1"),
+            },
             {
                 find: /^@\/(.*)$/,
                 replacement: resolvePath("./src/$1"),
