@@ -24,6 +24,8 @@ ONLY="${PANDIAN_LOCAL_FETCH_ONLY:-}"
 PG_NPM_VERSION="17.10.0-beta.17"
 POSTGREST_VERSION="v14.12"
 GOTRUE_VERSION="v2.189.0"
+# The commit GOTRUE_VERSION points to; the clone must land on exactly this.
+GOTRUE_COMMIT="4fa66ba71d8c55b5c95cd5635766ed8bbae6d96a"
 
 # Integrity pins (npm dist.integrity for the Postgres tarballs, sha256 of the
 # PostgREST release assets). A mismatch aborts before anything is unpacked.
@@ -32,12 +34,16 @@ case "$(uname -s)-$(uname -m)" in
     PG_PKG="darwin-arm64"; EXE=""
     PG_SHA512="E2dxhSllrcyAJBHuvgTrBTx2BaPlX2vvjXClPKHxfwBezk+nTZ01uAEraKiRJMpzHSCyN8J1dTjKh4q/uTsBLQ=="
     PGRST_ASSET="postgrest-$POSTGREST_VERSION-macos-aarch64.tar.xz"
-    PGRST_SHA256="03138925838a8c8d76b3053ef6e901aeaf13d098c020e268e3109a8d90d451ee" ;;
+    PGRST_SHA256="03138925838a8c8d76b3053ef6e901aeaf13d098c020e268e3109a8d90d451ee"
+    GOTRUE_OS="darwin"; GOTRUE_ARCH="arm64"; GOTRUE_BINARY_KIND="Mach-O"
+    GO_HINT="brew install go" ;;
   MINGW*-x86_64|MSYS*-x86_64)
     PG_PKG="windows-x64"; EXE=".exe"
     PG_SHA512="q6xIETTkv67i1QlTWz1LAKb3Z+vG2V3qrp+BjLEWhCQ9jE4hbbsQ/J/3wiOPFLJbuwak7CfHC9EUJG7txAbGKw=="
     PGRST_ASSET="postgrest-$POSTGREST_VERSION-windows-x86-64.zip"
-    PGRST_SHA256="0265772defae0fc24615ccb1e5a40c3f81d59f8f2fbc57ab20ac8e1d1aa7d0a3" ;;
+    PGRST_SHA256="0265772defae0fc24615ccb1e5a40c3f81d59f8f2fbc57ab20ac8e1d1aa7d0a3"
+    GOTRUE_OS="windows"; GOTRUE_ARCH="amd64"; GOTRUE_BINARY_KIND="PE32+"
+    GO_HINT="winget install GoLang.Go, or https://go.dev/dl" ;;
   *)
     echo "Unsupported platform $(uname -s)-$(uname -m): need macOS arm64 or Windows x64 (Git Bash)" >&2
     exit 1 ;;
@@ -117,21 +123,29 @@ if [ "$(uname -s)" = "Darwin" ]; then node scripts/relocate-postgrest.mjs "$DEST
 
 echo "==> GoTrue (supabase/auth) $GOTRUE_VERSION"
 # No usable official macOS binary: the release asset NAMED darwin-arm64
-# actually contains Linux ELF binaries (verified against v2.189.0 â€” both
+# actually contains Linux ELF binaries (verified against v2.189.0 — both
 # files in the tarball are ELF aarch64). GoTrue is pure Go with CGO off, so
-# building the pinned tag from source is deterministic and takes ~2 minutes.
-# The migrations directory from the same tag ships next to the binary â€”
+# building the pinned commit from source is deterministic and takes ~2 minutes.
+# Windows has no official binary either, and v2.189.0 does not compile there
+# (cmd/serve_cmd.go uses unix.SO_REUSEPORT), so a carried patch moves that
+# into per-OS files; it is applied on Windows only.
+# The migrations directory from the same tag ships next to the binary —
 # GoTrue applies them itself at boot and refuses to start without them.
-if [ ! -x "$DEST/gotrue" ] || ! file "$DEST/gotrue" | grep -q Mach-O; then
-  command -v go >/dev/null || { echo "Go toolchain required (brew install go)"; exit 1; }
+if [ ! -x "$DEST/gotrue$EXE" ] || ! file "$DEST/gotrue$EXE" | grep -q "$GOTRUE_BINARY_KIND"; then
+  command -v go >/dev/null || { echo "Go toolchain required ($GO_HINT)" >&2; exit 1; }
   git clone --depth 1 --branch "$GOTRUE_VERSION" \
     https://github.com/supabase/auth "$WORK/auth" 2>/dev/null
-  (cd "$WORK/auth" && CGO_ENABLED=0 go build -o "$WORK/gotrue-bin" .)
-  rm -f "$DEST/gotrue"; rm -rf "$DEST/gotrue-migrations"
-  mv "$WORK/gotrue-bin" "$DEST/gotrue"
+  [ "$(git -C "$WORK/auth" rev-parse HEAD)" = "$GOTRUE_COMMIT" ] \
+    || { echo "GoTrue $GOTRUE_VERSION is not commit $GOTRUE_COMMIT" >&2; exit 1; }
+  if [ -n "$EXE" ]; then
+    git -C "$WORK/auth" apply "$PWD/scripts/patches/gotrue-$GOTRUE_VERSION-windows-reuseport.patch"
+  fi
+  (cd "$WORK/auth" && GOOS="$GOTRUE_OS" GOARCH="$GOTRUE_ARCH" CGO_ENABLED=0 go build -o "$WORK/gotrue-bin" .)
+  rm -f "$DEST/gotrue$EXE"; rm -rf "$DEST/gotrue-migrations"
+  mv "$WORK/gotrue-bin" "$DEST/gotrue$EXE"
   mv "$WORK/auth/migrations" "$DEST/gotrue-migrations"
-  chmod +x "$DEST/gotrue"
-  file "$DEST/gotrue" | grep -q Mach-O
+  chmod +x "$DEST/gotrue$EXE"
+  file "$DEST/gotrue$EXE" | grep -q "$GOTRUE_BINARY_KIND"
 else
   echo "    already present, skipping"
 fi
@@ -142,6 +156,6 @@ node scripts/fetch-service-notices.mjs "$DEST/notices" \
   "$PG_NPM_VERSION" "$POSTGREST_VERSION" "$GOTRUE_VERSION"
 
 echo "==> Done:"
-"$DEST/pg/bin/postgres" --version
-"$DEST/postgrest" --version | head -1
-echo "gotrue $GOTRUE_VERSION ($("$DEST/gotrue" version 2>/dev/null || echo binary present))"
+"$DEST/pg/bin/postgres$EXE" --version
+"$DEST/postgrest$EXE" --version | head -1
+echo "gotrue $GOTRUE_VERSION ($("$DEST/gotrue$EXE" version 2>/dev/null || echo binary present))"

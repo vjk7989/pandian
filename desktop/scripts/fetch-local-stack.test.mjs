@@ -33,6 +33,9 @@ const BASH = process.platform === 'win32' && fs.existsSync(`${GIT_USR_BIN}/bash.
 const PATH_TAIL = process.platform === 'win32' && fs.existsSync(GIT_USR_BIN)
   ? `${path.delimiter}${GIT_USR_BIN}`
   : '';
+const GOTRUE_PATCH = 'gotrue-v2.189.0-windows-reuseport.patch';
+const GOTRUE_COMMIT = /GOTRUE_COMMIT="([0-9a-f]{40})"/.exec(SCRIPT_TEXT)?.[1];
+const PE = 'PE32+ executable (console) x86-64, for MS Windows';
 const STUBBED = ['uname', 'npm', 'curl', 'tar', 'unzip', 'python3', 'file', 'go', 'git', 'powershell', 'node'];
 
 function pinsFor(label) {
@@ -77,13 +80,30 @@ echo "python3 $*" >> "$STUB_LOG"
 cat > /dev/null`,
   file: `
 echo "file $*" >> "$STUB_LOG"
-echo "$1: Mach-O 64-bit executable arm64"`,
+echo "$1: \${STUB_FILE_KIND:-Mach-O 64-bit executable arm64}"`,
   go: `
-echo "go $*" >> "$STUB_LOG"
-exit 97`,
+echo "go GOOS=$GOOS GOARCH=$GOARCH CGO_ENABLED=$CGO_ENABLED $*" >> "$STUB_LOG"
+out=""
+while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
+# STUB_GO_PARTIAL: a compile that dies after writing part of its output.
+[ -z "$STUB_GO_PARTIAL" ] || { printf 'MZpartial' > "$out"; exit 2; }
+[ -n "$STUB_GO_OK" ] || exit 97
+printf '#!/bin/sh\necho gotrue stub\n' > "$out"`,
   git: `
 echo "git $*" >> "$STUB_LOG"
-exit 97`,
+[ -n "$STUB_GIT_HEAD" ] || exit 97
+case "$1" in
+  clone) for dir; do :; done; mkdir -p "$dir/migrations"; echo m > "$dir/migrations/1.sql" ;;
+  -C)
+    [ "$3" = rev-parse ] && echo "$STUB_GIT_HEAD"
+    if [ "$3" = apply ]; then
+      # Like real git: a missing patch file is fatal (128); STUB_GIT_APPLY_FAIL
+      # models a patch that no longer applies to the tree.
+      [ -f "$4" ] || { echo "error: can't open patch '$4'" >&2; exit 128; }
+      [ -z "$STUB_GIT_APPLY_FAIL" ] || { echo "error: patch failed: cmd/serve_cmd.go:5" >&2; exit 1; }
+    fi ;;
+esac
+exit 0`,
   powershell: `
 echo "powershell $*" >> "$STUB_LOG"
 exit 97`,
@@ -117,6 +137,8 @@ function mkRoot() {
   const desktop = path.join(root, 'desktop');
   fs.mkdirSync(path.join(desktop, 'scripts'), { recursive: true });
   fs.copyFileSync(SCRIPT, path.join(desktop, 'scripts', 'fetch-local-stack.sh'));
+  fs.mkdirSync(path.join(desktop, 'scripts', 'patches'));
+  fs.copyFileSync(path.join(HERE, 'patches', GOTRUE_PATCH), path.join(desktop, 'scripts', 'patches', GOTRUE_PATCH));
   fs.writeFileSync(path.join(desktop, 'scripts', 'relocate-postgrest.mjs'), RECORDER_MJS('relocate'));
   fs.writeFileSync(path.join(desktop, 'scripts', 'fetch-service-notices.mjs'), RECORDER_MJS('notices'));
   const stubs = path.join(root, 'stubs');
@@ -182,7 +204,14 @@ function changedPaths(beforeSnap, afterSnap) {
   return changed;
 }
 
-function run(ctx, { os: unameS, arch, env = {}, pins }) {
+// omit: stubbed commands deleted for this run only. The guard then demands that
+// they resolve nowhere on PATH, so a real host install can never stand in.
+function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
+  for (const name of omit) {
+    assert.ok(STUBBED.includes(name), `omit only removes stubs: ${name}`);
+    fs.rmSync(path.join(ctx.root, 'stubs', name), { force: true });
+  }
+  const stubbed = STUBBED.filter((c) => !omit.includes(c));
   const log = path.join(ctx.root, 'stub.log');
   fs.writeFileSync(log, '');
   const base = { ...process.env };
@@ -203,12 +232,18 @@ function run(ctx, { os: unameS, arch, env = {}, pins }) {
   };
   // Hard guard: refuse to run the script unless every stub wins PATH lookup,
   // so a shadowed curl/npm/git can never reach the network.
-  const probe = spawnSync(BASH, ['-c', 'for c in "$@"; do command -v "$c"; done', '_', ...STUBBED], {
+  const probe = spawnSync(BASH, ['-c', 'for c in "$@"; do command -v "$c"; done', '_', ...stubbed], {
     env: fullEnv, encoding: 'utf8',
   });
   const stubDir = fwd(path.join(ctx.root, 'stubs')).replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`);
   const resolved = probe.stdout.split('\n').filter(Boolean);
-  assert.equal(resolved.length, STUBBED.length, `stub probe failed: ${probe.stdout}${probe.stderr}`);
+  assert.equal(resolved.length, stubbed.length, `stub probe failed: ${probe.stdout}${probe.stderr}`);
+  if (omit.length) {
+    const absent = spawnSync(BASH, ['-c', 'for c in "$@"; do command -v "$c"; done', '_', ...omit], {
+      env: fullEnv, encoding: 'utf8',
+    });
+    assert.equal(absent.stdout.trim(), '', `omitted command still on PATH: ${absent.stdout}; refusing to run`);
+  }
   for (const r of resolved) {
     assert.ok(fwd(r).toLowerCase().startsWith(stubDir.toLowerCase()) || fwd(r).toLowerCase().startsWith(fwd(path.join(ctx.root, 'stubs')).toLowerCase()),
       `stub shadowed by ${r}; refusing to run`);
@@ -408,12 +443,12 @@ test('AC2: MINGW + tampered PostgREST zip exits non-zero with no postgrest.exe',
 test('AC2/AC3: MINGW verified PostgREST zip yields postgrest.exe and never runs relocate', () => {
   const ctx = mkRoot();
   writeFile(path.join(ctx.dest, 'pg', 'bin', 'postgres.exe'), SHEBANG_BIN('postgres cached'));
-  // GoTrue is out of W1 scope; a cached binary plus the `file` stub keep the
-  // run from reaching the Go build.
-  writeFile(path.join(ctx.dest, 'gotrue'), SHEBANG_BIN('gotrue cached'));
+  // A cached PE gotrue.exe plus the `file` stub keep the run from reaching the
+  // Go build.
+  writeFile(path.join(ctx.dest, 'gotrue.exe'), SHEBANG_BIN('gotrue cached'));
   const r = run(ctx, {
     os: 'MINGW64_NT-10.0-26100', arch: 'x86_64', pins: WIN_PINS,
-    env: { STUB_HASH_PASS: 'sha256', STUB_CURL_FILE: fwd(fixtureBlob(ctx.root, 'ok.zip')) },
+    env: { STUB_HASH_PASS: 'sha256', STUB_FILE_KIND: PE, STUB_CURL_FILE: fwd(fixtureBlob(ctx.root, 'ok.zip')) },
   });
   assert.equal(r.status, 0, show(r));
   assert.equal(r.ran('node -e:sha256').length, 1);
@@ -499,4 +534,286 @@ test('AC4: Darwin rejects a PG build laid out the Windows way (share/extension)'
     },
   });
   assert.notEqual(r.status, 0, show(r));
+});
+
+// ---- GoTrue build -----------------------------------------------------------
+
+// Windows with a cached PE Postgres and PostgREST, so only GoTrue is built.
+function winGoTrueCtx() {
+  const ctx = mkRoot();
+  writeFile(path.join(ctx.dest, 'pg', 'bin', 'postgres.exe'), SHEBANG_BIN('postgres cached'));
+  writeFile(path.join(ctx.dest, 'postgrest.exe'), SHEBANG_BIN('postgrest cached'));
+  return ctx;
+}
+
+test('GoTrue: the pinned commit is a 40-hex SHA', () => {
+  assert.match(GOTRUE_COMMIT ?? '', /^[0-9a-f]{40}$/);
+});
+
+test('GoTrue: MINGW builds gotrue.exe from the pinned commit with the carried patch', () => {
+  const ctx = winGoTrueCtx();
+  const r = run(ctx, {
+    os: 'MINGW64_NT-10.0-26100', arch: 'x86_64',
+    env: { STUB_GO_OK: '1', STUB_GIT_HEAD: GOTRUE_COMMIT, STUB_FILE_KIND: PE },
+  });
+  assert.equal(r.status, 0, show(r));
+  assert.match(r.ran('git')[0], /^git clone --depth 1 --branch v2\.189\.0 https:\/\/github\.com\/supabase\/auth /);
+  assert.equal(r.ran('git').filter((l) => / rev-parse HEAD$/.test(l)).length, 1);
+  const apply = r.ran('git').filter((l) => / apply /.test(l));
+  assert.equal(apply.length, 1, show(r));
+  assert.ok(apply[0].endsWith(`/scripts/patches/${GOTRUE_PATCH}`), apply[0]);
+  assert.deepEqual(r.ran('go'), ['go GOOS=windows GOARCH=amd64 CGO_ENABLED=0 build -o ' + r.ran('go')[0].split(' -o ')[1]]);
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue.exe')));
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue')), false);
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue-migrations', '1.sql')));
+  assert.ok(r.ran('file').some((l) => l.endsWith('/gotrue.exe')), 'post-build check must inspect gotrue.exe');
+  assert.deepEqual(r.ran('relocate'), []);
+  assertOnlyDestWritten(r);
+});
+
+test('GoTrue: MINGW fails when the clone is not the pinned commit, before apply or build', () => {
+  const ctx = winGoTrueCtx();
+  const r = run(ctx, {
+    os: 'MINGW64_NT-10.0-26100', arch: 'x86_64',
+    env: { STUB_GO_OK: '1', STUB_GIT_HEAD: 'f'.repeat(40), STUB_FILE_KIND: PE },
+  });
+  assert.notEqual(r.status, 0, show(r));
+  assert.match(r.stderr, /GoTrue v2\.189\.0 is not commit /, show(r));
+  assert.deepEqual(r.ran('git').filter((l) => / apply /.test(l)), []);
+  assert.deepEqual(r.ran('go'), []);
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue.exe')), false);
+});
+
+test('GoTrue: MINGW rebuilds a cached gotrue.exe that is not PE32+', () => {
+  const ctx = winGoTrueCtx();
+  writeFile(path.join(ctx.dest, 'gotrue.exe'), SHEBANG_BIN('stale'));
+  const r = run(ctx, {
+    os: 'MINGW64_NT-10.0-26100', arch: 'x86_64',
+    env: { STUB_GO_OK: '1', STUB_GIT_HEAD: GOTRUE_COMMIT },
+  });
+  // The `file` stub keeps answering Mach-O, so the post-build PE32+ check fails.
+  assert.notEqual(r.status, 0, show(r));
+  assert.equal(r.ran('go').length, 1, 'a non-PE cached binary must trigger a rebuild');
+});
+
+test('GoTrue: Darwin builds with the Mach-O check, no patch, and the commit pin', () => {
+  const ctx = mkRoot();
+  writeFile(path.join(ctx.dest, 'pg', 'bin', 'postgres'), SHEBANG_BIN('postgres cached'));
+  writeFile(path.join(ctx.dest, 'postgrest'), SHEBANG_BIN('postgrest cached'));
+  const r = run(ctx, {
+    os: 'Darwin', arch: 'arm64',
+    env: { STUB_GO_OK: '1', STUB_GIT_HEAD: GOTRUE_COMMIT },
+  });
+  assert.equal(r.status, 0, show(r));
+  assert.deepEqual(r.ran('git').filter((l) => / apply /.test(l)), []);
+  assert.match(r.ran('go')[0], /^go GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 build -o /);
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue')));
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue-migrations', '1.sql')));
+});
+
+test('GoTrue: Darwin fails on a wrong commit', () => {
+  const ctx = mkRoot();
+  writeFile(path.join(ctx.dest, 'pg', 'bin', 'postgres'), SHEBANG_BIN('postgres cached'));
+  writeFile(path.join(ctx.dest, 'postgrest'), SHEBANG_BIN('postgrest cached'));
+  const r = run(ctx, {
+    os: 'Darwin', arch: 'arm64',
+    env: { STUB_GO_OK: '1', STUB_GIT_HEAD: '0'.repeat(40) },
+  });
+  assert.notEqual(r.status, 0, show(r));
+  assert.match(r.stderr, /is not commit/, show(r));
+  assert.deepEqual(r.ran('go'), []);
+});
+
+test('GoTrue: the Go-missing hint names winget/go.dev on Windows and brew on macOS', () => {
+  assert.match(SCRIPT_TEXT, /GO_HINT="winget install GoLang\.Go, or https:\/\/go\.dev\/dl"/);
+  assert.match(SCRIPT_TEXT, /GO_HINT="brew install go"/);
+});
+
+// ---- GoTrue: carried Windows patch (static) ---------------------------------
+
+const PATCH_BYTES = fs.readFileSync(path.join(HERE, 'patches', GOTRUE_PATCH));
+const PATCH_TEXT = PATCH_BYTES.toString('utf8');
+
+// { 'cmd/x.go': { added: [...], removed: [...], context: [...], hunks: [...] } }
+function parsePatch(text) {
+  const files = {};
+  for (const chunk of text.split(/^(?=diff --git )/m).filter(Boolean)) {
+    const name = /^diff --git a\/(\S+) b\//.exec(chunk)?.[1];
+    assert.ok(name, `unparseable patch section: ${chunk.slice(0, 80)}`);
+    const f = { added: [], removed: [], context: [], hunks: [] };
+    let hunk = null;
+    for (const line of chunk.split('\n')) {
+      const h = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+      if (h) {
+        hunk = { old: Number(h[1] ?? 1), new: Number(h[2] ?? 1), seenOld: 0, seenNew: 0 };
+        f.hunks.push(hunk);
+        continue;
+      }
+      if (!hunk) continue;
+      if (line.startsWith('+')) { f.added.push(line.slice(1)); hunk.seenNew++; }
+      else if (line.startsWith('-')) { f.removed.push(line.slice(1)); hunk.seenOld++; }
+      else if (line.startsWith(' ')) { f.context.push(line.slice(1)); hunk.seenOld++; hunk.seenNew++; }
+    }
+    files[name] = f;
+  }
+  return files;
+}
+const PATCH = parsePatch(PATCH_TEXT);
+const funcSig = (lines) => /^func (\w+)\(([^)]*)\)\s*([^{]*?)\s*\{/m.exec(lines.join('\n'));
+
+test('patch: LF-only, newline-terminated, touches exactly the three Go files', () => {
+  assert.equal(PATCH_BYTES.includes(0x0d), false, 'patch contains CR bytes; git apply would see corrupt hunks');
+  assert.equal(PATCH_TEXT.endsWith('\n'), true);
+  assert.deepEqual(Object.keys(PATCH).sort(), ['cmd/reuseport_unix.go', 'cmd/reuseport_windows.go', 'cmd/serve_cmd.go']);
+});
+
+test('patch: every hunk header matches its line counts', () => {
+  for (const [name, f] of Object.entries(PATCH)) {
+    assert.ok(f.hunks.length > 0, `${name} has no hunks`);
+    for (const h of f.hunks) {
+      assert.equal(h.seenOld, h.old, `${name}: old-side count`);
+      assert.equal(h.seenNew, h.new, `${name}: new-side count`);
+    }
+  }
+});
+
+test('patch: both new files are created and open with the exact build constraint', () => {
+  for (const [name, tag] of [['cmd/reuseport_unix.go', '!windows'], ['cmd/reuseport_windows.go', 'windows']]) {
+    const f = PATCH[name];
+    assert.match(PATCH_TEXT, new RegExp(`diff --git a/${name} b/${name}\\nnew file mode 100644\\n`));
+    assert.deepEqual(f.removed, []);
+    assert.deepEqual(f.context, []);
+    // A constraint must be line 1 and be followed by a blank line before `package`.
+    assert.equal(f.added[0], `//go:build ${tag}`, name);
+    assert.equal(f.added[1], '', `${name}: blank line after the build constraint`);
+    assert.equal(f.added[2], 'package cmd', name);
+    assert.equal(f.added.filter((l) => l.startsWith('//go:build')).length, 1, name);
+  }
+});
+
+test('patch: the windows variant imports nothing from unix and is a no-op', () => {
+  const body = PATCH['cmd/reuseport_windows.go'].added.join('\n');
+  assert.doesNotMatch(body, /golang\.org\/x\/sys\/unix/);
+  assert.doesNotMatch(body, /\bunix\./);
+  assert.match(body, /^import "syscall"$/m);
+  assert.match(body, /\{\n\treturn nil\n\}/);
+});
+
+test('patch: the unix variant keeps SO_REUSEPORT', () => {
+  const body = PATCH['cmd/reuseport_unix.go'].added.join('\n');
+  assert.match(body, /"golang\.org\/x\/sys\/unix"/);
+  assert.match(body, /unix\.SetsockoptInt\(int\(fd\), unix\.SOL_SOCKET, unix\.SO_REUSEPORT, 1\)/);
+});
+
+test('patch: serve_cmd.go drops the x/sys/unix and syscall imports and calls the shared hook', () => {
+  const f = PATCH['cmd/serve_cmd.go'];
+  assert.ok(f.removed.some((l) => l.trim() === '"golang.org/x/sys/unix"'), 'unix import must be removed');
+  assert.ok(f.removed.some((l) => l.trim() === '"syscall"'), 'syscall import must be removed');
+  const kept = [...f.added, ...f.context].join('\n');
+  assert.doesNotMatch(kept, /golang\.org\/x\/sys\/unix/);
+  assert.doesNotMatch(kept, /\bunix\.|\bsyscall\./);
+  assert.ok(f.added.some((l) => /net\.ListenConfig\{Control: reusePortControl\}/.test(l)));
+});
+
+test('patch: both variants declare the same reusePortControl signature, so either build links', () => {
+  const unix = funcSig(PATCH['cmd/reuseport_unix.go'].added);
+  const win = funcSig(PATCH['cmd/reuseport_windows.go'].added);
+  assert.ok(unix && win, 'both files must declare a func');
+  assert.equal(unix[1], 'reusePortControl');
+  assert.deepEqual(win.slice(1), unix.slice(1));
+  assert.equal(unix[2], 'network, address string, c syscall.RawConn');
+  assert.equal(unix[3], 'error');
+});
+
+// ---- GoTrue: failure paths --------------------------------------------------
+
+const MINGW = { os: 'MINGW64_NT-10.0-26100', arch: 'x86_64' };
+const noBuildOutput = (ctx) => {
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue.exe')), false, 'no gotrue.exe may be left');
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue-migrations')), false, 'no migrations may be installed');
+};
+
+test('GoTrue: MINGW with the patch file missing stops at git apply, before go build', () => {
+  const ctx = winGoTrueCtx();
+  fs.rmSync(path.join(ctx.desktop, 'scripts', 'patches', GOTRUE_PATCH));
+  const r = run(ctx, { ...MINGW, env: { STUB_GO_OK: '1', STUB_GIT_HEAD: GOTRUE_COMMIT, STUB_FILE_KIND: PE } });
+  assert.notEqual(r.status, 0, show(r));
+  assert.equal(r.ran('git').filter((l) => / apply /.test(l)).length, 1, show(r));
+  assert.ok(r.stderr.includes(`/scripts/patches/${GOTRUE_PATCH}`), `stderr must name the patch\n${show(r)}`);
+  assert.deepEqual(r.ran('go'), [], 'go must not run without the patch');
+  noBuildOutput(ctx);
+  assert.deepEqual(r.tmpLeft, [], 'WORK temp dir was not cleaned up');
+});
+
+test('GoTrue: MINGW stops when git apply fails, with no build and no gotrue.exe', () => {
+  const ctx = winGoTrueCtx();
+  const r = run(ctx, {
+    ...MINGW,
+    env: { STUB_GO_OK: '1', STUB_GIT_HEAD: GOTRUE_COMMIT, STUB_FILE_KIND: PE, STUB_GIT_APPLY_FAIL: '1' },
+  });
+  assert.notEqual(r.status, 0, show(r));
+  assert.match(r.stderr, /patch failed/, show(r));
+  assert.deepEqual(r.ran('go'), []);
+  assert.deepEqual(r.ran('notices'), [], 'the script must stop at the failed apply');
+  noBuildOutput(ctx);
+  assertOnlyDestWritten(r);
+});
+
+test('GoTrue: MINGW go build failure leaves no partial gotrue.exe in DEST', () => {
+  const ctx = winGoTrueCtx();
+  const r = run(ctx, { ...MINGW, env: { STUB_GIT_HEAD: GOTRUE_COMMIT, STUB_FILE_KIND: PE, STUB_GO_PARTIAL: '1' } });
+  assert.notEqual(r.status, 0, show(r));
+  assert.equal(r.ran('go').length, 1, show(r));
+  noBuildOutput(ctx);
+  assertOnlyDestWritten(r);
+});
+
+test('GoTrue: a stale gotrue.exe kept by a failed build is not accepted as cached next run', () => {
+  const ctx = winGoTrueCtx();
+  const stale = path.join(ctx.dest, 'gotrue.exe');
+  writeFile(stale, SHEBANG_BIN('stale'));
+  // First run: `file` says Mach-O, so the cache is rejected, and the build fails.
+  const first = run(ctx, { ...MINGW, env: { STUB_GIT_HEAD: GOTRUE_COMMIT, STUB_GO_PARTIAL: '1' } });
+  assert.notEqual(first.status, 0, show(first));
+  assert.equal(first.ran('go').length, 1, show(first));
+  // The failed build must not have replaced the old file with its partial output.
+  assert.equal(fs.readFileSync(stale, 'utf8'), SHEBANG_BIN('stale'));
+  // Second run: the leftover still is not PE32+, so it is rebuilt, not skipped.
+  const second = run(ctx, { ...MINGW, env: { STUB_GO_OK: '1', STUB_GIT_HEAD: GOTRUE_COMMIT } });
+  assert.equal(second.ran('go').length, 1, `leftover must trigger a rebuild\n${show(second)}`);
+});
+
+test('GoTrue: MINGW without Go fails with the Windows install hint before cloning', () => {
+  const ctx = winGoTrueCtx();
+  const r = run(ctx, { ...MINGW, omit: ['go'], env: { STUB_GIT_HEAD: GOTRUE_COMMIT, STUB_FILE_KIND: PE } });
+  assert.notEqual(r.status, 0, show(r));
+  assert.match(r.stderr, /Go toolchain required \(winget install GoLang\.Go, or https:\/\/go\.dev\/dl\)/, show(r));
+  assert.doesNotMatch(r.stderr, /brew/);
+  assert.deepEqual(r.ran('git'), [], 'no clone without a toolchain');
+  noBuildOutput(ctx);
+  assertOnlyDestWritten(r);
+});
+
+test('GoTrue: Darwin without Go fails with the brew hint', () => {
+  const ctx = mkRoot();
+  writeFile(path.join(ctx.dest, 'pg', 'bin', 'postgres'), SHEBANG_BIN('postgres cached'));
+  writeFile(path.join(ctx.dest, 'postgrest'), SHEBANG_BIN('postgrest cached'));
+  const r = run(ctx, { os: 'Darwin', arch: 'arm64', omit: ['go'], env: { STUB_GIT_HEAD: GOTRUE_COMMIT } });
+  assert.notEqual(r.status, 0, show(r));
+  assert.match(r.stderr, /Go toolchain required \(brew install go\)/, show(r));
+  assert.deepEqual(r.ran('git'), []);
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue')), false);
+});
+
+test('GoTrue: Darwin builds without the Windows patch file present and never applies it', () => {
+  const ctx = mkRoot();
+  fs.rmSync(path.join(ctx.desktop, 'scripts', 'patches', GOTRUE_PATCH));
+  writeFile(path.join(ctx.dest, 'pg', 'bin', 'postgres'), SHEBANG_BIN('postgres cached'));
+  writeFile(path.join(ctx.dest, 'postgrest'), SHEBANG_BIN('postgrest cached'));
+  const r = run(ctx, { os: 'Darwin', arch: 'arm64', env: { STUB_GO_OK: '1', STUB_GIT_HEAD: GOTRUE_COMMIT } });
+  assert.equal(r.status, 0, show(r));
+  assert.deepEqual(r.ran('git').filter((l) => /\bapply\b|\.patch\b/.test(l)), []);
+  assert.equal(r.ran('go').length, 1);
+  assert.ok(fs.existsSync(path.join(ctx.dest, 'gotrue')));
+  assert.equal(fs.existsSync(path.join(ctx.dest, 'gotrue.exe')), false);
 });
