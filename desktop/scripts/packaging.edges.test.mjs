@@ -17,10 +17,13 @@ const LIMIT = 180;
 const tempRoot = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 const runSize = (root) => spawnSync(process.execPath, [sizeScript, root], { encoding: "utf8" });
 
+// Writes real bytes: check-app-size measures allocated blocks, and a sparse
+// file (ftruncate) allocates none on APFS.
+const CHUNK = Buffer.alloc(MiB, 1);
 function writeSized(file, bytes) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const fd = fs.openSync(file, "w");
-  fs.ftruncateSync(fd, bytes);
+  for (let left = bytes; left > 0; left -= CHUNK.length) fs.writeSync(fd, CHUNK, 0, Math.min(left, CHUNK.length));
   fs.closeSync(fd);
 }
 
@@ -72,7 +75,8 @@ test("a local-stack path of 181 characters fails and is printed with its length"
   assert.ok(result.stderr.includes(`  181 ${relative}`), result.stderr);
 });
 
-test("backslash and slash spellings of the app path give the same report, with `/` separators", () => {
+// On POSIX a backslash is not a separator, so the backslash spelling names a different path.
+test("backslash and slash spellings of the app path give the same report, with `/` separators", { skip: process.platform === "win32" ? false : "backslash is a path separator on Windows only" }, () => {
   const relative = pathOfLength(STACK, LIMIT + 1);
   const root = winTreeWithFile(relative);
   const backslashed = runSize(root.split("/").join("\\"));
@@ -175,8 +179,11 @@ test("the Mac layout does not apply the Windows path guard", () => {
   assert.doesNotMatch(result.stderr, /exceed/);
 });
 
-test("Windows backend budget: 115 MiB passes, one byte more fails", () => {
-  for (const [bytes, status] of [[115 * MiB, 0], [115 * MiB + 1, 1]]) {
+// Disk usage is block-based, so the boundary is tested a few blocks either
+// side of 115 MiB (the margin covers any block size and the directory entries).
+test("Windows backend budget: just under 115 MiB passes, just over fails", () => {
+  const margin = 256 * 1024;
+  for (const [bytes, status] of [[115 * MiB - margin, 0], [115 * MiB + margin, 1]]) {
     const root = tempRoot("edge-");
     writeSized(path.join(root, "resources", "local-stack", "app", "backend", "big.js"), bytes);
     const result = runSize(root);
