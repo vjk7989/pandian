@@ -32,7 +32,16 @@ const GIT_USR_BIN = process.platform === 'win32'
     .filter(Boolean).map((d) => `${d.replaceAll('\\', '/')}/Git/usr/bin`)
     .find((d) => fs.existsSync(`${d}/bash.exe`))
   : undefined;
-const BASH = GIT_USR_BIN ? `${GIT_USR_BIN}/bash.exe` : 'bash';
+// Absolute, resolved once before any PATH manipulation: a run that hides a
+// command from PATH must never be able to hide bash itself.
+function findOnPath(name) {
+  for (const dir of (process.env.PATH ?? process.env.Path ?? '').split(path.delimiter)) {
+    const p = path.join(dir, name);
+    if (dir && fs.existsSync(p)) return p;
+  }
+  return name;
+}
+const BASH = GIT_USR_BIN ? `${GIT_USR_BIN}/bash.exe` : findOnPath('bash');
 const PATH_TAIL = GIT_USR_BIN ? `${path.delimiter}${GIT_USR_BIN}` : '';
 const GOTRUE_PATCH = 'gotrue-v2.189.0-windows-reuseport.patch';
 const GOTRUE_COMMIT = /GOTRUE_COMMIT="([0-9a-f]{40})"/.exec(SCRIPT_TEXT)?.[1];
@@ -213,6 +222,27 @@ function changedPaths(beforeSnap, afterSnap) {
   return changed;
 }
 
+// PATH minus the omitted commands. A directory that holds one is replaced by a
+// mirror of itself without it, so its other tools (bash, cp, tar in /usr/bin)
+// stay reachable. Where links cannot be made (Windows) the directory is dropped.
+// MIRROR-START
+function pathWithout(pathValue, omit, mirrorRoot, link = fs.symlinkSync) {
+  const names = new Set(omit.flatMap((c) => [c, `${c}.exe`, `${c}.cmd`, `${c}.bat`]));
+  const holds = (dir) => fs.existsSync(dir) && fs.readdirSync(dir).some((f) => names.has(f));
+  return pathValue.split(path.delimiter).flatMap((dir, i) => {
+    if (!dir || !holds(dir)) return [dir];
+    const mirror = path.join(mirrorRoot, `mirror-${i}`);
+    fs.mkdirSync(mirror, { recursive: true });
+    try {
+      for (const f of fs.readdirSync(dir)) if (!names.has(f)) link(path.join(dir, f), path.join(mirror, f));
+    } catch {
+      return [];
+    }
+    return [mirror];
+  }).join(path.delimiter);
+}
+// MIRROR-END
+
 // omit: stubbed commands deleted for this run only. The guard then demands that
 // they resolve nowhere on PATH, so a real host install can never stand in.
 function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
@@ -244,10 +274,8 @@ function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
   // install Go on purpose): drop every PATH entry holding it for this run only.
   // The guard below still refuses if it resolves afterwards.
   if (omit.length) {
-    const has = (dir, c) => ['', '.exe', '.cmd', '.bat'].some((x) => fs.existsSync(path.join(dir, c + x)));
     const key = Object.keys(fullEnv).find((k) => k.toUpperCase() === 'PATH');
-    fullEnv[key] = fullEnv[key].split(path.delimiter)
-      .filter((dir) => !omit.some((c) => dir && has(dir, c))).join(path.delimiter);
+    fullEnv[key] = pathWithout(fullEnv[key], omit, path.join(ctx.root, 'mirrors'));
   }
   // Hard guard: refuse to run the script unless every stub wins PATH lookup,
   // so a shadowed curl/npm/git can never reach the network.
@@ -257,7 +285,10 @@ function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
     'for c in "$@"; do p=$(command -v "$c") || exit 1; (cd "$(dirname "$p")" && pwd -P); done', '_', ...stubbed], {
     env: fullEnv, encoding: 'utf8',
   });
-  const stubDirP = spawnSync(BASH, ['-c', 'cd "$1" && pwd -P', '_', fwd(path.join(ctx.root, 'stubs'))], { encoding: 'utf8' }).stdout.trim();
+  assert.ifError(dirsOf.error);
+  const stubDirOut = spawnSync(BASH, ['-c', 'cd "$1" && pwd -P', '_', fwd(path.join(ctx.root, 'stubs'))], { encoding: 'utf8' });
+  assert.ifError(stubDirOut.error);
+  const stubDirP = stubDirOut.stdout.trim();
   const resolved = dirsOf.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   assert.ok(stubDirP, 'could not resolve the stub dir');
   assert.equal(resolved.length, stubbed.length, `stub probe failed: ${dirsOf.stdout}${dirsOf.stderr}`);
@@ -265,6 +296,7 @@ function run(ctx, { os: unameS, arch, env = {}, pins, omit = [] }) {
     const absent = spawnSync(BASH, ['-c', 'for c in "$@"; do command -v "$c"; done', '_', ...omit], {
       env: fullEnv, encoding: 'utf8',
     });
+    assert.ifError(absent.error);
     assert.equal(absent.stdout.trim(), '', `omitted command still on PATH: ${absent.stdout}; refusing to run`);
   }
   resolved.forEach((d, n) => {
@@ -1001,4 +1033,26 @@ test('Linux: a cached gotrue that is not ELF x86-64 is fetched again, and the po
   assert.notEqual(r.status, 0, 'a non-ELF binary must fail the post-fetch check');
   assert.ok(r.ran('curl').some((l) => l.endsWith('/auth-v2.189.0-x86.tar.gz')), 'cached non-ELF must trigger a fetch');
   assertNoGoOrPatch(r);
+});
+
+// ---- the omit helper itself --------------------------------------------------
+
+test('pathWithout keeps a directory\'s other tools and hides only the omitted command', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'path-without-'));
+  roots.push(root);
+  const sys = path.join(root, 'usr-bin');
+  const other = path.join(root, 'other');
+  for (const f of ['go', 'cp', 'tar']) writeFile(path.join(sys, f), '#!/bin/sh\n');
+  writeFile(path.join(other, 'ls'), '#!/bin/sh\n');
+  try {
+    fs.symlinkSync(path.join(sys, 'cp'), path.join(root, 'probe'));
+  } catch {
+    t.skip('symlinks are not available on this host');
+    return;
+  }
+  const out = pathWithout([sys, other].join(path.delimiter), ['go'], path.join(root, 'mirrors')).split(path.delimiter);
+  assert.equal(out.length, 2);
+  assert.equal(out[1], other, 'a directory without the command is untouched');
+  assert.deepEqual(fs.readdirSync(out[0]).sort(), ['cp', 'tar']);
+  assert.equal(fs.realpathSync(path.join(out[0], 'cp')), fs.realpathSync(path.join(sys, 'cp')));
 });
