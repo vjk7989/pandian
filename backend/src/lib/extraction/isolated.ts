@@ -22,8 +22,12 @@ type Reply = { ok: true; result: unknown } | ({ ok: false; limited: boolean } & 
  * prlimit is unavailable. Other platforms retain process/heap and input/output
  * bounds, but do not claim the Linux OS-memory guarantee.
  */
-export function extractionCommand(entry: string): { command: string; args: string[] } {
-  const launcher = extractionLauncher();
+export function extractionCommand(
+  entry: string,
+  runtime: { platform?: NodeJS.Platform; electron?: boolean } = {},
+): { command: string; args: string[] } {
+  const launcher = extractionLauncher(runtime.platform);
+  const electron = runtime.electron ?? Boolean(process.versions.electron);
   const memoryMb = extractionMemoryMb();
   const nodeArgs = [
     "--disable-wasm-trap-handler",
@@ -36,7 +40,10 @@ export function extractionCommand(entry: string): { command: string; args: strin
     // Writable heap/native allocations share the data limit. V8 also reserves
     // address space for code (and the TS loader in dev); bound that separately.
     const addressBytes = bytes + 1024 ** 3;
-    return { command: launcher, args: [`--data=${bytes}:${bytes}`, `--as=${addressBytes}:${addressBytes}`, "--core=0:0", "--", process.execPath, ...nodeArgs] };
+    // Electron's V8 reserves a huge virtual range (its sandbox/pointer cage) at
+    // startup, so any address-space limit makes it trap (SIGTRAP). --data still bounds the heap.
+    const addressLimit = electron ? [] : [`--as=${addressBytes}:${addressBytes}`];
+    return { command: launcher, args: [`--data=${bytes}:${bytes}`, ...addressLimit, "--core=0:0", "--", process.execPath, ...nodeArgs] };
   }
   return { command: process.execPath, args: nodeArgs };
 }
