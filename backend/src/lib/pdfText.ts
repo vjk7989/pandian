@@ -3,7 +3,9 @@ import path from "path";
 export const STANDARD_FONT_DATA_URL = (() => {
   try {
     const pkgPath = require.resolve("pdfjs-dist/package.json");
-    return path.join(path.dirname(pkgPath), "standard_fonts") + path.sep;
+    // pdf.js demands a trailing "/" (the "\" Windows ends with is rejected) and its Node
+    // factory reads `${url}${filename}` with fs, which accepts forward slashes.
+    return path.join(path.dirname(pkgPath), "standard_fonts").split(path.sep).join("/") + "/";
   } catch {
     return undefined;
   }

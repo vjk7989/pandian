@@ -23,6 +23,19 @@ describe("parser process limits", () => {
     expect(extractionCommand("process.js").args).toContain(`--max-old-space-size=${memoryMb}`);
   });
 
+  it("limits the Linux parser's address space except under Electron, whose V8 reserves a huge range", () => {
+    const server = extractionCommand("process.js", { platform: "linux", electron: false }).args;
+    const electron = extractionCommand("process.js", { platform: "linux", electron: true }).args;
+    expect(server.some((arg) => arg.startsWith("--as="))).toBe(true);
+    expect(electron.some((arg) => arg.startsWith("--as="))).toBe(false);
+    for (const args of [server, electron]) {
+      expect(args.some((arg) => arg.startsWith("--data="))).toBe(true);
+      expect(args).toContain("--core=0:0");
+      expect(args.some((arg) => arg.startsWith("--max-old-space-size="))).toBe(true);
+    }
+    expect(extractionCommand("process.js", { platform: "darwin", electron: true }).command).toBe(process.execPath);
+  });
+
   it.skipIf(process.platform !== "linux")("rejects native buffer allocations beyond the OS budget", async () => {
     const file = path.join(await scratch(), "native.cjs");
     await writeFile(file, `

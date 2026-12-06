@@ -29,9 +29,14 @@ const { loadOrCreateSecrets } = require("./secrets");
 const { startGateway } = require("./gateway");
 const { localEnvironment } = require("./environment");
 const { installBundledWorkflows } = require("./workflows");
+const postgres = require("./postgres");
 
 const children = []; // [{name, proc}] in boot order
 let gatewayServer = null;
+// Postgres paths once started. On Windows pg_ctl detaches the server, so there
+// is no child to track: stop goes through this instead, and readiness comes
+// from the TCP probe in startLocalStack.
+let pgContext = null;
 let running = false;
 // A boot in flight, and whether a stop has asked it to give up. Quitting
 // during the first-run boot (about a minute) must still stop every child,
@@ -169,29 +174,22 @@ function hydratePgSymlinks(paths) {
   }
 }
 
-function initdbIfNeeded(paths, dirs, secrets, status) {
-  if (fs.existsSync(path.join(dirs.pgdata, "PG_VERSION"))) return;
-  status("Creating local database (first run)…");
-  const pwfile = path.join(dirs.root, ".pgpw");
-  fs.writeFileSync(pwfile, secrets.dbPassword + "\n", { mode: 0o600 });
-  try {
-    const res = spawnSync(
-      path.join(paths.pgBin, "initdb"),
-      ["-D", dirs.pgdata, "-U", "postgres", "-E", "UTF8",
-       "--auth=scram-sha-256", `--pwfile=${pwfile}`],
-      { encoding: "utf8", env: localEnvironment() },
-    );
-    if (res.status !== 0) {
-      throw new Error(`initdb failed: ${(res.stderr || "").slice(0, 2000)}`);
-    }
-  } finally {
-    fs.rmSync(pwfile, { force: true });
+function sofficeCandidates(platform, env) {
+  if (platform === "win32") {
+    // Windows env names are case-insensitive; a plain-object copy may spell them PROGRAMFILES.
+    const envGet = (name) => env[Object.keys(env).find((k) => k.toUpperCase() === name.toUpperCase())];
+    return [envGet("ProgramFiles"), envGet("ProgramFiles(x86)")]
+      .filter(Boolean)
+      .map((dir) => path.win32.join(dir, "LibreOffice", "program", "soffice.exe"));
   }
+  if (platform === "linux") {
+    return ["/usr/bin/soffice", "/usr/bin/libreoffice", "/usr/lib/libreoffice/program/soffice"];
+  }
+  return ["/Applications/LibreOffice.app/Contents/MacOS/soffice"];
 }
 
-function findSoffice() {
-  const candidate = "/Applications/LibreOffice.app/Contents/MacOS/soffice";
-  return fs.existsSync(candidate) ? candidate : null;
+function findSoffice(platform = process.platform, env = process.env, exists = fs.existsSync) {
+  return sofficeCandidates(platform, env).find((candidate) => exists(candidate)) ?? null;
 }
 
 // --- The boot sequence ------------------------------------------------------
@@ -226,6 +224,34 @@ function localModelPort() {
     ? port : 11434;
 }
 
+function postgrestEnv(secrets, platform = process.platform) {
+  return {
+    PGRST_DB_URI: `postgres://authenticator:${encodeURIComponent(secrets.dbPassword)}@127.0.0.1:${PORTS.postgres}/postgres`,
+    PGRST_DB_SCHEMAS: "public",
+    PGRST_DB_ANON_ROLE: "anon",
+    PGRST_JWT_SECRET: secrets.jwtSecret,
+    PGRST_SERVER_HOST: "127.0.0.1",
+    PGRST_SERVER_PORT: String(PORTS.postgrest),
+    // libpq's libintl does a non-thread-safe default-locale lookup when no
+    // locale variable is set; postgrest.exe's RTS threads race on it and abort.
+    ...(platform === "win32" && { LC_ALL: "C" }),
+  };
+}
+
+// Boot failures are otherwise visible only as a generic page, so the message
+// and stack go to logs/boot.log beside the services' logs. Per-install secrets
+// are masked, plain and URL-encoded, since errors can echo connection strings.
+function logBootFailure(dirs, err, secrets, now = new Date()) {
+  try {
+    let text = err instanceof Error ? (err.stack || err.message) : String(err);
+    for (const value of Object.values(secrets || {})) {
+      if (typeof value !== "string" || value.length < 8) continue;
+      for (const form of new Set([value, encodeURIComponent(value)])) text = text.split(form).join("[redacted]");
+    }
+    fs.appendFileSync(path.join(dirs.logs, "boot.log"), `${now.toISOString()} local stack failed to boot\n${text}\n\n`);
+  } catch { /* logging must never mask the boot error */ }
+}
+
 async function startLocalStack(app, status = () => {}) {
   if (running) return { frontendUrl: FRONTEND_URL };
   if (booting) throw new Error("local stack is already starting");
@@ -241,24 +267,19 @@ async function startLocalStack(app, status = () => {}) {
   try {
     // 1. Postgres
     hydratePgSymlinks(paths);
-    initdbIfNeeded(paths, dirs, secrets, status);
+    postgres.initdbIfNeeded({
+      pgBin: paths.pgBin, pgdata: dirs.pgdata, root: dirs.root,
+      password: secrets.dbPassword, status,
+    });
     status("Starting database…");
-    // A previous hard kill (crash, force-quit) can leave a stale pid file
-    // that blocks startup; postgres validates it itself, but only if the
-    // stale process id is not in use. Remove it only when no postgres owns it.
-    const pidFile = path.join(dirs.pgdata, "postmaster.pid");
-    if (fs.existsSync(pidFile)) {
-      const pid = Number(fs.readFileSync(pidFile, "utf8").split("\n")[0]);
-      try {
-        process.kill(pid, 0); // alive — a previous instance still runs
-      } catch {
-        fs.rmSync(pidFile, { force: true });
-      }
-    }
-    spawnService("postgres", path.join(paths.pgBin, "postgres"),
-      ["-D", dirs.pgdata, "-p", String(PORTS.postgres),
-       "-c", "listen_addresses=127.0.0.1", "-k", ""],
-      { dirs });
+    const pg = { pgBin: paths.pgBin, pgdata: dirs.pgdata };
+    pgContext = pg;
+    postgres.prepareStart(pg);
+    throwIfAborted();
+    postgres.start({
+      ...pg, logsDir: dirs.logs,
+      spawnService: (name, bin, args) => spawnService(name, bin, args, { dirs }),
+    });
     await waitFor("postgres", () => pgReachable(secrets));
     await schema.bootstrapRoles((fn) => withPg(secrets, fn), secrets.dbPassword);
     throwIfAborted();
@@ -321,14 +342,7 @@ async function startLocalStack(app, status = () => {}) {
     status("Starting data API…");
     spawnService("postgrest", paths.postgrest, [], {
       dirs,
-      env: {
-        PGRST_DB_URI: `postgres://authenticator:${encodeURIComponent(secrets.dbPassword)}@127.0.0.1:${PORTS.postgres}/postgres`,
-        PGRST_DB_SCHEMAS: "public",
-        PGRST_DB_ANON_ROLE: "anon",
-        PGRST_JWT_SECRET: secrets.jwtSecret,
-        PGRST_SERVER_HOST: "127.0.0.1",
-        PGRST_SERVER_PORT: String(PORTS.postgrest),
-      },
+      env: postgrestEnv(secrets),
     });
     await waitFor("postgrest", () =>
       httpOk(`http://127.0.0.1:${PORTS.postgrest}/`, [200, 401]));
@@ -406,6 +420,7 @@ async function startLocalStack(app, status = () => {}) {
     status("Ready");
     return { frontendUrl: FRONTEND_URL };
   } catch (err) {
+    logBootFailure(dirs, err, secrets);
     await stopLocalStack(paths);
     throw err;
   } finally {
@@ -426,19 +441,24 @@ async function stopLocalStack(paths) {
     try {
       // SIGINT is postgres "fast shutdown" (rollback + clean stop) and a
       // normal terminate for the Node/Go services.
-      proc.kill(name === "postgres" ? "SIGINT" : "SIGTERM");
+      if (name === "postgres") postgres.stop(proc, pgContext);
+      else proc.kill("SIGTERM");
     } catch { /* already gone */ }
   }
   const deadline = Date.now() + 10_000;
   while (children.some((c) => !hasExited(c.proc)) && Date.now() < deadline) {
     await sleep(50);
   }
-  for (const { proc } of children) {
+  // Windows: no postgres child exists; pg_ctl stops it, after the services.
+  if (pgContext && process.platform === "win32") postgres.stop(null, pgContext);
+  for (const { name, proc } of children) {
     if (!hasExited(proc)) {
-      try { proc.kill("SIGKILL"); } catch { /* already gone */ }
+      if (name === "postgres") postgres.kill(proc);
+      else try { proc.kill("SIGKILL"); } catch { /* already gone */ }
     }
   }
   children.length = 0;
+  pgContext = null;
 }
 
 function localStackRunning() {
@@ -459,4 +479,7 @@ module.exports = {
   localStackRunning,
   localStackActive,
   hasExited,
+  findSoffice,
+  logBootFailure,
+  postgrestEnv,
 };

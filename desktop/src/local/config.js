@@ -21,7 +21,16 @@ const BACKEND_URL = `http://localhost:${PORTS.backend}`;
 
 // Where the binaries and built app live. Dev mode runs straight out of the
 // repo checkout; the packaged app carries the same layout in resources.
-function stackPaths(app) {
+function exe(name, platform) {
+  return platform === "win32" && !/\.exe$/i.test(name) ? `${name}.exe` : name;
+}
+
+// Postgres binaries (initdb, pg_ctl, postgres) carry .exe on Windows.
+function pgExe(name, platform = process.platform) {
+  return exe(name, platform);
+}
+
+function stackPaths(app, platform = process.platform) {
   const repoRoot = path.resolve(__dirname, "..", "..", "..");
   const base = app.isPackaged
     ? path.join(process.resourcesPath, "local-stack")
@@ -29,9 +38,9 @@ function stackPaths(app) {
   return {
     bin: path.join(base, "bin"),
     pgBin: path.join(base, "bin", "pg", "bin"),
-    gotrue: path.join(base, "bin", "gotrue"),
+    gotrue: path.join(base, "bin", exe("gotrue", platform)),
     gotrueMigrations: path.join(base, "bin", "gotrue-migrations"),
-    postgrest: path.join(base, "bin", "postgrest"),
+    postgrest: path.join(base, "bin", exe("postgrest", platform)),
     backendDir: app.isPackaged
       ? path.join(base, "app", "backend")
       : path.join(repoRoot, "backend"),
@@ -47,8 +56,21 @@ function stackPaths(app) {
 
 // Per-install mutable state, quarantined under userData/local so wiping it
 // resets the local product without touching shell settings.
-function dataPaths(app) {
-  const root = path.join(app.getPath("userData"), "local");
+// Linux keeps it under the XDG data directory and Windows under %LOCALAPPDATA%
+// (a live Postgres cluster does not belong in a roaming profile), both ADR-22;
+// macOS stays under Electron's userData. PANDIAN_USER_DATA_DIR (an isolated
+// test or demo profile) keeps everything under that directory on every OS.
+function dataPaths(app, platform = process.platform, env = process.env) {
+  const isolated = Boolean(env.PANDIAN_USER_DATA_DIR);
+  let root = path.join(app.getPath("userData"), "local");
+  if (!isolated && platform === "linux") {
+    const xdg = env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : null;
+    root = path.join(xdg ?? path.join(app.getPath("home"), ".local", "share"), "Pandian", "local");
+  } else if (!isolated && platform === "win32") {
+    // Windows environment names are case-insensitive.
+    const key = Object.keys(env).find((k) => k.toUpperCase() === "LOCALAPPDATA");
+    if (key && env[key]) root = path.join(env[key], "Pandian", "local");
+  }
   return {
     root,
     pgdata: path.join(root, "pgdata"),
@@ -64,5 +86,6 @@ module.exports = {
   GATEWAY_URL,
   BACKEND_URL,
   stackPaths,
+  pgExe,
   dataPaths,
 };

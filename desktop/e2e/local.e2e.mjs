@@ -30,7 +30,8 @@
 
 import { chromium } from "playwright-core";
 import pg from "pg";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import net from "node:net";
 import { mkdirSync, rmSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -192,24 +193,98 @@ const connectApp = async () => {
   if (!page) throw new Error("no app page found over CDP");
   return { browser, page };
 };
-// SIGTERM is what ⌘Q becomes for the process: Electron routes it through
-// app.quit() → before-quit → supervisor.stopLocalStack (postgres fast
-// shutdown). Wait for the real exit so the next launch finds a clean
+// POSIX: SIGTERM is what ⌘Q becomes for the process. Electron routes it
+// through app.quit() → before-quit → supervisor.stopLocalStack (postgres
+// fast shutdown). Windows: Node's kill() always force-terminates, so
+// before-quit would never run and postgres would stay up. `taskkill /PID`
+// without /F posts WM_CLOSE to the app's window instead, and window-all-closed
+// → app.quit() → before-quit takes the same path. (The app is driven over
+// CDP rather than through a Playwright Electron handle, so app.close() is not
+// available here.) Wait for the real exit so the next launch finds a clean
 // cluster and free ports, not a stale postmaster.pid.
+const QUIT_TIMEOUT_MS = 30_000;
+const LOCAL_STACK_PORTS = [42810, 42811, 42812, 42813, 42814, 42815]; // config.js PORTS
+const portInUse = (port) =>
+  new Promise((resolve) => {
+    const socket = net.connect({ port, host: "127.0.0.1" });
+    socket.once("connect", () => { socket.destroy(); resolve(true); });
+    socket.once("error", () => resolve(false));
+  });
 const quitApp = async (proc) => {
-  proc.kill("SIGTERM");
+  const win = process.platform === "win32";
+  if (win) spawnSync("taskkill", ["/PID", String(proc.pid)], { stdio: "ignore" });
+  else proc.kill("SIGTERM");
   await new Promise((resolve) => {
     if (proc.exitCode !== null || proc.signalCode !== null) return resolve();
     proc.once("exit", resolve);
-    setTimeout(resolve, 30_000);
+    setTimeout(resolve, QUIT_TIMEOUT_MS);
   });
   if (proc.exitCode === null && proc.signalCode === null) {
-    proc.kill("SIGKILL");
-    throw new Error("app did not exit within 30s of SIGTERM");
+    if (win) spawnSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { stdio: "ignore" });
+    else proc.kill("SIGKILL");
+    throw new Error(
+      win
+        ? "graceful quit did not work: the app did not exit within 30s of taskkill (WM_CLOSE), so before-quit never stopped the local stack; force-killed"
+        : "app did not exit within 30s of SIGTERM",
+    );
+  }
+  const busy = [];
+  for (const port of LOCAL_STACK_PORTS) if (await portInUse(port)) busy.push(port);
+  if (busy.length) {
+    throw new Error(`local stack ports still in use after quit (${busy.join(", ")}): a service was not stopped`);
+  }
+};
+
+// On failure CI needs the service logs in its own output, not only in an
+// artifact: the last 40 lines of every <userData>/local/logs/*.log.
+const printLogTails = () => {
+  const dir = path.join(USER_DATA_DIR, "local", "logs");
+  let files = [];
+  try { files = readdirSync(dir).filter((f) => f.endsWith(".log")).sort(); } catch { /* no logs yet */ }
+  if (!files.length) console.log(`(no service logs in ${dir})`);
+  for (const file of files) {
+    const lines = readFileSync(path.join(dir, file), "utf8").split(/\r?\n/);
+    console.log(`----- ${file} (last 40 lines) -----\n${lines.slice(-40).join("\n")}`);
   }
 };
 
 let app = launchApp();
+
+// Ending the run, on every path. spawn()'s stdio is already "ignore", so the
+// app holds none of CI's handles; what can keep a step alive is a live tree
+// (backend, frontend, GoTrue, PostgREST) or the detached postgres that
+// pg_ctl starts, plus open CDP sockets. So: kill the tree, stop postgres,
+// and always process.exit, with a hard timer behind it.
+const PG_CTL = path.join(
+  DEV ? path.join(DESKTOP, "local-stack") : path.join(path.dirname(APP_BINARY), "resources", "local-stack"),
+  "bin", "pg", "bin", process.platform === "win32" ? "pg_ctl.exe" : "pg_ctl",
+);
+let ending = false;
+const endRun = async (code) => {
+  if (ending) return;
+  ending = true;
+  setTimeout(() => process.exit(1), 60_000).unref();
+  const exitCode = code ?? (process.exitCode === 1 ? 1 : 0);
+  try {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/PID", String(app.pid), "/T", "/F"], { stdio: "ignore", timeout: 20_000 });
+      spawnSync(PG_CTL, ["stop", "-D", path.join(USER_DATA_DIR, "local", "pgdata"), "-m", "immediate"],
+        { stdio: "ignore", timeout: 20_000 });
+    } else {
+      app.kill();
+      // Give the supervisor's before-quit shutdown a moment (clean pg stop).
+      await sleep(4_000);
+    }
+  } catch { /* nothing left to stop */ }
+  process.exit(exitCode);
+};
+// CI must never sit until the job timeout: after 20 minutes, show the logs,
+// stop everything and fail.
+setTimeout(() => {
+  fail("local e2e exceeded 20 minutes");
+  printLogTails();
+  void endRun(1);
+}, 20 * 60_000).unref();
 
 try {
   let { browser, page } = await connectApp();
@@ -219,19 +294,26 @@ try {
   //    files; Continue records it and goes on to the local-boot progress page
   //    while the supervisor initdbs and starts six services, then lands on
   //    the LOCAL frontend (single-user mode: no login). Generous timeout — this is a cold initdb.
-  await page.getByRole("heading", { name: FILE_ACCESS_HEADING }).waitFor({ timeout: 60_000 });
-  await shot(page, "local-00-file-access");
-  assert(await page.getByRole("checkbox", { name: OPEN_AT_LOGIN }).isChecked(), "open at login starts on");
-  assert((await page.locator("#save-folder").textContent()) === DOWNLOAD_DIR, "the screen proposes PANDIAN_DOWNLOAD_DIR");
-  await page.getByRole("button", { name: FILE_ACCESS_CONTINUE, exact: true }).click();
+  //    The set-up screen is macOS-only (file-access.js fileAccessScreenDue):
+  //    elsewhere the first launch goes straight to the local-boot progress page,
+  //    and downloads fall back to PANDIAN_DOWNLOAD_DIR.
+  if (process.platform === "darwin") {
+    await page.getByRole("heading", { name: FILE_ACCESS_HEADING }).waitFor({ timeout: 60_000 });
+    await shot(page, "local-00-file-access");
+    assert(await page.getByRole("checkbox", { name: OPEN_AT_LOGIN }).isChecked(), "open at login starts on");
+    assert((await page.locator("#save-folder").textContent()) === DOWNLOAD_DIR, "the screen proposes PANDIAN_DOWNLOAD_DIR");
+    await page.getByRole("button", { name: FILE_ACCESS_CONTINUE, exact: true }).click();
+  }
   await page.waitForURL((url) => url.href.startsWith(FRONTEND_URL), {
     timeout: 180_000,
   });
-  const { saveFolder, openAtLogin } = JSON.parse(readFileSync(path.join(USER_DATA_DIR, "settings.json"), "utf8"));
-  assert(saveFolder?.path === DOWNLOAD_DIR, `expected the save folder ${DOWNLOAD_DIR}, got ${JSON.stringify(saveFolder)}`);
-  assert(openAtLogin?.choice === true, `expected open at login confirmed, got ${JSON.stringify(openAtLogin)}`);
-  const loginItem = JSON.parse(readFileSync(LOGIN_ITEM, "utf8"));
-  assert(loginItem.openAtLogin === true && loginItem.changes.length === 1, `expected one login item change to on, got ${JSON.stringify(loginItem)}`);
+  if (process.platform === "darwin") {
+    const { saveFolder, openAtLogin } = JSON.parse(readFileSync(path.join(USER_DATA_DIR, "settings.json"), "utf8"));
+    assert(saveFolder?.path === DOWNLOAD_DIR, `expected the save folder ${DOWNLOAD_DIR}, got ${JSON.stringify(saveFolder)}`);
+    assert(openAtLogin?.choice === true, `expected open at login confirmed, got ${JSON.stringify(openAtLogin)}`);
+    const loginItem = JSON.parse(readFileSync(LOGIN_ITEM, "utf8"));
+    assert(loginItem.openAtLogin === true && loginItem.changes.length === 1, `expected one login item change to on, got ${JSON.stringify(loginItem)}`);
+  }
   console.log("✓ local stack booted from scratch behind the set-up screen; app opened without a login");
   await shot(page, "local-01-first-run");
 
@@ -414,14 +496,19 @@ try {
   console.log(process.exitCode === 1 ? "LOCAL E2E FAILED" : "LOCAL E2E PASSED");
 } catch (err) {
   fail(err.message);
-  try {
-    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
-    const page = browser.contexts()[0]?.pages()[0];
-    if (page) await shot(page, "local-99-failure");
-    await browser.close();
-  } catch { /* app already gone */ }
+  printLogTails();
+  // A hung app must not hang the failure path too: bound the screenshot.
+  await Promise.race([
+    (async () => {
+      try {
+        const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`, { timeout: 10_000 });
+        const page = browser.contexts()[0]?.pages()[0];
+        if (page) await shot(page, "local-99-failure");
+        await browser.close();
+      } catch { /* app already gone */ }
+    })(),
+    sleep(20_000),
+  ]);
 } finally {
-  app.kill();
-  // Give the supervisor's before-quit shutdown a moment (clean pg stop).
-  await sleep(4_000);
+  await endRun();
 }

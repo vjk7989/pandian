@@ -26,7 +26,8 @@ object storage, and a Microsoft Word add-in.
 - **Passage comparison.** Check whether a passage someone attributes to a
   judgment is really in it (exact, close, or not found).
 - **Statute mapping.** IPC to BNS, CrPC to BNSS, and Evidence Act to BSA, both
-  ways. The table is a subset (99 rows) taken from the MHA/BPR&D
+  ways. The table is a subset (253 rows: IPC to BNS 112, CrPC to BNSS 79, Evidence
+  Act to BSA 62) taken from the MHA/BPR&D
   comparative tables; check each mapping against the Gazette text before relying
   on it.
 - **Limitation calculator.** Computes the last date to sue or appeal under the
@@ -116,9 +117,10 @@ setup and first-run guidance.
 
 ## Quick start (desktop app)
 
-The desktop app (Apple Silicon Mac) bundles the backend and its local
+The desktop app (Apple Silicon Mac or Windows x64) bundles the backend and its local
 services, so it needs no Docker. Build it from a checkout with Node 22.19 or
-newer, Go and the macOS command line tools:
+newer, Go and the macOS command line tools (on Windows, Git Bash and Go; see
+desktop/README.md):
 
 ```bash
 npm ci --prefix backend && npm ci --prefix frontend && npm ci --prefix desktop

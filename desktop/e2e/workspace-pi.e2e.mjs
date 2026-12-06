@@ -90,12 +90,14 @@ try {
   }));
   app = await launch();
   page = await app.firstWindow();
-  // The first launch opens the set-up screen of this Mac's workspace, with
-  // no other workspace to choose.
-  await page.getByRole("heading", { name: FILE_ACCESS_HEADING }).waitFor(deadline);
-  await page.screenshot({ scale: "css", animations: "disabled", caret: "hide", path: path.join(artifactDirectory, "workspace-setup.png") });
-  console.log("First launch opened the set-up screen of the Mac workspace.");
-  await continueSetup(page);
+  // The set-up screen is macOS-only (file-access.js fileAccessScreenDue); on
+  // other platforms the first launch goes straight to the local boot page.
+  if (process.platform === "darwin") {
+    await page.getByRole("heading", { name: FILE_ACCESS_HEADING }).waitFor(deadline);
+    await page.screenshot({ scale: "css", animations: "disabled", caret: "hide", path: path.join(artifactDirectory, "workspace-setup.png") });
+    console.log("First launch opened the set-up screen of the Mac workspace.");
+    await continueSetup(page);
+  }
   // Single-user mode: no login; the local stack boots, then onboarding or the assistant opens.
   await page.waitForURL(/\/(assistant|onboarding\/profile)/, { timeout: 120_000 });
   await completeOnboardingIfRequired(page);
@@ -121,42 +123,60 @@ try {
   await page.getByRole("button", { name: "Stop response", exact: true }).waitFor({ state: "hidden", ...deadline });
   const chatUrl = page.url();
 
-  // Back and Forward beside the window controls, which a browser would provide.
-  const back = page.getByRole("button", { name: "Back", exact: true });
-  const forward = page.getByRole("button", { name: "Forward", exact: true });
-  await back.waitFor();
-  assert.equal(await forward.isDisabled(), true, "nothing to go forward to yet");
-  await back.click();
-  await page.waitForURL(`${origin}/assistant`, deadline);
-  await page.getByPlaceholder("How can I help?").waitFor();
-  await page.screenshot({ scale: "css", animations: "disabled", caret: "hide", path: path.join(artifactDirectory, "workspace-back.png") });
-  await forward.click();
-  await page.waitForURL(chatUrl, deadline);
-  await page.getByText(expectedAnswer, { exact: true }).last().waitFor(deadline);
-  assert.equal(await forward.isDisabled(), true);
+  // The title-bar buttons and swipe gestures exist on macOS only; elsewhere
+  // Back and Forward are the View menu items, driven here through their click.
+  if (process.platform === "darwin") {
+    // Back and Forward beside the window controls, which a browser would provide.
+    const back = page.getByRole("button", { name: "Back", exact: true });
+    const forward = page.getByRole("button", { name: "Forward", exact: true });
+    await back.waitFor();
+    assert.equal(await forward.isDisabled(), true, "nothing to go forward to yet");
+    await back.click();
+    await page.waitForURL(`${origin}/assistant`, deadline);
+    await page.getByPlaceholder("How can I help?").waitFor();
+    await page.screenshot({ scale: "css", animations: "disabled", caret: "hide", path: path.join(artifactDirectory, "workspace-back.png") });
+    await forward.click();
+    await page.waitForURL(chatUrl, deadline);
+    await page.getByText(expectedAnswer, { exact: true }).last().waitFor(deadline);
+    assert.equal(await forward.isDisabled(), true);
+  }
   const menu = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items
     .flatMap((item) => item.submenu?.items ?? [])
     .filter((item) => ["Back", "Forward"].includes(item.label))
     .map((item) => `${item.label} ${item.accelerator} ${item.enabled}`));
   assert.deepEqual(menu, ["Back CmdOrCtrl+[ true", "Forward CmdOrCtrl+] true"]);
-  // Two fingers: the wheel events a trackpad swipe produces.
-  await page.mouse.move(700, 400);
-  await page.mouse.wheel(-200, 0);
-  await page.waitForURL(`${origin}/assistant`, deadline);
-  await page.waitForTimeout(300);
-  await page.mouse.wheel(200, 0);
-  await page.waitForURL(chatUrl, deadline);
-  await page.getByText(expectedAnswer, { exact: true }).last().waitFor(deadline);
-  // Three fingers: the window's own event.
-  const swipe = (direction) => app.evaluate(({ BrowserWindow }, direction) => {
-    BrowserWindow.getAllWindows()[0].emit("swipe", {}, direction);
-  }, direction);
-  await swipe("left");
-  await page.waitForURL(`${origin}/assistant`, deadline);
-  await swipe("right");
-  await page.waitForURL(chatUrl, deadline);
-  await page.getByText(expectedAnswer, { exact: true }).last().waitFor(deadline);
-  console.log("Back and Forward work from the title bar and the swipe gesture and are in the View menu.");
+  if (process.platform === "darwin") {
+    // Two fingers: the wheel events a trackpad swipe produces.
+    await page.mouse.move(700, 400);
+    await page.mouse.wheel(-200, 0);
+    await page.waitForURL(`${origin}/assistant`, deadline);
+    await page.waitForTimeout(300);
+    await page.mouse.wheel(200, 0);
+    await page.waitForURL(chatUrl, deadline);
+    await page.getByText(expectedAnswer, { exact: true }).last().waitFor(deadline);
+    // Three fingers: the window's own event.
+    const swipe = (direction) => app.evaluate(({ BrowserWindow }, direction) => {
+      BrowserWindow.getAllWindows()[0].emit("swipe", {}, direction);
+    }, direction);
+    await swipe("left");
+    await page.waitForURL(`${origin}/assistant`, deadline);
+    await swipe("right");
+    await page.waitForURL(chatUrl, deadline);
+    await page.getByText(expectedAnswer, { exact: true }).last().waitFor(deadline);
+    console.log("Back and Forward work from the title bar and the swipe gesture and are in the View menu.");
+  } else {
+    const clickMenu = (label) => app.evaluate(({ Menu }, label) => {
+      Menu.getApplicationMenu().items.flatMap((item) => item.submenu?.items ?? []).find((item) => item.label === label).click();
+    }, label);
+    await clickMenu("Back");
+    await page.waitForURL(`${origin}/assistant`, deadline);
+    await page.getByPlaceholder("How can I help?").waitFor();
+    await page.screenshot({ scale: "css", animations: "disabled", caret: "hide", path: path.join(artifactDirectory, "workspace-back.png") });
+    await clickMenu("Forward");
+    await page.waitForURL(chatUrl, deadline);
+    await page.getByText(expectedAnswer, { exact: true }).last().waitFor(deadline);
+    console.log("Back and Forward work from the View menu.");
+  }
   await page.screenshot({ scale: "css", animations: "disabled", caret: "hide", path: path.join(artifactDirectory, "workspace-tool-reply.png") });
   await app.close();
   app = await launch();

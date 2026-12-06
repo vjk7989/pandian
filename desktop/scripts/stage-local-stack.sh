@@ -8,14 +8,23 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-test -x desktop/local-stack/bin/pg/bin/postgres || { echo "run local:fetch first"; exit 1; }
+case "$(uname -s)" in
+  MINGW*|MSYS*) POSTGRES_EXE="desktop/local-stack/bin/pg/bin/postgres.exe" ;;
+  *) POSTGRES_EXE="desktop/local-stack/bin/pg/bin/postgres" ;;
+esac
+test -x "$POSTGRES_EXE" || { echo "run local:fetch first"; exit 1; }
 test -f backend/dist/index.js || { echo "run local:build first"; exit 1; }
 test -f backend/dist/workflow-catalog/catalog.json || { echo "run local:build to bundle offline workflows"; exit 1; }
 test -f frontend/.next/standalone/frontend/server.js || { echo "run local:build first"; exit 1; }
 
 # Also cover cached fetch output when staging directly. This must precede
 # electron-builder signing; rewriting a signed release invalidates its seal.
-node desktop/scripts/relocate-postgrest.mjs desktop/local-stack/bin
+case "$(uname -s)" in
+  Darwin) node desktop/scripts/relocate-postgrest.mjs desktop/local-stack/bin ;;
+  MINGW*|MSYS*) node desktop/scripts/win-dll-closure.mjs desktop/local-stack/bin ;;
+  Linux) ;; # the static PostgREST build links nothing outside itself: no relocation
+  *) echo "Unsupported platform $(uname -s): staging runs on macOS, Linux or Windows (Git Bash)" >&2; exit 1 ;;
+esac
 
 APP="desktop/local-stack/app"
 rm -rf "$APP"
@@ -49,6 +58,20 @@ fi
 
 echo "==> backend: bundle dist and keep only the packages loaded from disk"
 node desktop/scripts/bundle-backend.mjs "$APP/backend"
+
+# Linux: Electron is glibc, so the musl builds of native packages are dead weight
+# (npm installs both because some, like @napi-rs/canvas, declare no libc).
+# Package directories only (node_modules/x and node_modules/@scope/x); the gnu
+# builds are never matched.
+if [ "$(uname -s)" = "Linux" ]; then
+  echo "==> backend: drop musl-only native packages"
+  for dir in "$APP"/backend/node_modules/*-musl "$APP"/backend/node_modules/*-musleabihf "$APP"/backend/node_modules/*linuxmusl* \
+    "$APP"/backend/node_modules/@*/*-musl "$APP"/backend/node_modules/@*/*-musleabihf "$APP"/backend/node_modules/@*/*linuxmusl*; do
+    [ -d "$dir" ] || continue
+    echo "    removing ${dir#"$APP"/backend/node_modules/}"
+    rm -rf "$dir"
+  done
+fi
 
 # The standalone output is traced from the repository root, so it holds
 # frontend/server.js next to the node_modules it needs (see

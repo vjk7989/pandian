@@ -603,7 +603,8 @@ async function serverReachable(url) {
 }
 
 function localStackAvailable() {
-  if (!isMac || process.arch !== "arm64") return false;
+  const supported = (isMac && process.arch === "arm64") || (process.platform === "win32" && process.arch === "x64") || (process.platform === "linux" && process.arch === "x64");
+  if (!supported) return false;
   try {
     const { stackPaths } = require("./local/config");
     return fs.existsSync(stackPaths(app).gotrue);

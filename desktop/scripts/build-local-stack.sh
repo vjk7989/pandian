@@ -8,6 +8,8 @@
 # local-stack/app/ (see stage-local-stack.sh).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# shellcheck source=build-env.sh
+. desktop/scripts/build-env.sh
 
 echo "==> backend (tsc)"
 (cd backend && npx tsc)
@@ -17,7 +19,7 @@ node desktop/scripts/bundle-workflows.js
 
 echo "==> frontend (next build, standalone, local reporting disabled)"
 (cd frontend && rm -rf .next && \
-  env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
+  env -i "${BUILD_ENV[@]}" \
   NEXT_OUTPUT_STANDALONE=1 \
   SENTRY_DISABLED=true NEXT_PUBLIC_SENTRY_DISABLED=true \
   SENTRY_AUTH_TOKEN= SENTRY_ORG= SENTRY_PROJECT= \
